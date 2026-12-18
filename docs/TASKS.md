@@ -18,7 +18,7 @@ classification en deux axes sur le modèle de Géovélo.
 > km et le dénivelé. Les tracés sont colorés par type de voie et par aménagement cyclable. On choisit
 > son trajet en comparant le temps, la distance et la sécurité.
 
-- 1.1 **Serveur local** : `server/docker-compose.yml` (BRouter avec les segments d'une tuile de test, profils montés depuis `profiles/`), script `update-segments.sh`, accès depuis l'émulateur.
+- 1.1 ✅ **Serveur local** : `server/docker-compose.yml` (BRouter avec les segments d'une tuile de test, profils montés depuis `profiles/`), script `update-segments.sh`, accès depuis l'émulateur.
 - 1.2 **Carte** : MapLibre, fond de carte de développement, attribution OSM, écran de consentement réseau.
 - 1.3 **Saisie de 2 adresses** : `Geocoder` (Photon) avec autocomplétion, choix du départ et de l'arrivée, inversion des deux, marqueurs sur la carte.
 - 1.4 **Moteur distant** : `RoutingEngine`, `RemoteBRouterEngine` (GeoJSON → points, altitudes et tags par tronçon), réglages URL et clé d'API.

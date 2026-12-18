@@ -1,0 +1,8 @@
+# France métropolitaine (tailles relevées le 2026-12-18, environ 810 Mo au total)
+W5_N45   # Bretagne, Pays de la Loire, Charentes          65 Mo
+E0_N45   # Île-de-France, Centre, Limousin, Auvergne     129 Mo
+E5_N45   # Grand Est, Bourgogne-Fr.-Comté, Alpes (+ CH)  255 Mo
+W5_N40   # Nouvelle-Aquitaine sud, Pays basque (+ ES)     92 Mo
+E0_N40   # Occitanie, Pyrénées-Orientales (+ ES)         121 Mo
+E5_N40   # Provence, Côte d'Azur, Corse                   70 Mo
+E0_N50   # Hauts-de-France (+ BE, GB)                     79 Mo

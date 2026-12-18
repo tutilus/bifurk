@@ -40,7 +40,18 @@ explicite (voir §9) :
 Les modules en **Kotlin/JVM pur** (`model`, `analysis`, `gpx`) se testent avec `./gradlew test`,
 sans émulateur. Toute la logique métier qui doit être testée unitairement s'y trouve.
 
-## 2. Modules Gradle
+## 2. Organisation du dépôt (dépôt unique)
+
+```
+bifurk/
+├── flake.nix, flake.lock, .envrc   environnement Nix
+├── app/, core/…                     application Android (Gradle)
+├── profiles/                        profils BRouter : source unique pour le serveur et l'app
+├── server/                          BRouter en Docker, mise à jour des segments, déploiement
+└── docs/
+```
+
+## 2 bis. Modules Gradle
 
 | Module | Type | Contenu |
 |---|---|---|

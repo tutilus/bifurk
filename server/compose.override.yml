@@ -1,0 +1,6 @@
+# Développement local uniquement : port 17777 exposé sur la boucle locale.
+# L'émulateur Android y accède via http://10.0.2.2:17777.
+services:
+  brouter:
+    ports:
+      - "127.0.0.1:17777:17777"

@@ -58,9 +58,9 @@ Il s'agit du **même moteur BRouter**, déployé à deux endroits avec les **mê
   HTTP. On lui envoie nos profils (`POST /brouter/profile`) ou on les déploie avec le serveur.
   La sortie GeoJSON contient l'altitude de chaque point et, dans `messages`, les tags OSM de chaque
   tronçon : notre code d'analyse reste **identique** quel que soit le mode.
-  Avantages : pas de téléchargement de 1 à 2 Go sur le téléphone, calcul rapide, et les données du
+  Avantages : pas de téléchargement de 810 Mo sur le téléphone, calcul rapide, et les données du
   serveur sont mises à jour sans rien faire côté application.
-  Coûts : un serveur à héberger (environ 2 Go de disque pour les segments de la France, 1 à 2 Go de
+  Coûts : un serveur à héberger (environ 1 Go de disque pour les segments de la France, 1 Go de
   RAM : une petite machine suffit), et les coordonnées des étapes sont envoyées au serveur. Il faut
   donc un consentement, et de préférence un serveur à vous.
 - **Hors-ligne limité** (secours en cas de déconnexion) :
@@ -68,7 +68,7 @@ Il s'agit du **même moteur BRouter**, déployé à deux endroits avec les **mê
      (tracé, statistiques, classification). On peut les consulter et les exporter en GPX sans
      réseau, et l'enregistrement GPS fonctionne toujours.
   2. Niveau 2, téléchargement optionnel : l'utilisateur récupère une ou deux tuiles `.rd5` de sa
-     région (200 à 600 Mo), et l'application recalcule hors-ligne avec le moteur embarqué.
+     région (65 à 255 Mo par tuile), et l'application recalcule hors-ligne avec le moteur embarqué.
   3. Plus tard (phase 2, recalcul en route) : le serveur fabrique un petit fichier `.rd5` limité à
      un **couloir** de quelques km autour du parcours, à partir d'un extrait OSM et du « map creator ».
      C'est le « parcours léger » hors-ligne, mais il faut un vrai traitement côté serveur.
@@ -105,12 +105,16 @@ versionnés dans `third_party/`. Ce choix sera fait à la tâche B1, après un e
 - L'interface `RoutingEngine` laisse la porte ouverte à un second moteur (GraphHopper, ou un
   service en ligne avec consentement) sans toucher à l'interface utilisateur.
 
-## Taille des données (à mesurer à la tâche B1)
+## Taille des données (mesurée le 2026-12-18 sur brouter.de/brouter/segments4/)
 
-La France métropolitaine (de −5° à +10° E, de 41° à 51,1° N) touche environ 8 tuiles :
-`W5_N45`, `E0_N45`, `E5_N45`, `W5_N40`, `E0_N40`, `E5_N40` (Corse et Sud-Est), `E0_N50`
-(Nord) et éventuellement `W5_N50`. Une tuile d'Europe de l'Ouest dense pèse de l'ordre de
-100 à 300 Mo, ce qui fait **environ 1 à 2 Go pour toute la France**, et 200 à 600 Mo pour une
-seule région (1 ou 2 tuiles). Ces valeurs sont **à confirmer** avec la liste réelle de
-`brouter.de/brouter/segments4/`. L'application affichera la taille de chaque tuile avant le
-téléchargement.
+La France métropolitaine tient sur **7 tuiles, environ 810 Mo** : `W5_N45` (65 Mo), `E0_N45`
+(129 Mo), `E5_N45` (255 Mo), `W5_N40` (92 Mo), `E0_N40` (121 Mo), `E5_N40` (70 Mo), `E0_N50`
+(79 Mo). Une région seule pèse de 65 à 255 Mo. Liste : `server/tiles-france.txt`.
+
+Licence de BRouter vérifiée : **MIT** (fichier `LICENSE` du dépôt `abrensch/brouter`).
+
+Tags disponibles dans `lookups.dat` (version 11.3), vérifiés : `highway`, `cycleway[:left/:right/:both]`,
+`segregated`, `bicycle`, `bicycle_road`, `cyclestreet`, `oneway:bicycle`, `busway`, `maxspeed`,
+`zone:maxspeed`, `surface`, `smoothness`, `tracktype`, `lit`, `estimated_traffic_class` (1 à 7),
+`route_bicycle_*`. La sortie GeoJSON du serveur donne, pour chaque tronçon, `WayTags` (avec
+`reversedirection=yes` si le tronçon est parcouru à contresens), la distance et l'altitude.

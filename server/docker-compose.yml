@@ -1,0 +1,13 @@
+# Configuration commune (développement et VPS).
+# Développement : `docker compose up -d` charge aussi compose.override.yml (port local).
+services:
+  brouter:
+    build: .
+    image: bifurk/brouter:1.7.11
+    restart: unless-stopped
+    environment:
+      JAVA_OPTS: "-Xmx1G -Xms256M -DmaxRunningTime=60 -DuseRFCMimeType=false"
+      MAXTHREADS: "4"
+    volumes:
+      - ./segments4:/segments4:ro
+      - ../profiles:/bifurk-profiles:ro
