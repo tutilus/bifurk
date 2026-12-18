@@ -212,25 +212,25 @@ Pour chaque axe, les règles sont **ordonnées et la première qui correspond ga
 
 ### Axe 1 : aménagement cyclable (sert au « % sécurisé »)
 
-Hypothèses de correspondance avec les tags OSM **[À VALIDER AVANT DE LES FIGER]** :
+Correspondance avec les tags OSM (catégories validées le 2026-12-18, sauf la zone 30) :
 
 | Catégorie | Règles OSM proposées |
 |---|---|
 | **Piste cyclable** | `highway=cycleway` (sauf si `foot=designated` sans `segregated=yes`) ; `cycleway[:left/:right/:both]=track` ; `highway=path\|footway` avec `bicycle=designated` et `segregated=yes` |
-| **Voie dédiée** | `cycleway*=lane` (bande cyclable) ; `cycleway*=share_busway` ou `busway` avec vélos autorisés (couloir bus-vélo) ; `bicycle_road=yes` / `cyclestreet=yes` (vélorue) |
-| **Voie cyclable partagée** | Voie verte : `highway=path\|footway\|cycleway\|track` avec `bicycle=designated` et `foot=designated`, non séparée ; `highway=living_street` (zone de rencontre) ; `highway=pedestrian` avec `bicycle=yes\|designated` ; double-sens cyclable (`cycleway*=opposite*` ou `oneway:bicycle=no`) ; `cycleway*=shared_lane` (vélos représentés au sol) |
+| **Voie dédiée** | `cycleway*=lane` (bande cyclable) ; double-sens cyclable (`cycleway*=opposite*`, ou `oneway=yes` avec `oneway:bicycle=no`), **seulement dans le sens à contresens** |
+| **Voie cyclable partagée** | Voie verte : `highway=path\|footway\|cycleway\|track` avec `bicycle=designated` et `foot=designated`, non séparée ; vélorue (`bicycle_road=yes` / `cyclestreet=yes`) ; couloir bus-vélo (`cycleway*=share_busway`, ou `busway*=lane` avec vélos autorisés) ; `highway=living_street` (zone de rencontre) ; `highway=pedestrian` avec `bicycle=yes\|designated` ; `cycleway*=shared_lane` (vélos représentés au sol) |
 | **Autres voies** | Tout le reste, y compris les tronçons sans tags exploitables |
 
 - **% sécurisé** = distance en (piste + voie dédiée + voie partagée) / distance totale. C'est la
   définition « % de voies cyclables ». La fiche affiche aussi le détail des quatre catégories.
   La liste des catégories comptées est un paramètre (`safeCategories`) du fichier de configuration.
-- Questions ouvertes :
-  - Une **zone 30** sans aménagement compte-t-elle comme une voie partagée ? Je propose « autres
-    voies » : ce n'est pas un aménagement cyclable, et c'est le profil de routage « sécurisé » qui
-    la favorisera.
-  - Pour un **double-sens cyclable**, je propose de ne le compter en voie partagée que dans le sens
-    à contresens. C'est délicat, car il faut connaître le sens de parcours du tronçon (BRouter
-    fournit le sens via `reversedirection`).
+- Décidé le 2026-12-18 : le double-sens cyclable est une voie dédiée ; la vélorue et le couloir
+  bus-vélo sont des voies partagées.
+- **Double-sens cyclable, sens normal** : dans le sens de circulation des voitures, la rue n'a pas
+  d'aménagement. Le tronçon est donc classé par les autres règles. BRouter indique le sens de
+  parcours par `reversedirection=yes`.
+- Question ouverte : une **zone 30** sans aménagement. En attendant la réponse : « autres voies »,
+  puisque ce n'est pas un aménagement cyclable. Le profil « sécurisé » la favorisera quand même.
 - Le **niveau de trafic** (vitesse maximale, type de route) ne sert pas à cet axe. Il reste un
   critère de **coût** dans les profils de routage, pour éviter les grands axes.
 
