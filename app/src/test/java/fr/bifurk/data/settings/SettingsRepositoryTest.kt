@@ -1,0 +1,43 @@
+package fr.bifurk.data.settings
+
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+class SettingsRepositoryTest {
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    private val testScope = TestScope(UnconfinedTestDispatcher())
+
+    private fun repository() = SettingsRepository(
+        PreferenceDataStoreFactory.create(scope = testScope.backgroundScope) {
+            tmp.newFile("settings.preferences_pb").also { it.delete() }
+        },
+    )
+
+    @Test
+    fun `par défaut aucun consentement n'est donné`() = testScope.runTest {
+        val consents = repository().consents.first()
+        assertEquals(NetworkConsents(), consents)
+        assertFalse(consents.answered)
+    }
+
+    @Test
+    fun `les consentements enregistrés sont relus et marqués comme répondus`() = testScope.runTest {
+        val repo = repository()
+        repo.saveConsents(NetworkConsents(mapTiles = true, geocoding = false, routing = true))
+        assertEquals(
+            NetworkConsents(mapTiles = true, geocoding = false, routing = true, answered = true),
+            repo.consents.first(),
+        )
+    }
+}

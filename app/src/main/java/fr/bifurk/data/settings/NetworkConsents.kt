@@ -1,0 +1,16 @@
+package fr.bifurk.data.settings
+
+/**
+ * Consentements réseau, accordés séparément (aucune donnée n'est envoyée sans accord).
+ *
+ * @property mapTiles téléchargement des tuiles du fond de carte (révèle la zone affichée) ;
+ * @property geocoding recherche d'adresse (envoie le texte saisi) ;
+ * @property routing calcul d'itinéraire sur le serveur (envoie les points du trajet).
+ * @property answered l'utilisateur a validé l'écran de consentement au moins une fois.
+ */
+data class NetworkConsents(
+    val mapTiles: Boolean = false,
+    val geocoding: Boolean = false,
+    val routing: Boolean = false,
+    val answered: Boolean = false,
+)
