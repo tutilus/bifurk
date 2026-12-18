@@ -1,0 +1,404 @@
+# Architecture de Bifurk
+
+> Document de conception de la phase 1. Les éléments marqués **[À VALIDER]** attendent une décision.
+
+## 1. Vue d'ensemble
+
+Application Android (minSdk 26, targetSdk/compileSdk 35), en Kotlin, avec Jetpack Compose et
+une architecture MVVM + Repository. Tout le calcul (routage, classification, dénivelé, GPX) se
+fait **sur l'appareil**. Le réseau ne sert qu'à trois choses, chacune soumise à un consentement
+explicite (voir §9) :
+1. les tuiles de la carte ;
+2. le téléchargement des segments de routage BRouter ;
+3. la recherche d'adresse (géocodage).
+
+```
+┌───────────────────────── :app ─────────────────────────┐
+│  Compose UI · Navigation · Thème · Injection (Hilt)    │
+│  feature/planner  feature/recording  feature/regions   │
+│  feature/library (trajets, import GPX)  settings       │
+└───────────────┬────────────────────────────────────────┘
+                │ ViewModels → UseCases / Repositories
+┌───────────────▼──────────┐  ┌──────────────────────────┐
+│ :core:data               │  │ :core:routing (Android)  │
+│ Room, DataStore,         │  │ RoutingEngine (interface)│
+│ Repositories,            │  │ BRouterEngine            │
+│ gestion des segments     │  │ ProfileCatalog (assets)  │
+└───────────────┬──────────┘  └────────────┬─────────────┘
+                │                          │
+┌───────────────▼──────────────────────────▼─────────────┐
+│ :core:analysis (Kotlin/JVM pur, sans Android)          │
+│ SegmentClassifier · ElevationAnalyzer · DurationModel  │
+│ RouteStats · GpsFilter                                 │
+├────────────────────────────────────────────────────────┤
+│ :core:gpx (Kotlin/JVM pur)  GpxWriter · GpxReader      │
+├────────────────────────────────────────────────────────┤
+│ :core:model (Kotlin/JVM pur)  modèles du domaine       │
+└────────────────────────────────────────────────────────┘
+```
+
+Les modules en **Kotlin/JVM pur** (`model`, `analysis`, `gpx`) se testent avec `./gradlew test`,
+sans émulateur. Toute la logique métier qui doit être testée unitairement s'y trouve.
+
+## 2. Modules Gradle
+
+| Module | Type | Contenu |
+|---|---|---|
+| `:app` | Android app | Activity, navigation Compose, écrans, ViewModels, câblage Hilt, service d'enregistrement |
+| `:core:model` | JVM | `LatLon`, `Waypoint`, `BikeType`, `RouteVariant`, `TrackPoint`, `Segment`, `SafetyCategory`, `RouteStats`… |
+| `:core:analysis` | JVM | Classification des tronçons (aménagement, surface), dénivelé et lissage, estimation de la durée, filtrage GPS, statistiques |
+| `:core:gpx` | JVM | Export GPX 1.1 (XmlSerializer ou StAX), import GPX (parseur tolérant) |
+| `:core:routing` | Android lib | Interface `RoutingEngine`, implémentation BRouter, catalogue de profils, conversion `OsmTrack` → `RoutedTrack` |
+| `:core:data` | Android lib | Base Room, DAO, repositories, DataStore pour les préférences, gestion des segments (`SegmentStore`) |
+
+Les écrans restent dans `:app` (dans des paquets `feature.*`) au début. On les sortira en modules
+seulement si le temps de compilation l'exige.
+
+## 3. Modèle du domaine et schéma Room
+
+### Entités Room
+
+```
+trip                        waypoint
+─────────────────────       ───────────────────────────
+id            PK            id           PK
+name                        trip_id      FK → trip (CASCADE)
+bike_type     TEXT          position     INT   (ordre : 0 = départ, n = arrivée)
+created_at, updated_at      lat, lon     REAL
+                            label        TEXT  (adresse ou nom)
+                            source       TEXT  (SEARCH | MAP_TAP | GPS | GPX)
+
+computed_route                          route_class_share
+─────────────────────────────────       ──────────────────────────
+id              PK                      route_id   FK → computed_route (CASCADE)
+trip_id         FK → trip (CASCADE)     axis TEXT (CYCLING|SURFACE), class TEXT
+variant         TEXT (SAFE|SHORT|TOURISTIC|IMPORTED|…)  distance_m REAL
+bike_type       TEXT
+profile_id      TEXT  (ex. "safe/city")
+profile_hash    TEXT  (pour savoir si le résultat est périmé)
+waypoints_hash  TEXT
+segments_version TEXT (date des .rd5 utilisés)
+distance_m, ascent_m, descent_m, duration_s, safe_ratio
+geometry        BLOB  (points lat/lon/ele, encodés : polyline6 + altitudes)
+segments        BLOB  (tronçons : début, fin, catégorie, type de route, surface)
+computed_at
+
+recording                               recording_point
+─────────────────────────────           ─────────────────────────────
+id PK, name, bike_type                  recording_id FK (CASCADE), seq INT
+started_at, ended_at                    time, lat, lon, ele, accuracy, speed
+distance_m, moving_time_s, ascent_m…    kept BOOLEAN (résultat du filtre)
+
+routing_region
+─────────────────────────────
+tile_name PK (ex. "E0_N45"), file_size, downloaded_at, remote_date, sha/etag
+```
+
+- Les tracés sont stockés en **BLOB compact** plutôt qu'en une ligne par point : un itinéraire
+  peut contenir plus de 10 000 points, et on le lit toujours en entier.
+- Un trajet importé depuis un GPX devient un `computed_route` de variante `IMPORTED`, ce qui
+  permet de le comparer aux autres variantes avec le même code.
+- **Préférences** : le plan prévoit Room. Je propose plutôt **DataStore (Preferences)** pour les
+  réglages simples (type de vélo par défaut, consentements, unités), qui est l'outil prévu pour
+  ça sur Android, et Room pour les données structurées. **[À VALIDER]**
+- Phase 2 : une table `cost_preset` (poids par critère) et une colonne `constraints` (JSON) sur
+  `trip` suffiront. Le schéma ne bloque pas cette évolution. Les migrations Room seront exportées
+  (`exportSchema = true`) et testées.
+
+## 4. Routage
+
+### Interface
+
+```kotlin
+interface RoutingEngine {
+    suspend fun route(request: RouteRequest): RouteResult   // annulable (coroutines)
+    fun missingTiles(waypoints: List<LatLon>): Set<TileId>
+}
+data class RouteRequest(val waypoints: List<LatLon>, val profile: ProfileRef,
+                        val overrides: Map<String, String> = emptyMap())
+data class RoutedTrack(val points: List<TrackPoint>,      // lat, lon, ele
+                       val ways: List<WaySpan>)           // intervalle de points + tags OSM
+```
+
+Deux implémentations (voir l'ADR 0001, option D) :
+- `RemoteBRouterEngine` : appelle un `brouter-server` en HTTP (GeoJSON), avec un consentement et une URL configurable ;
+- `EmbeddedBRouterEngine` : utilise les tuiles `.rd5` téléchargées, hors-ligne.
+
+Un `RoutingEngineSelector` choisit le moteur : le serveur si le réseau est disponible et le
+consentement donné, l'embarqué si les tuiles sont présentes, et une erreur explicite sinon. Le
+dépôt contiendra un dossier `server/` (`docker-compose.yml`, script de téléchargement des
+segments, profils partagés avec l'application via un lien symbolique ou une copie au build).
+
+Le moteur ne connaît que la notion de profil. Les variantes (sécurisé, court, touristique) et
+les types de vélo sont traduits en profils par le `ProfileCatalog`. Les 3 variantes sont calculées
+**en parallèle** (une coroutine par variante, sur `Dispatchers.Default`) et s'affichent au fur et
+à mesure qu'elles arrivent.
+
+### Profils configurables
+
+Ils se trouvent dans `core/routing/src/main/assets/profiles/` :
+
+```
+profiles/
+  catalog.json            # (variante, vélo) → fichier .brf + surcharges de variables
+  safe.brf                # un profil BRouter par variante, paramétré par des variables
+  short.brf
+  touristic.brf
+  bikes.json              # par type de vélo : vitesses, masse, surfaces acceptées, variables
+```
+
+`catalog.json` (exemple) :
+```json
+{
+  "variants": {
+    "SAFE":      { "brf": "safe.brf" },
+    "SHORT":     { "brf": "short.brf" },
+    "TOURISTIC": { "brf": "touristic.brf" }
+  },
+  "bikeOverrides": {
+    "ROAD":   { "avoid_unpaved": "1", "allow_cobbles": "0" },
+    "GRAVEL": { "avoid_unpaved": "0", "prefer_unpaved": "1" },
+    "EBIKE":  { "uphill_cost_factor": "0.3" },
+    "CITY":   {}
+  }
+}
+```
+
+Le fichier `.brf` déclare ses variables avec `assign … # %var% | description`, et le catalogue les
+surcharge à chaque requête. On obtient ainsi l'équivalent d'**un profil par couple
+(variante, vélo)** sans écrire 12 fichiers presque identiques. Si besoin, on peut tout de même
+pointer un couple vers un `.brf` dédié dans `catalog.json`. Ajouter une variante (rapide, VTT)
+revient à ajouter un `.brf` et une entrée JSON, **sans toucher au code**. Une version future
+pourra aussi charger des profils depuis le stockage de l'application, pour les modifier sans
+recompiler.
+
+Point de départ : les profils `trekking.brf`, `fastbike.brf` et `shortest.brf` fournis avec
+BRouter, que l'on adaptera :
+- **safe** : forte pénalité sur `highway=primary/secondary` sans aménagement, bonus pour
+  `cycleway*`, `bicycle_road`, `living_street`, `maxspeed≤30`, voies vertes ; `trunk`/`motorway`
+  interdits.
+- **short** : coût proche de la distance, mais les axes interdits aux vélos restent exclus.
+- **touristic** : bonus pour les itinéraires cyclables balisés (`route_bicycle_*cn`), les voies
+  vertes, les chemins le long de l'eau ou en forêt (pseudo-tags BRouter de « consider_river/forest »,
+  à vérifier), et une pénalité sur le trafic.
+
+### Segments (données de routage)
+
+- `SegmentStore` télécharge les `.rd5` depuis `https://brouter.de/brouter/segments4/` (l'URL est
+  configurable) **après consentement**, dans `filesDir/segments4/`.
+- L'écran « Régions » montre une grille de tuiles sur la carte, avec la taille, la date et un
+  bouton de mise à jour.
+- Avant un calcul, `missingTiles()` vérifie que les tuiles nécessaires sont présentes. Si ce n'est
+  pas le cas, l'application propose de les télécharger.
+
+## 5. Classification des tronçons (deux axes, sur le modèle de Géovélo)
+
+Chaque tronçon reçoit **deux classes indépendantes**, calculées à partir de ses tags OSM (fournis
+par BRouter dans `WaySpan.tags`). La classification ne dépend pas du profil de routage : le même
+classifieur sert pour les itinéraires calculés et importés. Les règles sont dans
+`core/analysis/src/main/resources/segment-classification.json`, un fichier embarqué et remplaçable.
+Pour chaque axe, les règles sont **ordonnées et la première qui correspond gagne**.
+
+### Axe 1 : aménagement cyclable (sert au « % sécurisé »)
+
+Hypothèses de correspondance avec les tags OSM **[À VALIDER AVANT DE LES FIGER]** :
+
+| Catégorie | Règles OSM proposées |
+|---|---|
+| **Piste cyclable** | `highway=cycleway` (sauf si `foot=designated` sans `segregated=yes`) ; `cycleway[:left/:right/:both]=track` ; `highway=path\|footway` avec `bicycle=designated` et `segregated=yes` |
+| **Voie dédiée** | `cycleway*=lane` (bande cyclable) ; `cycleway*=share_busway` ou `busway` avec vélos autorisés (couloir bus-vélo) ; `bicycle_road=yes` / `cyclestreet=yes` (vélorue) |
+| **Voie cyclable partagée** | Voie verte : `highway=path\|footway\|cycleway\|track` avec `bicycle=designated` et `foot=designated`, non séparée ; `highway=living_street` (zone de rencontre) ; `highway=pedestrian` avec `bicycle=yes\|designated` ; double-sens cyclable (`cycleway*=opposite*` ou `oneway:bicycle=no`) ; `cycleway*=shared_lane` (vélos représentés au sol) |
+| **Autres voies** | Tout le reste, y compris les tronçons sans tags exploitables |
+
+- **% sécurisé** = distance en (piste + voie dédiée + voie partagée) / distance totale. C'est la
+  définition « % de voies cyclables ». La fiche affiche aussi le détail des quatre catégories.
+  La liste des catégories comptées est un paramètre (`safeCategories`) du fichier de configuration.
+- Questions ouvertes :
+  - Une **zone 30** sans aménagement compte-t-elle comme une voie partagée ? Je propose « autres
+    voies » : ce n'est pas un aménagement cyclable, et c'est le profil de routage « sécurisé » qui
+    la favorisera.
+  - Pour un **double-sens cyclable**, je propose de ne le compter en voie partagée que dans le sens
+    à contresens. C'est délicat, car il faut connaître le sens de parcours du tronçon (BRouter
+    fournit le sens via `reversedirection`).
+- Le **niveau de trafic** (vitesse maximale, type de route) ne sert pas à cet axe. Il reste un
+  critère de **coût** dans les profils de routage, pour éviter les grands axes.
+
+### Axe 2 : type de voie (surface), affiné plus tard
+
+Première version simple, à affiner ensuite :
+
+| Type | Règles OSM proposées |
+|---|---|
+| **Route** | Revêtement (`surface=asphalt\|paved\|concrete\|paving_stones…`, ou pas de surface et `highway` routier ou `cycleway`) |
+| **Chemin** | `highway=path\|track\|footway\|bridleway` avec un revêtement compacté ou correct (`compacted`, `fine_gravel`, `tracktype=grade1/2`) |
+| **Voie en terre ou abîmée** | `surface=ground\|dirt\|earth\|mud\|grass\|sand\|gravel\|pebblestone\|unpaved`, `tracktype=grade3-5`, `smoothness=bad` ou pire |
+| **Autres** | Pavés (`sett`, `cobblestone`), escaliers, bacs, surface inconnue sur un chemin… |
+
+Cet axe alimente une seconde barre de répartition et une coloration alternative du tracé. Plus
+tard, il servira aux critères de surface de la phase 2 (éviter les pavés, préférer l'asphalte).
+
+### Format des règles (exemple)
+
+```json
+{ "version": 1,
+  "cycling": {
+    "safeCategories": ["TRACK", "DEDICATED", "SHARED"],
+    "rules": [
+      { "category": "TRACK", "name": "cycleway", "all": [{ "tag": "highway", "in": ["cycleway"] }],
+        "none": [{ "tag": "foot", "in": ["designated"] }] },
+      { "category": "DEDICATED", "name": "lane", "any": [{ "tag": "cycleway", "in": ["lane"] },
+                                                        { "tag": "cycleway:right", "in": ["lane"] }] }
+    ] },
+  "surface": { "rules": [ … ] } }
+```
+
+### Données importées
+
+Une trace GPX importée n'a pas de tags. On la recale par un routage BRouter de point en point
+avec le profil « court ». Le résultat est approximatif (voir les limites).
+
+## 6. Dénivelé, altimétrie et durée
+
+- **Source** : l'altitude de chaque point vient de BRouter (SRTM intégré dans les `.rd5`). Pour un
+  GPX importé sans `<ele>`, on la complète par le routage de suivi (voir §5), sans fichier SRTM à
+  part en phase 1. L'interface `ElevationProvider` permettra d'ajouter un lecteur SRTM `.hgt` plus tard.
+- **Lissage** : (1) on rééchantillonne le profil à pas constant (10 m) ; (2) on applique une
+  moyenne glissante sur environ 50 m ; (3) on cumule avec une **hystérésis** : on ne compte une
+  montée ou une descente que lorsqu'elle dépasse un seuil (3 m par défaut, configurable). Les tests
+  utilisent des profils synthétiques (plat bruité, montée régulière, dents de scie).
+- **Durée** : `DurationModel` lit `bikes.json` (vitesse sur le plat, vitesse minimale en montée,
+  vitesse maximale en descente, ainsi qu'un coefficient pour l'assistance électrique) et calcule la
+  vitesse tronçon par tronçon selon la pente, à partir d'une table pente → facteur de vitesse.
+  Simple, testable et réglable sans toucher au code.
+- **Graphique** : un composant Compose Canvas dessine le profil (distance en abscisse, altitude en
+  ordonnée, remplissage coloré selon la pente). Un appui ou un glissement sur le graphe envoie un
+  `selectedDistance` au ViewModel, qui place un marqueur sur la carte (et inversement).
+
+## 7. Carte et interface
+
+- **MapLibre Native Android**. Le tracé est une `LineLayer` dont la couleur dépend d'une propriété
+  `cycling`, `surface` ou `grade` (expression `match`/`interpolate`). Les variantes non sélectionnées sont
+  grisées et restent sélectionnables d'un appui.
+- **Tuiles [À VALIDER]** : les serveurs `tile.openstreetmap.org` ont une
+  [politique d'usage](https://operations.osmfoundation.org/policies/tiles/) qui déconseille un usage
+  intensif par une application et interdit le préchargement. Pour du développement ou un usage
+  personnel, c'est acceptable. Au-delà, il vaut mieux des tuiles vectorielles d'un fournisseur qui
+  l'autorise (par exemple OpenFreeMap, gratuit et sans clé, ou MapTiler, avec une clé) ou
+  auto-hébergées. Le style est un fichier JSON configurable. L'attribution « © OpenStreetMap
+  contributors » (ODbL) reste toujours visible.
+- **Saisie** : barre d'étapes en haut (départ, étapes, arrivée) que l'on réordonne par
+  glisser-déposer et supprime par glissement. Bouton « Choisir sur la carte », qui passe la carte
+  dans un mode visible (bandeau et réticule central, puis validation). Appui long pour ajouter une
+  étape. Les marqueurs se déplacent par glisser-déposer, ce qui relance le calcul après 500 ms.
+- **Géocodage [À VALIDER]** : il n'existe pas de géocodage hors-ligne léger. Je propose Photon
+  (komoot) ou Nominatim **en ligne, après consentement**, derrière une interface `Geocoder`, avec
+  repli sur la saisie de coordonnées ou l'appui sur la carte.
+- **Comparaison** : onglets par variante, avec une fiche (distance, D+/D−, durée, % sécurisé,
+  barre de répartition, mini profil altimétrique).
+
+## 8. Flux de calcul
+
+```
+Waypoints + BikeType
+  → TripRepository.save()
+  → PlanRoutesUseCase
+      ├─ SegmentStore.missingTiles() ──(manquantes)→ proposer le téléchargement
+      └─ pour chaque variante, en parallèle :
+           ProfileCatalog.resolve(variant, bike) → ProfileRef + overrides
+           RoutingEngine.route()                 → RoutedTrack (points + tags)
+           SegmentClassifier.classify(ways)      → segments(aménagement, surface)
+           ElevationAnalyzer.analyze(points)     → D+, D−, profil lissé
+           DurationModel.estimate(points, bike)  → durée
+           RouteStats.aggregate()                → % sécurisé, répartition
+           RouteRepository.save(ComputedRoute)   (cache : waypoints_hash + profile_hash)
+  → StateFlow<PlannerUiState> → carte, onglets, graphiques
+```
+
+Export : `ComputedRoute` → `GpxWriter` → `ACTION_CREATE_DOCUMENT` (SAF) ou partage
+(`FileProvider`). Il n'y a ni permission de stockage ni réseau.
+
+## 9. Vie privée et permissions
+
+| Permission | Usage |
+|---|---|
+| `INTERNET` | Tuiles, segments, géocodage (chacun avec un consentement à part, révocable dans les réglages) |
+| `ACCESS_FINE_LOCATION` / `COARSE` | Position actuelle, enregistrement |
+| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION` | Service d'enregistrement (API 34+) |
+| `POST_NOTIFICATIONS` | Notification de l'enregistrement en cours (API 33+) |
+
+- La localisation utilise le **`LocationManager` du système**, sans Google Play Services : pas de
+  dépendance propriétaire, et l'application fonctionne sur les ROM sans GMS.
+- Pas d'analytics, pas de rapports de plantage envoyés à un serveur.
+- L'écran de premier lancement explique les trois usages réseau, et l'utilisateur les active
+  séparément.
+
+## 10. Enregistrement GPS
+
+- `RecordingService`, un service de premier plan de type `location`, avec une notification et une
+  action d'arrêt. Les points sont écrits dans Room par lots, pour ne rien perdre si le processus
+  est tué.
+- Filtre (`GpsFilter`, dans `:core:analysis`, testé) : rejet si la précision dépasse 25 m, rejet
+  si la vitesse implicite est aberrante (plus de 25 m/s), distance minimale de 3 m entre deux
+  points, détection des arrêts (pour calculer le temps en mouvement). Un lissage de Kalman pourra
+  venir plus tard.
+- Statistiques : distance, temps total et en mouvement, vitesses moyenne et maximale, D+/D−
+  (même analyseur que pour les itinéraires). Export GPX en `<trk>` avec `<time>`.
+
+## 11. GPX
+
+- **Export** : GPX 1.1, avec `creator="Bifurk"`, les `<metadata>`, un `<wpt>` par étape, un
+  `<trk><trkseg>` avec `<ele>`, et optionnellement un `<rte>` (paramètre). Le Bryton S800 accepte
+  des « routes » GPX ou FIT via Bryton Active. **Quelle structure il préfère (trk ou rte, gestion des
+  wpt, nombre maximal de points) reste à tester sur un vrai appareil**. Le writer propose donc des
+  options (`trk` seul, `trk+wpt`, `rte`, simplification Douglas-Peucker jusqu'à N points).
+- **Tests** : validation contre `gpx.xsd` 1.1 (dans les ressources de test,
+  `javax.xml.validation`), aller-retour export → import, caractères spéciaux.
+- **Import** : on lit `trk`/`rte`/`wpt` de façon tolérante (GPX 1.0 et 1.1). Le résultat devient
+  une variante `IMPORTED`, comparée aux variantes calculées.
+
+## 12. Tests
+
+| Module | Outils | Exemples |
+|---|---|---|
+| `:core:analysis` | JUnit 5, Kotest assertions | règles de classification, cas limites, D+/D− sur profils synthétiques, filtre GPS |
+| `:core:gpx` | JUnit 5 + validation XSD | export valide, aller-retour, fichiers réels d'autres applications |
+| `:core:routing` | JUnit 5 (JVM) + petit `.rd5` de test | résolution de profils, conversion `OsmTrack` → `RoutedTrack` |
+| `:core:data` | Robolectric ou tests instrumentés | DAO, migrations Room |
+| `:app` | Compose UI tests (quelques-uns) | ViewModel du planificateur avec un faux `RoutingEngine` |
+
+Commandes : `./gradlew test` (JVM), `./gradlew connectedAndroidTest` (émulateur).
+
+## 13. Environnement et build
+
+- Flake Nix : JDK 17, SDK Android (platform 35, build-tools 35.0.0, emulator), adb, git, déclarés
+  via `androidenv.composeAndroidPackages` (`allowUnfree` et l'acceptation de la licence SDK sont
+  nécessaires). Le `shellHook` vérifie `JAVA_HOME`, `ANDROID_HOME` et `ANDROID_SDK_ROOT`.
+- Build avec `./gradlew` uniquement. Les versions sont centralisées dans
+  `gradle/libs.versions.toml`.
+- AGP doit lire le SDK en lecture seule depuis le store Nix. Il faudra peut-être définir
+  `android.aapt2FromMavenOverride` avec l'`aapt2` du SDK Nix, ce qui est un piège classique sous
+  NixOS. On le vérifiera à la tâche 0.
+
+## 14. Dépendances envisagées (à valider)
+
+| Dépendance | Rôle | Licence |
+|---|---|---|
+| BRouter (core, mapaccess, expressions, codec, util) | Routage | MIT (à confirmer) |
+| MapLibre Native Android | Carte | BSD-2-Clause |
+| AndroidX (Compose, Lifecycle, Navigation, Room, DataStore, Core) | Socle | Apache 2.0 |
+| Hilt / Dagger | Injection | Apache 2.0 |
+| kotlinx.coroutines, kotlinx.serialization | Asynchronisme, JSON | Apache 2.0 |
+| OkHttp | Téléchargement des segments, géocodage | Apache 2.0 |
+| JUnit 5, Kotest assertions, Robolectric (tests) | Tests | EPL 2.0 / Apache 2.0 / MIT |
+| gpx.xsd (Topografix) | Schéma de test | Libre d'usage |
+
+Pas de Google Play Services. Les graphiques (barre de répartition, profil) sont dessinés en Compose
+Canvas, donc sans bibliothèque de graphiques.
+
+## 15. Limites connues (phase 1)
+
+- Le géocodage demande le réseau.
+- La classification dépend de la qualité du tagging OSM et des tags conservés par BRouter.
+- Le « % sécurisé » d'une trace importée est approximatif (recalage par routage).
+- Pas de tuiles hors-ligne en phase 1 : le calcul fonctionne hors-ligne, mais le fond de carte peut
+  être vide sans réseau. MapLibre permet des régions hors-ligne si le fournisseur de tuiles le permet.

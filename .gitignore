@@ -1,0 +1,26 @@
+# Gradle / build
+.gradle/
+build/
+**/build/
+.kotlin/
+local.properties
+*.apk
+*.aab
+captures/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Nix / direnv
+.direnv/
+result
+result-*
+
+# Serveur : secrets et données
+server/.env
+server/segments4/
+
+# Divers
+.DS_Store

@@ -1,0 +1,43 @@
+# Bifurk
+
+Application Android de planification d'itinéraires à vélo : plusieurs variantes (sécurisée, courte,
+touristique) comparées par durée, distance, dénivelé et part de voies cyclables, avec export GPX.
+
+Documentation : [architecture](docs/ARCHITECTURE.md) · [ADR routage](docs/adr/0001-routing.md) ·
+[tâches](docs/TASKS.md).
+
+## Prérequis
+
+1. Installer [Nix](https://nixos.org/download/) et activer les flakes
+   (`experimental-features = nix-command flakes` dans `~/.config/nix/nix.conf`).
+2. Entrer dans l'environnement de développement :
+   ```sh
+   nix develop          # ou, avec direnv + nix-direnv : direnv allow
+   ```
+   Le shell fournit JDK 17, le SDK Android (platform 35, build-tools 35.0.0, émulateur et image
+   x86_64), adb et git, et définit `JAVA_HOME`, `ANDROID_HOME` et `ANDROID_SDK_ROOT`. Un
+   avertissement s'affiche si l'une de ces variables manque.
+3. Compiler :
+   ```sh
+   ./gradlew assembleDebug
+   ```
+4. Docker (avec le démon démarré) pour le serveur de routage local, à partir du jalon 1.
+
+Notes :
+- Le SDK est déclaré dans `flake.nix`. N'utilisez pas `sdkmanager`, car le store Nix est en lecture
+  seule : modifiez `composeAndroidPackages`, puis lancez `nix flake lock`.
+- Le build passe uniquement par le Gradle Wrapper (`./gradlew`).
+- Les flakes ne voient que les fichiers suivis par git : faites `git add` après avoir créé un fichier Nix.
+- Android Studio : pointez-le vers le SDK de `$ANDROID_HOME` (lancez-le depuis `nix develop`).
+
+## Tests
+
+```sh
+./gradlew test                    # tests unitaires JVM
+./gradlew connectedAndroidTest    # tests instrumentés (émulateur ou appareil)
+```
+
+## Attribution
+
+Données cartographiques © les contributeurs d'[OpenStreetMap](https://www.openstreetmap.org/copyright),
+disponibles sous licence ODbL.
