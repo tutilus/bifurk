@@ -27,4 +27,7 @@ object SettingsModule {
 abstract class SettingsBindings {
     @Binds
     abstract fun bindConsentStore(repository: SettingsRepository): ConsentStore
+
+    @Binds
+    abstract fun bindRoutingServerStore(repository: SettingsRepository): RoutingServerStore
 }

@@ -1,0 +1,23 @@
+package fr.bifurk.ui.format
+
+import java.util.Locale
+import kotlin.math.roundToInt
+
+private const val NBSP = '\u00A0'
+private val FR = Locale.FRANCE
+
+/** « 850 m », « 1,7 km », « 14,3 km », « 128 km » : précision adaptée à la distance. */
+fun formatDistance(meters: Int): String = when {
+    meters < 1_000 -> "${(meters / 10.0).roundToInt() * 10}${NBSP}m"
+    meters < 100_000 -> String.format(FR, "%.1f", meters / 1000.0) + "${NBSP}km"
+    else -> "${(meters / 1000.0).roundToInt()}${NBSP}km"
+}
+
+/** « 4 min », « 52 min », « 1 h 05 ». */
+fun formatDuration(seconds: Int): String {
+    val minutes = ((seconds + 30) / 60).coerceAtLeast(1)
+    return if (minutes < 60) "$minutes${NBSP}min" else "${minutes / 60}${NBSP}h${NBSP}%02d".format(FR, minutes % 60)
+}
+
+/** « 84 m ». */
+fun formatElevation(meters: Int): String = "$meters${NBSP}m"

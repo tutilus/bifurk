@@ -3,7 +3,14 @@ package fr.bifurk.ui.planning
 import fr.bifurk.data.geocoding.Geocoder
 import fr.bifurk.data.geocoding.GeocodingException
 import fr.bifurk.data.settings.NetworkConsents
+import fr.bifurk.data.routing.RoutingEngine
+import fr.bifurk.data.routing.RoutingException
 import fr.bifurk.data.settings.ConsentStore
+import fr.bifurk.data.settings.RoutingServer
+import fr.bifurk.data.settings.RoutingServerStore
+import fr.bifurk.model.RouteRequest
+import fr.bifurk.model.RoutedTrack
+import fr.bifurk.model.TrackPoint
 import kotlinx.coroutines.flow.MutableStateFlow
 import fr.bifurk.model.LatLon
 import fr.bifurk.model.Place
@@ -50,8 +57,28 @@ class PlanningViewModelTest {
         }
     }
 
+    private class FakeServers : RoutingServerStore {
+        override val routingServer = MutableStateFlow(RoutingServer("https://routage.exemple.fr", "k"))
+        override suspend fun saveRoutingServer(server: RoutingServer) {
+            routingServer.value = server
+        }
+    }
+
+    private class FakeEngine : RoutingEngine {
+        val requests = mutableListOf<RouteRequest>()
+        var answer: (RouteRequest) -> RoutedTrack = { r ->
+            RoutedTrack(r.waypoints.map { TrackPoint(it.lat, it.lon, 35.0) }, emptyList(), 14348, 55, 2652)
+        }
+        override suspend fun route(request: RouteRequest): RoutedTrack {
+            requests += request
+            return answer(request)
+        }
+    }
+
     private val geocoder = FakeGeocoder()
     private val settings = FakeConsents()
+    private val servers = FakeServers()
+    private val engine = FakeEngine()
 
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -59,9 +86,75 @@ class PlanningViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private suspend fun viewModel(geocoding: Boolean = true): PlanningViewModel {
-        settings.saveConsents(NetworkConsents(geocoding = geocoding, answered = true))
-        return PlanningViewModel(geocoder, settings)
+    private suspend fun viewModel(geocoding: Boolean = true, routing: Boolean = true): PlanningViewModel {
+        settings.saveConsents(NetworkConsents(geocoding = geocoding, routing = routing, answered = true))
+        return PlanningViewModel(geocoder, settings, servers, engine)
+    }
+
+    private fun PlanningViewModel.choose(start: Place, end: Place) {
+        edit(Endpoint.START); select(start)
+        edit(Endpoint.END); select(end)
+    }
+
+    @Test
+    fun `le calcul part quand départ et arrivée sont connus`() = scope.runTest {
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.edit(Endpoint.START); vm.select(gare)
+        advanceUntilIdle()
+        assertEquals(RouteState.Idle, vm.state.value.route)
+        vm.edit(Endpoint.END); vm.select(cloud)
+        advanceUntilIdle()
+        assertEquals(listOf(gare.position, cloud.position), engine.requests.single().waypoints)
+        assertEquals(PlanningViewModel.PROVISIONAL_PROFILE, engine.requests.single().profile)
+        assertTrue(vm.state.value.route is RouteState.Ready)
+    }
+
+    @Test
+    fun `inverser relance le calcul dans l'autre sens`() = scope.runTest {
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.choose(gare, cloud)
+        advanceUntilIdle()
+        vm.swap()
+        advanceUntilIdle()
+        assertEquals(listOf(cloud.position, gare.position), engine.requests.last().waypoints)
+    }
+
+    @Test
+    fun `sans consentement ou sans serveur, aucun calcul`() = scope.runTest {
+        val vm = viewModel(routing = false)
+        advanceUntilIdle()
+        vm.choose(gare, cloud)
+        advanceUntilIdle()
+        assertEquals(RouteState.NeedsConsent, vm.state.value.route)
+
+        servers.routingServer.value = RoutingServer()
+        vm.enableRouting()
+        advanceUntilIdle()
+        assertEquals(RouteState.NeedsServer, vm.state.value.route)
+        assertTrue(engine.requests.isEmpty())
+
+        servers.routingServer.value = RoutingServer("https://routage.exemple.fr", "k")
+        advanceUntilIdle()
+        assertTrue(vm.state.value.route is RouteState.Ready)
+    }
+
+    @Test
+    fun `clé refusée, renvoi vers les réglages, et réessayer relance le calcul`() = scope.runTest {
+        val vm = viewModel()
+        engine.answer = { throw RoutingException.Unauthorized() }
+        advanceUntilIdle()
+        vm.choose(gare, cloud)
+        advanceUntilIdle()
+        val failed = vm.state.value.route as RouteState.Failed
+        assertTrue(failed.settingsHint)
+
+        engine.answer = { r -> RoutedTrack(r.waypoints.map { TrackPoint(it.lat, it.lon, null) }, emptyList(), 1, null, null) }
+        vm.retryRoute()
+        advanceUntilIdle()
+        assertEquals(2, engine.requests.size)
+        assertTrue(vm.state.value.route is RouteState.Ready)
     }
 
     @Test

@@ -1,0 +1,129 @@
+package fr.bifurk.ui.settings
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import fr.bifurk.data.routing.RoutingEngine
+import fr.bifurk.data.routing.RoutingException
+import fr.bifurk.data.settings.ConsentStore
+import fr.bifurk.data.settings.NetworkConsents
+import fr.bifurk.data.settings.RoutingServer
+import fr.bifurk.data.settings.RoutingServerStore
+import fr.bifurk.data.settings.ServerUrlCheck
+import fr.bifurk.data.settings.checkServerUrl
+import fr.bifurk.model.LatLon
+import fr.bifurk.model.RouteRequest
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+sealed interface ServerTest {
+    data object Idle : ServerTest
+    data object Running : ServerTest
+    data class Ok(val message: String) : ServerTest
+    data class Failed(val message: String) : ServerTest
+}
+
+data class SettingsUiState(
+    val consents: NetworkConsents = NetworkConsents(),
+    val url: String = "",
+    val apiKey: String = "",
+    val urlError: String? = null,
+    /** Les champs diffèrent de ce qui est enregistré. */
+    val dirty: Boolean = false,
+    val test: ServerTest = ServerTest.Idle,
+)
+
+@HiltViewModel
+class SettingsViewModel @Inject constructor(
+    private val consentStore: ConsentStore,
+    private val serverStore: RoutingServerStore,
+    private val engine: RoutingEngine,
+) : ViewModel() {
+
+    private val _state = MutableStateFlow(SettingsUiState())
+    val state: StateFlow<SettingsUiState> = _state.asStateFlow()
+    private var testJob: Job? = null
+
+    init {
+        viewModelScope.launch {
+            val server = serverStore.routingServer.first()
+            _state.update { it.copy(url = server.url, apiKey = server.apiKey) }
+        }
+        viewModelScope.launch {
+            consentStore.consents.collect { c -> _state.update { it.copy(consents = c) } }
+        }
+    }
+
+    fun setConsents(consents: NetworkConsents) {
+        viewModelScope.launch { consentStore.saveConsents(consents) }
+    }
+
+    fun onUrlChange(url: String) =
+        _state.update { it.copy(url = url, urlError = null, dirty = true, test = ServerTest.Idle) }
+
+    fun onKeyChange(key: String) =
+        _state.update { it.copy(apiKey = key, dirty = true, test = ServerTest.Idle) }
+
+    /** Enregistre l'adresse et la clé si l'adresse est valide (champ vide : serveur retiré). */
+    fun save(): Boolean {
+        val s = _state.value
+        if (s.url.isNotBlank()) {
+            val check = checkServerUrl(s.url)
+            if (check is ServerUrlCheck.Invalid) {
+                _state.update { it.copy(urlError = check.reason) }
+                return false
+            }
+        }
+        viewModelScope.launch {
+            serverStore.saveRoutingServer(RoutingServer(s.url.trim(), s.apiKey.trim()))
+        }
+        _state.update { it.copy(dirty = false, urlError = null) }
+        return true
+    }
+
+    /**
+     * Enregistre puis fait un petit calcul de test. Un trajet hors de la zone couverte prouve quand
+     * même que le serveur répond et accepte la clé.
+     */
+    fun saveAndTest() {
+        if (_state.value.url.isBlank()) {
+            _state.update { it.copy(urlError = "Saisissez l'adresse du serveur.") }
+            return
+        }
+        if (!save()) return
+        testJob?.cancel()
+        testJob = viewModelScope.launch {
+            _state.update { it.copy(test = ServerTest.Running) }
+            // Attend que l'enregistrement soit visible pour le moteur.
+            serverStore.routingServer.first { it.url == _state.value.url.trim() }
+            val result = try {
+                engine.route(RouteRequest(listOf(TEST_FROM, TEST_TO), TEST_PROFILE))
+                ServerTest.Ok("Le serveur répond et accepte la clé.")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: RoutingException.OutOfArea) {
+                ServerTest.Ok("Le serveur répond et accepte la clé (la zone de test n'est pas couverte).")
+            } catch (e: RoutingException) {
+                ServerTest.Failed(e.message.orEmpty())
+            }
+            _state.update { it.copy(test = result) }
+        }
+    }
+
+    fun useDevServer() = onUrlChange(DEV_SERVER_URL)
+
+    companion object {
+        /** Serveur Docker du poste de développement, vu depuis l'émulateur. */
+        const val DEV_SERVER_URL = "http://10.0.2.2:17777"
+        const val TEST_PROFILE = "trekking"
+        private val TEST_FROM = LatLon(48.85660, 2.35220)
+        private val TEST_TO = LatLon(48.85800, 2.35500)
+    }
+}

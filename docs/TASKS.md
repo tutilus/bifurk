@@ -25,7 +25,7 @@ d'API peut l'utiliser (voir ARCHITECTURE §4, « Accès au serveur »).
 - 1.1 ✅ **Serveur local** : `server/docker-compose.yml` (BRouter avec les segments d'une tuile de test, profils montés depuis `profiles/`), script `update-segments.sh`, accès depuis l'émulateur.
 - 1.2 ✅ **Carte** : MapLibre, fond de carte de développement, attribution OSM, écran de consentement réseau.
 - 1.3 ✅ **Saisie de 2 adresses** : `Geocoder` (Photon) avec autocomplétion, choix du départ et de l'arrivée, inversion des deux, marqueurs sur la carte.
-- 1.4 **Moteur distant** : `RoutingEngine`, `RemoteBRouterEngine` (GeoJSON → points, altitudes et tags par tronçon), réglages URL et clé d'API (aucun serveur par défaut, clé jamais dans l'APK ni dans git, HTTPS obligatoire hors du poste local, message clair si la clé est refusée).
+- 1.4 ✅ **Moteur distant** : `RoutingEngine`, `RemoteBRouterEngine` (GeoJSON → points, altitudes et tags par tronçon), réglages URL et clé d'API (aucun serveur par défaut, clé jamais dans l'APK ni dans git, HTTPS obligatoire hors du poste local, message clair si la clé est refusée).
 - 1.5 **Profils** : `profiles/catalog.json`, `bikes.json`, `safe.brf`, `short.brf`, `touristic.brf` (vélo de ville par défaut). Calcul des 3 variantes en parallèle.
 - 1.6 **Classification** : valider avec vous les correspondances avec les tags OSM, puis `segment-classification.json` et `SegmentClassifier` (axe aménagement et axe surface), et le % sécurisé.
 - 1.7 **Statistiques** : `ElevationAnalyzer` (D+ et D− lissés), `DurationModel`, `RouteStats`.

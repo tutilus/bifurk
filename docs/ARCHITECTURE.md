@@ -131,6 +131,11 @@ data class RoutedTrack(val points: List<TrackPoint>,      // lat, lon, ele
                        val ways: List<WaySpan>)           // intervalle de points + tags OSM
 ```
 
+Implémenté (tâche 1.4) : `route()` seulement ; `missingTiles` viendra avec le moteur embarqué.
+`RemoteBRouterEngine` lit la sortie GeoJSON : la géométrie donne les points et leur altitude, et
+chaque ligne de `messages` donne une `WaySpan` (tags OSM, longueur, point de fin). En attendant
+les profils de la tâche 1.5, le calcul utilise le profil standard `trekking`.
+
 Deux implémentations (voir l'ADR 0001, option D) :
 - `RemoteBRouterEngine` : appelle un `brouter-server` en HTTP (GeoJSON), avec un consentement et une URL configurable ;
 - `EmbeddedBRouterEngine` : utilise les tuiles `.rd5` téléchargées, hors-ligne.
@@ -151,10 +156,14 @@ Le serveur de routage n'est **pas public** : il ne répond qu'à qui connaît so
 clé d'API.
 - Côté serveur : BRouter n'expose aucun port ; Traefik termine le HTTPS et rejette toute requête
   sans clé valide, sur toutes les routes (`/brouter`, `/brouter/profile`…), avec une limite de
-  débit. Le mécanisme exact (règle sur un en-tête, BasicAuth ou plugin) est choisi au jalon 5.
+  débit. Mécanisme retenu (tâche 1.4) : **authentification HTTP Basic**, utilisateur `bifurk`, la
+  clé comme mot de passe. Traefik la vérifie nativement (middleware `basicAuth`, empreinte
+  htpasswd) et répond 401, que l'application distingue d'une panne.
   La clé vient d'un fichier `.env` non versionné.
 - Côté application : aucune adresse de serveur ni clé par défaut. L'utilisateur saisit l'URL et la
-  clé dans les réglages (DataStore, exclu des sauvegardes Android). La clé est envoyée dans un
+  clé dans les réglages (DataStore, exclu des sauvegardes et transferts Android :
+  `data_extraction_rules.xml`). Bouton « Enregistrer et tester » ; en version de développement,
+  un bouton remplit l'adresse du serveur local (`http://10.0.2.2:17777`). La clé est envoyée dans un
   en-tête, jamais dans l'URL, et n'apparaît pas dans les journaux. Le HTTP en clair n'est accepté
   que pour le serveur de développement (`10.0.2.2`, `127.0.0.1`). Une clé refusée (401/403)
   donne un message explicite, distinct d'une erreur réseau.

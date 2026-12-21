@@ -35,6 +35,7 @@ fun WaypointPanel(
     end: Place?,
     onEdit: (Endpoint) -> Unit,
     onSwap: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = BifurkTheme.colors
@@ -50,8 +51,13 @@ fun WaypointPanel(
             WaypointRow(Endpoint.START, start, "Départ : adresse ou lieu") { onEdit(Endpoint.START) }
             WaypointRow(Endpoint.END, end, "Arrivée : adresse ou lieu") { onEdit(Endpoint.END) }
         }
-        IconButton(onClick = onSwap, enabled = start != null || end != null, modifier = Modifier.size(48.dp)) {
-            Icon(BifurkIcons.Swap, contentDescription = "Inverser départ et arrivée", tint = c.inkMuted)
+        Column {
+            IconButton(onClick = onOpenSettings, modifier = Modifier.size(48.dp)) {
+                Icon(BifurkIcons.Settings, contentDescription = "Réglages", tint = c.inkMuted)
+            }
+            IconButton(onClick = onSwap, enabled = start != null || end != null, modifier = Modifier.size(48.dp)) {
+                Icon(BifurkIcons.Swap, contentDescription = "Inverser départ et arrivée", tint = c.inkMuted)
+            }
         }
     }
 }

@@ -52,6 +52,7 @@ private fun LatLon.toLatLng() = LatLng(lat, lon)
  *
  * @param tilesAllowed si faux, aucune requête de tuiles n'est faite (fond uni) ;
  * @param markers départ et arrivée ; la caméra se cadre dessus quand ils changent ;
+ * @param route tracé calculé (vide s'il n'y en a pas) ; la caméra se cadre dessus quand il arrive ;
  * @param topInset hauteur masquée par le panneau du haut, évitée lors du cadrage ;
  * @param onCameraIdle centre de la carte après chaque déplacement (oriente la recherche d'adresse).
  */
@@ -60,7 +61,9 @@ fun BifurkMap(
     tilesAllowed: Boolean,
     modifier: Modifier = Modifier,
     markers: List<MapMarker> = emptyList(),
+    route: List<LatLon> = emptyList(),
     topInset: Dp = 0.dp,
+    bottomInset: Dp = 0.dp,
     onCameraIdle: (LatLon) -> Unit = {},
     initialCenter: LatLng = LatLng(48.8566, 2.3522),
     initialZoom: Double = 11.0,
@@ -96,6 +99,7 @@ fun BifurkMap(
             }
             style = null
             map.setStyle(builder) { loaded ->
+                loaded.installOverlays(colors)
                 loaded.installMarkers(colors, density.density)
                 style = loaded
             }
@@ -105,9 +109,12 @@ fun BifurkMap(
     LaunchedEffect(style, markers) {
         style?.showMarkers(markers)
     }
+    LaunchedEffect(style, route) {
+        style?.showRoute(route)
+    }
 
-    // Cadrage seulement quand les positions changent (pas au changement de style).
-    val positions = markers.map { it.position }
+    // Cadrage seulement quand les positions ou le tracé changent (pas au changement de style).
+    val positions = route.ifEmpty { markers.map { it.position } }
     LaunchedEffect(positions) {
         if (positions.isEmpty()) return@LaunchedEffect
         val px = { v: Dp -> with(density) { v.roundToPx() } }
@@ -115,7 +122,7 @@ fun BifurkMap(
             val points = positions.distinct()
             val update = if (points.size >= 2) {
                 val bounds = LatLngBounds.Builder().apply { points.forEach { include(it.toLatLng()) } }.build()
-                CameraUpdateFactory.newLatLngBounds(bounds, px(48.dp), px(topInset + 48.dp), px(48.dp), px(64.dp))
+                CameraUpdateFactory.newLatLngBounds(bounds, px(48.dp), px(topInset + 48.dp), px(48.dp), px(bottomInset + 64.dp))
             } else {
                 CameraUpdateFactory.newLatLngZoom(points.first().toLatLng(), 15.0)
             }

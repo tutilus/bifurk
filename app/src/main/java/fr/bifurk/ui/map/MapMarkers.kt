@@ -9,11 +9,14 @@ import fr.bifurk.model.LatLon
 import fr.bifurk.ui.theme.BifurkColors
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
 
 enum class MarkerKind(val image: String) { START("marker-start"), END("marker-end") }
@@ -23,6 +26,43 @@ data class MapMarker(val position: LatLon, val kind: MarkerKind)
 private const val SOURCE = "bifurk-waypoints"
 private const val LAYER = "bifurk-waypoints"
 private const val KIND = "kind"
+private const val ROUTE_SOURCE = "bifurk-route"
+private const val ROUTE_CASING = "bifurk-route-casing"
+private const val ROUTE_LINE = "bifurk-route-line"
+
+/**
+ * Ajoute au style le tracé (liseré puis trait, couleurs de la charte) et les marqueurs au-dessus.
+ * À refaire à chaque changement de style.
+ */
+internal fun Style.installOverlays(colors: BifurkColors) {
+    addSource(GeoJsonSource(ROUTE_SOURCE))
+    addLayer(
+        LineLayer(ROUTE_CASING, ROUTE_SOURCE).withProperties(
+            PropertyFactory.lineColor(colors.routeCasing.toArgb()),
+            PropertyFactory.lineWidth(6f + 2 * 2f),
+            PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+            PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+        ),
+    )
+    addLayer(
+        LineLayer(ROUTE_LINE, ROUTE_SOURCE).withProperties(
+            // Couleur unique en attendant la coloration par aménagement (tâches 1.6 et 1.8).
+            PropertyFactory.lineColor(colors.cyclingPiste.toArgb()),
+            PropertyFactory.lineWidth(6f),
+            PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+            PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+        ),
+    )
+}
+
+internal fun Style.showRoute(route: List<LatLon>) {
+    val source = getSourceAs<GeoJsonSource>(ROUTE_SOURCE) ?: return
+    if (route.size < 2) {
+        source.setGeoJson(FeatureCollection.fromFeatures(emptyList()))
+    } else {
+        source.setGeoJson(LineString.fromLngLats(route.map { Point.fromLngLat(it.lon, it.lat) }))
+    }
+}
 
 /** Ajoute au style les images, la source et la couche des marqueurs (à refaire à chaque style). */
 internal fun Style.installMarkers(colors: BifurkColors, density: Float) {

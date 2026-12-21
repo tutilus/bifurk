@@ -54,7 +54,17 @@ Téléphone : activez le débogage USB, branchez-le, vérifiez avec `adb devices
 ./gradlew connectedAndroidTest    # tests instrumentés (émulateur ou appareil)
 ```
 
+## Serveur de routage
+
+L'application n'a aucun serveur par défaut. Dans les réglages (icône en haut à droite de la carte),
+saisissez l'adresse de votre serveur BRouter (HTTPS obligatoire) et sa clé, puis « Enregistrer et
+tester ». Pour le serveur Docker local depuis l'émulateur : bouton « Serveur local »
+(`http://10.0.2.2:17777`, sans clé), disponible seulement dans les versions de développement.
+
 ## Limites connues
+
+- Tâche 1.4 : un seul itinéraire, calculé avec le profil standard « trekking » de BRouter ; durée et
+  dénivelé sont ceux de BRouter. Les variantes et nos propres calculs arrivent aux tâches 1.5 à 1.8.
 
 - La recherche d'adresse utilise l'instance publique de Photon (photon.komoot.io), prévue pour un
   usage modéré. Pour un usage régulier, il faudra l'auto-héberger et changer `PHOTON_URL` dans

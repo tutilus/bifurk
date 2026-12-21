@@ -18,6 +18,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import fr.bifurk.ui.consent.ConsentScreen
 import fr.bifurk.ui.planning.PlanningScreen
+import fr.bifurk.ui.settings.SettingsScreen
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import fr.bifurk.ui.theme.BifurkTheme
 
 @AndroidEntryPoint
@@ -36,6 +40,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun BifurkRoot(viewModel: MainViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var showSettings by rememberSaveable { mutableStateOf(false) }
     Scaffold(modifier = Modifier.fillMaxSize()) { padding ->
         val content = Modifier.fillMaxSize().padding(padding)
         when (val s = state) {
@@ -44,7 +49,15 @@ private fun BifurkRoot(viewModel: MainViewModel = hiltViewModel()) {
             }
             is MainUiState.AskConsent -> ConsentScreen(s.current, viewModel::saveConsents, content)
             // La carte passe sous les barres système ; le panneau gère lui-même les marges.
-            is MainUiState.Ready -> PlanningScreen(tilesAllowed = s.consents.mapTiles, modifier = Modifier.fillMaxSize())
+            is MainUiState.Ready -> if (showSettings) {
+                SettingsScreen(onBack = { showSettings = false })
+            } else {
+                PlanningScreen(
+                    tilesAllowed = s.consents.mapTiles,
+                    onOpenSettings = { showSettings = true },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
     }
 }

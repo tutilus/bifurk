@@ -1,0 +1,24 @@
+package fr.bifurk.ui.format
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class FormatsTest {
+    private val nb = '\u00A0'
+
+    @Test
+    fun distances() {
+        assertEquals("850${nb}m", formatDistance(847))
+        assertEquals("1,7${nb}km", formatDistance(1654))
+        assertEquals("14,3${nb}km", formatDistance(14348))
+        assertEquals("128${nb}km", formatDistance(127_600))
+    }
+
+    @Test
+    fun durées() {
+        assertEquals("1${nb}min", formatDuration(10))
+        assertEquals("4${nb}min", formatDuration(269))
+        assertEquals("44${nb}min", formatDuration(2652))
+        assertEquals("1${nb}h${nb}05", formatDuration(3900))
+    }
+}

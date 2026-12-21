@@ -3,6 +3,8 @@ package fr.bifurk.data.geocoding
 import fr.bifurk.data.net.await
 import fr.bifurk.model.LatLon
 import fr.bifurk.model.Place
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -21,7 +23,11 @@ class PhotonGeocoder(
 ) : Geocoder {
     private val endpoint = baseUrl.trimEnd('/').plus("/api").toHttpUrl()
 
-    override suspend fun search(query: String, near: LatLon?, limit: Int): List<Place> {
+    // Tout l'échange, lecture du corps comprise, se fait hors du fil principal.
+    override suspend fun search(query: String, near: LatLon?, limit: Int): List<Place> =
+        withContext(Dispatchers.IO) { fetch(query, near, limit) }
+
+    private suspend fun fetch(query: String, near: LatLon?, limit: Int): List<Place> {
         val url = endpoint.newBuilder()
             .addQueryParameter("q", query.trim())
             .addQueryParameter("limit", limit.toString())

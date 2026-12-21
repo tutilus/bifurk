@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
@@ -13,7 +14,7 @@ import javax.inject.Singleton
 @Singleton
 class SettingsRepository @Inject constructor(
     private val dataStore: DataStore<Preferences>,
-) : ConsentStore {
+) : ConsentStore, RoutingServerStore {
     override val consents: Flow<NetworkConsents> = dataStore.data.map { p ->
         NetworkConsents(
             mapTiles = p[MAP_TILES] ?: false,
@@ -32,10 +33,23 @@ class SettingsRepository @Inject constructor(
         }
     }
 
+    override val routingServer: Flow<RoutingServer> = dataStore.data.map { p ->
+        RoutingServer(url = p[SERVER_URL].orEmpty(), apiKey = p[SERVER_KEY].orEmpty())
+    }
+
+    override suspend fun saveRoutingServer(server: RoutingServer) {
+        dataStore.edit { p ->
+            p[SERVER_URL] = server.url.trim()
+            p[SERVER_KEY] = server.apiKey.trim()
+        }
+    }
+
     private companion object {
         val MAP_TILES = booleanPreferencesKey("consent_map_tiles")
         val GEOCODING = booleanPreferencesKey("consent_geocoding")
         val ROUTING = booleanPreferencesKey("consent_routing")
         val ANSWERED = booleanPreferencesKey("consent_answered")
+        val SERVER_URL = stringPreferencesKey("routing_server_url")
+        val SERVER_KEY = stringPreferencesKey("routing_server_key")
     }
 }

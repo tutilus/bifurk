@@ -1,0 +1,114 @@
+package fr.bifurk.ui.planning
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import fr.bifurk.ui.format.formatDistance
+import fr.bifurk.ui.format.formatDuration
+import fr.bifurk.ui.format.formatElevation
+import fr.bifurk.ui.theme.BifurkTheme
+import fr.bifurk.ui.theme.BifurkType
+
+/** Panneau du bas : état du calcul et premiers chiffres de l'itinéraire. */
+@Composable
+fun RouteCard(
+    route: RouteState,
+    onEnableRouting: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (route == RouteState.Idle) return
+    val c = BifurkTheme.colors
+    Column(
+        modifier
+            .fillMaxWidth()
+            .background(c.surfaceRaised, MaterialTheme.shapes.large)
+            .border(1.dp, c.line, MaterialTheme.shapes.large)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        when (route) {
+            RouteState.Idle -> Unit
+            RouteState.Loading -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                CircularProgressIndicator(Modifier.size(20.dp), color = c.sapin, strokeWidth = 2.dp)
+                Text("Calcul de l'itinéraire…", style = BifurkType.body, color = c.ink)
+            }
+            RouteState.NeedsConsent -> {
+                Message("Le calcul en ligne est désactivé. Il envoie le départ et l'arrivée à votre serveur de routage.")
+                Button(onClick = onEnableRouting, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Activer le calcul en ligne", style = BifurkType.label)
+                }
+            }
+            RouteState.NeedsServer -> {
+                Message("Aucun serveur de routage n'est réglé.")
+                Button(onClick = onOpenSettings, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Régler le serveur", style = BifurkType.label)
+                }
+            }
+            is RouteState.Failed -> {
+                Text(route.message, style = BifurkType.body, color = c.brique)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Button(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text("Réessayer", style = BifurkType.label)
+                    }
+                    if (route.settingsHint) {
+                        OutlinedButton(onClick = onOpenSettings, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text("Réglages", style = BifurkType.label)
+                        }
+                    }
+                }
+            }
+            is RouteState.Ready -> {
+                val t = route.track
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    t.durationS?.let { Text(formatDuration(it), style = BifurkType.statXl, color = c.ink) }
+                    Stat(formatDistance(t.lengthM))
+                    t.ascentM?.let { Stat("D+ " + formatElevation(it)) }
+                }
+                Text(
+                    "Calcul provisoire avec le profil BRouter « trekking ». Les variantes sécurisée, courte et " +
+                        "touristique arrivent ensuite.",
+                    style = BifurkType.caption,
+                    color = c.inkMuted,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Message(text: String) = Text(text, style = BifurkType.body, color = BifurkTheme.colors.ink)
+
+/** Valeur en `stat`, unité en `caption` : « 14,3 km ». */
+@Composable
+private fun Stat(value: String) {
+    val c = BifurkTheme.colors
+    val number = value.substringBeforeLast('\u00A0')
+    val unit = value.substringAfterLast('\u00A0', "")
+    Text(
+        buildAnnotatedString {
+            withStyle(BifurkType.stat.toSpanStyle().copy(color = c.ink)) { append(number) }
+            if (unit.isNotEmpty()) withStyle(SpanStyle(color = c.inkMuted, fontSize = BifurkType.caption.fontSize)) { append("\u00A0$unit") }
+        },
+        modifier = Modifier.padding(bottom = 4.dp),
+    )
+}
