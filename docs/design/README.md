@@ -66,4 +66,13 @@ Marqueurs de carte : départ = disque `sapin` avec liseré `route-casing` ; éta
 
 ## Logo
 
-Pas encore de logo : le nom s'écrit « Bifurk » en Atkinson Hyperlegible Next graisse 700, couleur `sapin` ou `ink`.
+Le signe est une bifurcation : un chemin qui part d'un anneau de départ et une voie qui s'en détache
+(fichiers dans [`logo/`](logo/), icône Android dans `res/drawable/ic_launcher_*.xml`).
+
+- Chemin et anneau en `sapin` (`ink` en thème sombre), voie en `ocre` : les deux se distinguent par la
+  luminosité, pas seulement par la teinte. La voie passe sous le chemin, qui reste continu.
+- Icône d'application : aplat `sapin` (#2D6A4F), chemin blanc, voie ocre (#D29A3C), couleurs fixes ;
+  version monochrome pour les icônes à thème (Android 13+).
+- Avec le nom : « Bifurk » en Atkinson Hyperlegible Next 700, couleur `ink`, à droite du signe.
+- Taille minimale 20 px. Pas de disque plein au pied du chemin (effet thermomètre), pas de voie verte ou
+  bleue (elle se confondrait avec le chemin).
