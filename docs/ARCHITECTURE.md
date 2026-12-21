@@ -318,9 +318,11 @@ avec le profil « court ». Le résultat est approximatif (voir les limites).
   glisser-déposer et supprime par glissement. Bouton « Choisir sur la carte », qui passe la carte
   dans un mode visible (bandeau et réticule central, puis validation). Appui long pour ajouter une
   étape. Les marqueurs se déplacent par glisser-déposer, ce qui relance le calcul après 500 ms.
-- **Géocodage [À VALIDER]** : il n'existe pas de géocodage hors-ligne léger. Je propose Photon
-  (komoot) ou Nominatim **en ligne, après consentement**, derrière une interface `Geocoder`, avec
-  repli sur la saisie de coordonnées ou l'appui sur la carte.
+- **Géocodage** (tâche 1.3) : il n'existe pas de géocodage hors-ligne léger. `PhotonGeocoder`
+  interroge Photon (komoot, données OSM) **en ligne, après consentement**, derrière l'interface
+  `Geocoder`. L'URL est dans `BuildConfig.PHOTON_URL` (instance publique pendant le développement,
+  auto-hébergeable). Autocomplétion à partir de 3 caractères, 300 ms après la dernière frappe,
+  résultats orientés par le centre de la carte. Repli prévu : appui sur la carte (jalon 2).
 - **Comparaison** : onglets par variante, avec une fiche (distance, D+/D−, durée, % sécurisé,
   barre de répartition, mini profil altimétrique).
 
@@ -416,7 +418,7 @@ Commandes : `./gradlew test` (JVM), `./gradlew connectedAndroidTest` (émulateur
 | AndroidX (Compose, Lifecycle, Navigation, Room, DataStore, Core) | Socle | Apache 2.0 |
 | Hilt / Dagger | Injection | Apache 2.0 |
 | kotlinx.coroutines, kotlinx.serialization | Asynchronisme, JSON | Apache 2.0 |
-| OkHttp | Téléchargement des segments, géocodage | Apache 2.0 |
+| OkHttp 4.12 (+ MockWebServer en test) | Géocodage, puis routage distant et segments | Apache 2.0 |
 | JUnit 5, Kotest assertions, Robolectric (tests) | Tests | EPL 2.0 / Apache 2.0 / MIT |
 | gpx.xsd (Topografix) | Schéma de test | Libre d'usage |
 | Atkinson Hyperlegible Next (police variable, embarquée) | Typographie de la charte | SIL OFL 1.1 |

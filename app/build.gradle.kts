@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
 }
@@ -21,6 +22,8 @@ android {
 
         // Fond de carte : style MapLibre (OpenFreeMap, gratuit et sans clé). Modifiable ici.
         buildConfigField("String", "MAP_STYLE_URL", "\"https://tiles.openfreemap.org/styles/liberty\"")
+        // Géocodage : instance publique de Photon (komoot), usage modéré. Modifiable ici.
+        buildConfigField("String", "PHOTON_URL", "\"https://photon.komoot.io\"")
     }
 
     buildTypes {
@@ -62,7 +65,10 @@ dependencies {
     ksp(libs.hilt.compiler)
     implementation(libs.androidx.hilt.navigation.compose)
     implementation(libs.maplibre.android)
+    implementation(libs.okhttp)
+    implementation(libs.kotlinx.serialization.json)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.okhttp.mockwebserver)
 }

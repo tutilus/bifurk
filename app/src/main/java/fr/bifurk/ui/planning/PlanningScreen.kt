@@ -1,0 +1,78 @@
+package fr.bifurk.ui.planning
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import fr.bifurk.ui.map.BifurkMap
+import fr.bifurk.ui.map.MapMarker
+import fr.bifurk.ui.map.MarkerKind
+
+/** Écran principal du jalon 1 : la carte, avec la saisie du départ et de l'arrivée par-dessus. */
+@Composable
+fun PlanningScreen(
+    tilesAllowed: Boolean,
+    modifier: Modifier = Modifier,
+    viewModel: PlanningViewModel = hiltViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val density = LocalDensity.current
+    var panelHeight by remember { mutableStateOf(0.dp) }
+
+    BackHandler(enabled = state.editing != null) { viewModel.cancelEdit() }
+
+    val markers = listOfNotNull(
+        state.start?.let { MapMarker(it.position, MarkerKind.START) },
+        state.end?.let { MapMarker(it.position, MarkerKind.END) },
+    )
+
+    Box(modifier.fillMaxSize()) {
+        BifurkMap(
+            tilesAllowed = tilesAllowed,
+            markers = markers,
+            topInset = panelHeight,
+            onCameraIdle = viewModel::onMapMoved,
+            modifier = Modifier.fillMaxSize(),
+        )
+        val panelModifier = Modifier
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+            .padding(16.dp)
+        when (val editing = state.editing) {
+            null -> WaypointPanel(
+                start = state.start,
+                end = state.end,
+                onEdit = viewModel::edit,
+                onSwap = viewModel::swap,
+                modifier = panelModifier.onSizeChanged { panelHeight = with(density) { it.height.toDp() } },
+            )
+            else -> SearchPanel(
+                endpoint = editing,
+                query = state.query,
+                search = state.search,
+                geocodingAllowed = state.geocodingAllowed,
+                onQueryChange = viewModel::onQueryChange,
+                onSearchNow = viewModel::searchNow,
+                onSelect = viewModel::select,
+                onBack = viewModel::cancelEdit,
+                onEnableGeocoding = viewModel::enableGeocoding,
+                modifier = panelModifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)),
+            )
+        }
+    }
+}

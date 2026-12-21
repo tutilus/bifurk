@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
+import dagger.Binds
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -19,4 +20,11 @@ object SettingsModule {
     @Singleton
     fun providePreferences(@ApplicationContext context: Context): DataStore<Preferences> =
         PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("settings") }
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class SettingsBindings {
+    @Binds
+    abstract fun bindConsentStore(repository: SettingsRepository): ConsentStore
 }

@@ -17,7 +17,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import fr.bifurk.ui.consent.ConsentScreen
-import fr.bifurk.ui.map.BifurkMap
+import fr.bifurk.ui.planning.PlanningScreen
 import fr.bifurk.ui.theme.BifurkTheme
 
 @AndroidEntryPoint
@@ -43,7 +43,8 @@ private fun BifurkRoot(viewModel: MainViewModel = hiltViewModel()) {
                 CircularProgressIndicator()
             }
             is MainUiState.AskConsent -> ConsentScreen(s.current, viewModel::saveConsents, content)
-            is MainUiState.Ready -> BifurkMap(tilesAllowed = s.consents.mapTiles, modifier = content)
+            // La carte passe sous les barres système ; le panneau gère lui-même les marges.
+            is MainUiState.Ready -> PlanningScreen(tilesAllowed = s.consents.mapTiles, modifier = Modifier.fillMaxSize())
         }
     }
 }

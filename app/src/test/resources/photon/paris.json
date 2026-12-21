@@ -1,0 +1,14 @@
+{"type":"FeatureCollection","features":[
+ {"type":"Feature","geometry":{"type":"Point","coordinates":[2.3733,48.8443]},
+  "properties":{"osm_key":"railway","osm_value":"station","name":"Gare de Lyon","street":"Place Louis-Armand","postcode":"75012","city":"Paris","country":"France","type":"house"}},
+ {"type":"Feature","geometry":{"type":"Point","coordinates":[2.3488,48.8534]},
+  "properties":{"osm_key":"place","osm_value":"house","housenumber":"12","street":"Rue de Rivoli","postcode":"75004","city":"Paris","country":"France","type":"house"}},
+ {"type":"Feature","geometry":{"type":"Point","coordinates":[2.3522,48.8566]},
+  "properties":{"osm_key":"place","osm_value":"city","name":"Paris","postcode":"75000","city":"Paris","state":"Île-de-France","country":"France","type":"city"}},
+ {"type":"Feature","geometry":{"type":"Point","coordinates":[6.1432,46.2044]},
+  "properties":{"osm_key":"place","osm_value":"city","name":"Genève","city":"Genève","country":"Suisse","type":"city"}},
+ {"type":"Feature","geometry":{"type":"Point","coordinates":[2.3733,48.8443]},
+  "properties":{"name":"Gare de Lyon","street":"Place Louis-Armand","postcode":"75012","city":"Paris","country":"France"}},
+ {"type":"Feature","geometry":{"type":"Point","coordinates":[2.3]},"properties":{"name":"Géométrie invalide"}},
+ {"type":"Feature","geometry":{"type":"Point","coordinates":[2.3,48.8]},"properties":{}}
+]}

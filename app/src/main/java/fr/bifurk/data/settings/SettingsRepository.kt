@@ -13,8 +13,8 @@ import javax.inject.Singleton
 @Singleton
 class SettingsRepository @Inject constructor(
     private val dataStore: DataStore<Preferences>,
-) {
-    val consents: Flow<NetworkConsents> = dataStore.data.map { p ->
+) : ConsentStore {
+    override val consents: Flow<NetworkConsents> = dataStore.data.map { p ->
         NetworkConsents(
             mapTiles = p[MAP_TILES] ?: false,
             geocoding = p[GEOCODING] ?: false,
@@ -23,7 +23,7 @@ class SettingsRepository @Inject constructor(
         )
     }
 
-    suspend fun saveConsents(consents: NetworkConsents) {
+    override suspend fun saveConsents(consents: NetworkConsents) {
         dataStore.edit { p ->
             p[MAP_TILES] = consents.mapTiles
             p[GEOCODING] = consents.geocoding

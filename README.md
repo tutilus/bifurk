@@ -37,6 +37,15 @@ Notes :
 ./gradlew connectedAndroidTest    # tests instrumentés (émulateur ou appareil)
 ```
 
+## Limites connues
+
+- La recherche d'adresse utilise l'instance publique de Photon (photon.komoot.io), prévue pour un
+  usage modéré. Pour un usage régulier, il faudra l'auto-héberger et changer `PHOTON_URL` dans
+  `app/build.gradle.kts`.
+- Sur l'émulateur avec rendu logiciel (`-gpu swiftshader_indirect`), la carte ne se redessine
+  parfois qu'au premier geste : l'animation de cadrage semble ne pas avoir eu lieu. Ce défaut
+  vient de l'émulateur, pas de l'application.
+
 ## Attribution
 
 Police : Atkinson Hyperlegible Next, © The Atkinson Hyperlegible Next Project Authors, sous licence

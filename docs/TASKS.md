@@ -24,7 +24,7 @@ d'API peut l'utiliser (voir ARCHITECTURE §4, « Accès au serveur »).
 
 - 1.1 ✅ **Serveur local** : `server/docker-compose.yml` (BRouter avec les segments d'une tuile de test, profils montés depuis `profiles/`), script `update-segments.sh`, accès depuis l'émulateur.
 - 1.2 ✅ **Carte** : MapLibre, fond de carte de développement, attribution OSM, écran de consentement réseau.
-- 1.3 **Saisie de 2 adresses** : `Geocoder` (Photon) avec autocomplétion, choix du départ et de l'arrivée, inversion des deux, marqueurs sur la carte.
+- 1.3 ✅ **Saisie de 2 adresses** : `Geocoder` (Photon) avec autocomplétion, choix du départ et de l'arrivée, inversion des deux, marqueurs sur la carte.
 - 1.4 **Moteur distant** : `RoutingEngine`, `RemoteBRouterEngine` (GeoJSON → points, altitudes et tags par tronçon), réglages URL et clé d'API (aucun serveur par défaut, clé jamais dans l'APK ni dans git, HTTPS obligatoire hors du poste local, message clair si la clé est refusée).
 - 1.5 **Profils** : `profiles/catalog.json`, `bikes.json`, `safe.brf`, `short.brf`, `touristic.brf` (vélo de ville par défaut). Calcul des 3 variantes en parallèle.
 - 1.6 **Classification** : valider avec vous les correspondances avec les tags OSM, puis `segment-classification.json` et `SegmentClassifier` (axe aménagement et axe surface), et le % sécurisé.
@@ -57,6 +57,29 @@ d'API peut l'utiliser (voir ARCHITECTURE §4, « Accès au serveur »).
 ## Jalon 7 : import GPX
 - 7.1 `GpxReader` tolérant, import par SAF.
 - 7.2 Variante `IMPORTED`, recalage pour la classification, comparaison.
+
+## Jalon 8 : points d'intérêt le long du trajet (demandé le 2026-12-21, à préciser)
+> Tenir compte des équipements utiles au voyage à vélo : points d'eau, campings, abris, toilettes,
+> réparation vélo, hébergements, commerces… pour les afficher, alerter et choisir son trajet.
+
+- 8.1 **Catalogue** `poi-categories.json` : catégorie → tags OSM (`amenity=drinking_water`,
+  `amenity=water_point`, `tourism=camp_site`, `amenity=shelter`, `amenity=toilets`,
+  `amenity=bicycle_repair_station`, `shop=bicycle`, `tourism=hostel|guest_house|alpine_hut`…),
+  icône, couleur, catégories actives par défaut. Modifiable sans toucher au code.
+- 8.2 **Données** : extraction hebdomadaire des POI de France sur le serveur (osmium sur l'extrait
+  Geofabrik, même cron que les segments), et requête « POI dans un couloir de N m autour d'un
+  tracé » derrière la même clé d'API. Hors-ligne : petit pack de POI par région, téléchargé avec
+  les segments. Overpass public seulement en secours, avec consentement.
+- 8.3 **Affichage** : POI du couloir sur la carte (filtrables par catégorie) et liste au fil du
+  trajet, avec leur distance depuis le départ et leur repère sur le profil altimétrique.
+- 8.4 **Alertes** sur la fiche de variante : « aucun point d'eau sur 32 km entre le km 18 et le
+  km 50 », « pas de camping à moins de 5 km de l'arrivée ». Seuils réglables.
+- 8.5 **Dans la recherche** : ajouter un POI comme étape (« camping le plus proche de
+  l'arrivée »), puis, en phase 2, critère de coût (favoriser les trajets avec de l'eau
+  régulièrement). À étudier : BRouter ne connaît pas les POI, il faudra soit insérer des étapes,
+  soit comparer les variantes après calcul.
+- Point à vérifier : quels tags de nœuds BRouter garde dans ses segments (`lookups.dat`). Les POI
+  n'y sont a priori pas, d'où la source séparée.
 
 ## Choix par défaut pour le jalon 1 (modifiables)
 - Fond de carte : style vectoriel OpenFreeMap (gratuit, sans clé), configurable.

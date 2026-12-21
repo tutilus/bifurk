@@ -59,6 +59,7 @@ Calculer le pourcentage du parcours par catégorie (en distance). Le « % sécur
 - Aucune donnée envoyée à un serveur sans consentement explicite.
 
 ## Phase 2 (à prévoir dans l'architecture, pas à implémenter maintenant)
+- Points d'intérêt le long du trajet (points d'eau, campings, abris, réparation vélo…) : affichage, alertes (« pas d'eau sur 30 km ») et prise en compte dans la recherche (ajout comme étape, puis critère de coût). Détail dans docs/TASKS.md, jalon 8.
 - Recherche avancée avec critères fins : dénivelé maximal ou minimal, pente maximale, surface (éviter les pavés, préférer l'asphalte), éviter certaines routes, distance cible, temps cible.
 - Fonction de coût configurable (poids par critère) pour que l'utilisateur ajuste lui-même l'équilibre entre sécurité, distance et dénivelé.
 - Adaptation du trajet en cours de route (recalcul d'un tronçon), retenu pour plus tard.
