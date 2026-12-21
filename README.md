@@ -36,7 +36,7 @@ Notes :
 ```sh
 scripts/create-avd.sh             # une fois : crée l'AVD « bifurk »
 scripts/emulator.sh &             # GPU NVIDIA si présent (comme prime-run), sinon le GPU intégré
-./gradlew installDebug
+scripts/install.sh                # attend la fin du démarrage, installe et lance Bifurk
 ```
 - `scripts/emulator.sh` indique à l'émulateur de Nix les pilotes graphiques du système : seul, il ne
   les trouve pas hors de NixOS et retombe sur un rendu logiciel très lent. Options : `--intel` (GPU
