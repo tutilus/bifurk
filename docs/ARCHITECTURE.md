@@ -145,6 +145,21 @@ les types de vélo sont traduits en profils par le `ProfileCatalog`. Les 3 varia
 **en parallèle** (une coroutine par variante, sur `Dispatchers.Default`) et s'affichent au fur et
 à mesure qu'elles arrivent.
 
+### Accès au serveur (décidé le 2026-12-21)
+
+Le serveur de routage n'est **pas public** : il ne répond qu'à qui connaît son adresse **et** sa
+clé d'API.
+- Côté serveur : BRouter n'expose aucun port ; Traefik termine le HTTPS et rejette toute requête
+  sans clé valide, sur toutes les routes (`/brouter`, `/brouter/profile`…), avec une limite de
+  débit. Le mécanisme exact (règle sur un en-tête, BasicAuth ou plugin) est choisi au jalon 5.
+  La clé vient d'un fichier `.env` non versionné.
+- Côté application : aucune adresse de serveur ni clé par défaut. L'utilisateur saisit l'URL et la
+  clé dans les réglages (DataStore, exclu des sauvegardes Android). La clé est envoyée dans un
+  en-tête, jamais dans l'URL, et n'apparaît pas dans les journaux. Le HTTP en clair n'est accepté
+  que pour le serveur de développement (`10.0.2.2`, `127.0.0.1`). Une clé refusée (401/403)
+  donne un message explicite, distinct d'une erreur réseau.
+- En développement, le serveur local n'écoute que sur `127.0.0.1` et n'exige pas de clé.
+
 ### Profils configurables
 
 Ils se trouvent dans `core/routing/src/main/assets/profiles/` :

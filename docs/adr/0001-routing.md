@@ -50,6 +50,9 @@ Critères de choix, par ordre d'importance :
 ### C. Service en ligne (BRouter web, GraphHopper API, OSRM…)
 - Exclu comme moteur principal : on perd le hors-ligne, et la position de l'utilisateur part vers
   un serveur. Ce reste une piste possible plus tard, seulement après un consentement explicite.
+- **API Geovelo écartée (2026-12-21)** : clé obtenue sur contrat commercial, sans conditions
+  publiques ; la réponse ne donne la répartition par type de voie qu'en distances totales, sans
+  tags OSM par tronçon, ce qui empêche notre classification et la coloration du tracé.
 
 
 ### D. Hybride : BRouter sur un serveur, BRouter embarqué en secours (envisagé le 2026-12-18)

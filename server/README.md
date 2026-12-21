@@ -31,8 +31,12 @@ Prévoir environ 2 Go de disque (données et marge pendant la mise à jour).
 
 ## VPS (jalon 5)
 
-À venir : `docker-compose.prod.yml` (labels Traefik, HTTPS, clé d'API, limite de débit, pas de port
-exposé) et un cron hebdomadaire :
+À venir : `docker-compose.prod.yml` (labels Traefik, HTTPS, limite de débit, pas de port exposé)
+et un cron hebdomadaire. Le serveur est **privé** : toute requête sans clé d'API valide est
+rejetée, sur toutes les routes. La clé se trouve dans un fichier `.env` non versionné et se
+transmet à la main aux utilisateurs, avec l'adresse du serveur.
+
+Cron de mise à jour des segments :
 
 ```cron
 0 4 * * 1  cd /chemin/bifurk/server && ./update-segments.sh tiles-france.txt >> segments.log 2>&1
