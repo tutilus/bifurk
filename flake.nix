@@ -24,7 +24,9 @@
           buildToolsVersions = [ "35.0.0" ];
           includeEmulator = true;
           includeSystemImages = true;
-          systemImageTypes = [ "google_apis" ];
+          # Image AOSP sans services Google : plus légère et plus rapide à démarrer ;
+          # Bifurk n'utilise pas Google Play Services.
+          systemImageTypes = [ "default" ];
           abiVersions = [ (if system == "aarch64-linux" then "arm64-v8a" else "x86_64") ];
           includeNDK = false;
           includeSources = false;

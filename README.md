@@ -30,6 +30,23 @@ Notes :
 - Les flakes ne voient que les fichiers suivis par git : faites `git add` après avoir créé un fichier Nix.
 - Android Studio : pointez-le vers le SDK de `$ANDROID_HOME` (lancez-le depuis `nix develop`).
 
+## Émulateur et appareil
+
+Émulateur (image AOSP Android 15 sans services Google, plus légère ; GPU de la machine, 4 Go de RAM) :
+```sh
+scripts/create-avd.sh             # une fois : crée l'AVD « bifurk »
+scripts/emulator.sh &             # GPU NVIDIA si présent (comme prime-run), sinon le GPU intégré
+./gradlew installDebug
+```
+- `scripts/emulator.sh` indique à l'émulateur de Nix les pilotes graphiques du système : seul, il ne
+  les trouve pas hors de NixOS et retombe sur un rendu logiciel très lent. Options : `--intel` (GPU
+  intégré, moins de chauffe), `--soft` (rendu logiciel, dernier recours).
+- Premier démarrage à froid : environ 1 min 30. Fermez l'émulateur par la croix de sa fenêtre : son
+  état est enregistré et les démarrages suivants ne prennent que quelques secondes.
+
+Téléphone : activez le débogage USB, branchez-le, vérifiez avec `adb devices`, puis
+`./gradlew installDebug`. Pour revoir l'écran de premier lancement : `adb shell pm clear fr.bifurk`.
+
 ## Tests
 
 ```sh
