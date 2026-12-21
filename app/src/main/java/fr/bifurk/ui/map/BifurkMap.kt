@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -19,16 +20,20 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import fr.bifurk.BuildConfig
+import fr.bifurk.ui.theme.BifurkTheme
+import fr.bifurk.ui.theme.BifurkType
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 
-/** Style vide utilisé quand l'utilisateur refuse le téléchargement des tuiles. */
-private const val BLANK_STYLE = """
+/** Style vide utilisé quand l'utilisateur refuse le téléchargement des tuiles (fond `map-ground`). */
+private fun blankStyle(ground: Color) = """
 {"version":8,"sources":{},"layers":[
- {"id":"background","type":"background","paint":{"background-color":"#ECE8DF"}}]}
+ {"id":"background","type":"background","paint":{"background-color":"${ground.toHex()}"}}]}
 """
+
+private fun Color.toHex() = "#%06X".format(toArgb() and 0xFFFFFF)
 
 /**
  * Carte MapLibre intégrée à Compose. Le cycle de vie de la MapView suit celui de l'écran.
@@ -43,6 +48,7 @@ fun BifurkMap(
     initialZoom: Double = 11.0,
 ) {
     val context = LocalContext.current
+    val colors = BifurkTheme.colors
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val mapView = remember {
         MapView(context).apply {
@@ -56,12 +62,12 @@ fun BifurkMap(
         }
     }
 
-    LaunchedEffect(tilesAllowed) {
+    LaunchedEffect(tilesAllowed, colors) {
         mapView.getMapAsync { map ->
             val style = if (tilesAllowed) {
                 Style.Builder().fromUri(BuildConfig.MAP_STYLE_URL)
             } else {
-                Style.Builder().fromJson(BLANK_STYLE)
+                Style.Builder().fromJson(blankStyle(colors.mapGround))
             }
             map.setStyle(style)
         }
@@ -89,17 +95,19 @@ fun BifurkMap(
         // Attribution ODbL toujours visible, en plus du bouton (i) de MapLibre.
         Text(
             text = "© les contributeurs d'OpenStreetMap",
-            style = MaterialTheme.typography.labelSmall,
+            style = BifurkType.caption,
+            color = colors.inkMuted,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(4.dp)
-                .background(Color.White.copy(alpha = 0.75f))
-                .padding(horizontal = 4.dp, vertical = 2.dp),
+                .padding(8.dp)
+                .background(colors.surfaceRaised, MaterialTheme.shapes.small)
+                .padding(horizontal = 6.dp, vertical = 2.dp),
         )
         if (!tilesAllowed) {
             Text(
                 "Fond de carte désactivé (réglages)",
-                style = MaterialTheme.typography.bodySmall,
+                style = BifurkType.bodySm,
+                color = colors.inkMuted,
                 modifier = Modifier.align(Alignment.Center),
             )
         }

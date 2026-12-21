@@ -4,7 +4,7 @@ Application Android de planification d'itinéraires à vélo : plusieurs variant
 touristique) comparées par durée, distance, dénivelé et part de voies cyclables, avec export GPX.
 
 Documentation : [architecture](docs/ARCHITECTURE.md) · [ADR routage](docs/adr/0001-routing.md) ·
-[tâches](docs/TASKS.md).
+[tâches](docs/TASKS.md) · [charte graphique](docs/design/README.md).
 
 ## Prérequis
 
@@ -38,6 +38,9 @@ Notes :
 ```
 
 ## Attribution
+
+Police : Atkinson Hyperlegible Next, © The Atkinson Hyperlegible Next Project Authors, sous licence
+SIL Open Font License 1.1 (`app/src/main/assets/licenses/`).
 
 Données cartographiques © les contributeurs d'[OpenStreetMap](https://www.openstreetmap.org/copyright),
 disponibles sous licence ODbL.

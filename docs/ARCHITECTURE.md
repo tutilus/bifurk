@@ -302,6 +302,8 @@ avec le profil « court ». Le résultat est approximatif (voir les limites).
 
 ## 7. Carte et interface
 
+- **Charte graphique** (validée le 2026-12-21) : aplats inspirés de la nature, sans ombre ; jetons et
+  règles dans [`docs/design/`](design/README.md), thème Compose dans `ui/theme/`.
 - **MapLibre Native Android**. Le tracé est une `LineLayer` dont la couleur dépend d'une propriété
   `cycling`, `surface` ou `grade` (expression `match`/`interpolate`). Les variantes non sélectionnées sont
   grisées et restent sélectionnables d'un appui.
@@ -417,6 +419,7 @@ Commandes : `./gradlew test` (JVM), `./gradlew connectedAndroidTest` (émulateur
 | OkHttp | Téléchargement des segments, géocodage | Apache 2.0 |
 | JUnit 5, Kotest assertions, Robolectric (tests) | Tests | EPL 2.0 / Apache 2.0 / MIT |
 | gpx.xsd (Topografix) | Schéma de test | Libre d'usage |
+| Atkinson Hyperlegible Next (police variable, embarquée) | Typographie de la charte | SIL OFL 1.1 |
 
 Pas de Google Play Services. Les graphiques (barre de répartition, profil) sont dessinés en Compose
 Canvas, donc sans bibliothèque de graphiques.
