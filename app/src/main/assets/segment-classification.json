@@ -1,29 +1,26 @@
 {
-  "version": 1,
-  "cycling": {
-    "safeCategories": ["TRACK", "DEDICATED", "SHARED", "OFF_ROAD"],
-    "default": "SLOW",
+  "version": 2,
+  "wayType": {
+    "default": "ROAD",
     "rules": [
-      { "category": "TRACK", "name": "piste cyclable, séparée des piétons",
+      { "category": "TRACK", "name": "piste séparée des piétons",
         "all": [{ "tag": "highway", "in": ["cycleway"] }, { "tag": "segregated", "in": ["yes"] }] },
-      { "category": "TRACK", "name": "piste cyclable",
-        "all": [{ "tag": "highway", "in": ["cycleway"] }],
-        "none": [{ "tag": "foot", "in": ["designated"] }] },
+      { "category": "GREENWAY", "name": "voie cyclable ouverte aux piétons",
+        "all": [{ "tag": "highway", "in": ["cycleway"] }, { "tag": "foot", "in": ["yes", "designated", "permissive"] }] },
+      { "category": "TRACK", "name": "piste cyclable", "all": [{ "tag": "highway", "in": ["cycleway"] }] },
       { "category": "TRACK", "name": "chemin avec partie réservée aux vélos",
         "all": [{ "tag": "highway", "in": ["path", "footway"] }, { "tag": "bicycle", "in": ["designated"] },
                 { "tag": "segregated", "in": ["yes"] }] },
       { "category": "TRACK", "name": "piste le long de la route",
         "all": [{ "tag": "travel:cycleway", "in": ["track", "opposite_track"] }] },
+      { "category": "GREENWAY", "name": "chemin désigné pour les vélos",
+        "all": [{ "tag": "highway", "in": ["path", "footway", "track", "bridleway"] }, { "tag": "bicycle", "in": ["designated"] }] },
 
-      { "category": "DEDICATED", "name": "bande cyclable",
+      { "category": "LANE", "name": "bande cyclable",
         "all": [{ "tag": "travel:cycleway", "in": ["lane", "opposite_lane"] }] },
-      { "category": "DEDICATED", "name": "double-sens cyclable, à contresens",
+      { "category": "LANE", "name": "double-sens cyclable, à contresens",
         "all": [{ "tag": "travel:contraflow", "in": ["yes"] }] },
 
-      { "category": "SHARED", "name": "voie verte",
-        "all": [{ "tag": "highway", "in": ["path", "footway", "track"] }, { "tag": "bicycle", "in": ["designated"] }] },
-      { "category": "SHARED", "name": "voie verte (cycleway partagé avec les piétons)",
-        "all": [{ "tag": "highway", "in": ["cycleway"] }] },
       { "category": "SHARED", "name": "vélorue",
         "any": [{ "tag": "bicycle_road", "in": ["yes", "designated"] }, { "tag": "cyclestreet", "in": ["yes", "designated"] }] },
       { "category": "SHARED", "name": "zone de rencontre",
@@ -35,40 +32,24 @@
       { "category": "SHARED", "name": "aire piétonne ouverte aux vélos",
         "all": [{ "tag": "highway", "in": ["pedestrian"] }, { "tag": "bicycle", "in": ["yes", "designated"] }] },
 
-      { "category": "OFF_ROAD", "name": "chemin, trottoir ou aire piétonne, sans aménagement cyclable",
-        "all": [{ "tag": "highway", "in": ["path", "track", "footway", "bridleway", "pedestrian", "steps"] }] },
-
-      { "category": "OTHER", "name": "route à plus de 50 km/h",
-        "all": [{ "tag": "travel:maxspeed", "min": 51 }] },
-      { "category": "OTHER", "name": "route hors agglomération, sans limitation indiquée (80 km/h par défaut)",
-        "all": [{ "tag": "highway", "in": ["trunk", "trunk_link", "primary", "primary_link", "secondary", "secondary_link",
-                                           "tertiary", "tertiary_link", "unclassified", "road"] }],
-        "none": [{ "tag": "travel:maxspeed", "present": true }, { "tag": "estimated_town_class", "present": true }] }
+      { "category": "PATH", "name": "chemin", "all": [{ "tag": "highway", "in": ["path", "track", "bridleway"] }] },
+      { "category": "PEDESTRIAN", "name": "trottoir, aire piétonne, escaliers",
+        "all": [{ "tag": "highway", "in": ["footway", "pedestrian", "steps", "corridor", "platform"] }] }
     ]
   },
-  "surface": {
+  "safety": {
+    "safeCategories": ["CYCLING", "OFF_ROAD"],
     "default": "OTHER",
     "rules": [
-      { "category": "OTHER", "name": "escaliers", "all": [{ "tag": "highway", "in": ["steps"] }] },
-      { "category": "OTHER", "name": "bac", "all": [{ "tag": "route", "in": ["ferry"] }] },
-      { "category": "OTHER", "name": "pavés", "all": [{ "tag": "surface", "in": ["sett", "cobblestone"] }] },
-      { "category": "ROUGH", "name": "sol meuble ou naturel",
-        "all": [{ "tag": "surface", "in": ["ground", "dirt", "earth", "mud", "grass", "sand", "gravel", "pebblestone", "unpaved", "rock", "stone", "clay"] }] },
-      { "category": "ROUGH", "name": "voie abîmée",
-        "all": [{ "tag": "smoothness", "in": ["bad", "very_bad", "horrible", "very_horrible", "impassable"] }] },
-      { "category": "ROAD", "name": "revêtement dur",
-        "all": [{ "tag": "surface", "in": ["asphalt", "paved", "concrete", "paving_stones"] }] },
-      { "category": "PATH", "name": "revêtement stabilisé",
-        "all": [{ "tag": "surface", "in": ["compacted", "fine_gravel"] }] },
-      { "category": "ROUGH", "name": "chemin de qualité médiocre",
-        "all": [{ "tag": "tracktype", "in": ["grade3", "grade4", "grade5"] }], "none": [{ "tag": "surface", "present": true }] },
-      { "category": "PATH", "name": "bon chemin",
-        "all": [{ "tag": "tracktype", "in": ["grade1", "grade2"] }] },
-      { "category": "ROAD", "name": "route ou piste cyclable, revêtement non indiqué",
-        "all": [{ "tag": "highway", "in": ["trunk", "trunk_link", "primary", "primary_link", "secondary", "secondary_link",
-                                           "tertiary", "tertiary_link", "unclassified", "residential", "living_street", "service",
-                                           "road", "pedestrian", "cycleway"] }],
-        "none": [{ "tag": "surface", "present": true }] }
+      { "category": "CYCLING", "name": "aménagement cyclable",
+        "all": [{ "tag": "way:type", "in": ["TRACK", "GREENWAY", "LANE", "SHARED"] }] },
+      { "category": "OFF_ROAD", "name": "sans voitures, sans aménagement cyclable",
+        "all": [{ "tag": "way:type", "in": ["PATH", "PEDESTRIAN"] }] },
+      { "category": "OTHER", "name": "route à plus de 50 km/h", "all": [{ "tag": "travel:maxspeed", "min": 51 }] },
+      { "category": "QUIET", "name": "rue ou petite route",
+        "all": [{ "tag": "highway", "in": ["residential", "service", "unclassified", "road"] }] },
+      { "category": "QUIET", "name": "route plus importante, à trafic estimé faible (1 à 3 sur 7)",
+        "all": [{ "tag": "estimated_traffic_class", "max": 3 }] }
     ]
   }
 }

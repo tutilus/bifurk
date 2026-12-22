@@ -70,8 +70,7 @@ standard ne suffit pas.
 - « Ajouter une étape », ou appui long sur la carte. Dix points au plus.
 - Avec au moins une étape : croix pour retirer un point, poignée pour changer l'ordre.
 - Glisser un marqueur sur la carte pour le déplacer.
-- Type de vélo (ville, route, gravel/VTT, électrique) : mémorisé, il change le tracé (revêtement, pavés,
-  montées) et la durée.
+- Type de vélo (musculaire ou électrique) : mémorisé, il change la durée et l'importance des montées.
 
 « Ma position » demande l'autorisation de localisation d'Android. La position n'est envoyée qu'à votre
 serveur de routage, comme point du trajet.
@@ -83,8 +82,7 @@ serveur de routage, comme point du trajet.
 - La durée est estimée d'après la pente et des vitesses moyennes (`profiles/bikes.json`), sans les
   arrêts aux feux. Le dénivelé vient d'altitudes SRTM lissées : comptez une marge de quelques
   dizaines de mètres, surtout en ville et près des ponts.
-- La classification dépend des tags OSM : hors agglomération, une route sans limitation de vitesse
-  indiquée est supposée à 80 km/h (« autres voies »), même si elle est plus lente en réalité.
+- La classification dépend des tags OSM et du trafic estimé par BRouter, qui n'est pas mesuré sur place.
 
 - La recherche d'adresse utilise l'instance publique de Photon (photon.komoot.io), prévue pour un
   usage modéré. Pour un usage régulier, il faudra l'auto-héberger et changer `PHOTON_URL` dans

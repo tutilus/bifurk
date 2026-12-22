@@ -34,7 +34,9 @@ d'API peut l'utiliser (voir ARCHITECTURE §4, « Accès au serveur »).
 
 ## Jalon 2 : compléter la planification
 - 2.1 ✅ Étapes intermédiaires (ajout, suppression, réordonnancement), appui sur la carte et glisser-déposer, position actuelle.
-- 2.2 ✅ Choix du type de vélo (ville, route, gravel/VTT, électrique), mémorisé.
+- 2.2 ✅ Choix du type de vélo, mémorisé : musculaire ou électrique (simplifié le 2026-12-22 ; route et
+  gravel/VTT pourront revenir dans `bikes.json` et `catalog.json`).
+- 2.2 bis ✅ Classification refondue après l'essai Cercy-la-Tour – Decize : sécurité et type de voie.
 - 2.3 Profil altimétrique interactif, synchronisé avec la carte, et coloration selon la pente.
 - 2.4 Sauvegarde des trajets dans Room, liste des trajets, cache des résultats.
 
@@ -82,12 +84,12 @@ d'API peut l'utiliser (voir ARCHITECTURE §4, « Accès au serveur »).
   n'y sont a priori pas, d'où la source séparée.
 
 ## Jalon 9 : exclure des types de voie (demandé le 2026-12-22, à préciser)
-> Décocher les types de voie dont on ne veut pas (voie lente, autres voies, hors chaussée, pavés,
+> Décocher les types de voie dont on ne veut pas (faible circulation, autres voies, hors chaussée, pavés,
 > escaliers, bacs, **ponts**…), et recalculer les itinéraires sans eux.
 
 - 9.1 **Réglages** : cases à cocher par type, mémorisées, avec les mêmes catégories et couleurs que la
   classification ; rappel sur la fiche des types exclus.
-- 9.2 **Profils** : une variable par type dans chaque `.brf` (`avoid_slow`, `avoid_bridges`…), envoyée à
+- 9.2 **Profils** : une variable par type dans chaque `.brf` (`avoid_other`, `avoid_bridges`…), envoyée à
   chaque requête comme les réglages de vélo. Rien à changer dans le moteur ni sur le serveur.
 - 9.3 **Ponts** : envisageable, le tag `bridge` est dans les données de BRouter. À préciser : OSM marque
   aussi les petits ponts sur un ruisseau, sans indiquer de hauteur ; voir si la longueur du

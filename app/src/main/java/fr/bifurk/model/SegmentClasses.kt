@@ -1,27 +1,27 @@
 package fr.bifurk.model
 
-/** Aménagement cyclable, du plus sûr au moins sûr. Règles : `segment-classification.json`. */
-enum class CyclingClass(val label: String) {
-    TRACK("Piste cyclable"),
-    DEDICATED("Voie dédiée"),
-    SHARED("Voie partagée"),
+/** Sécurité d'un tronçon. Règles : `segment-classification.json`. */
+enum class SafetyClass(val label: String) {
+    /** Tout aménagement cyclable : voie verte, piste, bande, voie partagée. */
+    CYCLING("Voies cyclables"),
 
-    /** Chemin, trottoir ou aire piétonne : sans voitures, mais sans aménagement cyclable. Compte comme sécurisé. */
+    /** Chemin ou trottoir : sans voitures, mais sans aménagement cyclable. Compte comme sécurisé. */
     OFF_ROAD("Hors chaussée"),
 
-    /** Rue ou route sans aménagement, à 50 km/h ou moins. Ne compte pas comme sécurisée. */
-    SLOW("Voie lente"),
-
-    /** Route sans aménagement à plus de 50 km/h. */
+    /** Rue ou petite route peu circulée, à 50 km/h ou moins (ou sans limitation indiquée). */
+    QUIET("Faible circulation"),
     OTHER("Autres voies"),
 }
 
-/** Type de voie, selon son revêtement. */
-enum class SurfaceClass(val label: String) {
+/** Nature d'un tronçon. */
+enum class WayType(val label: String) {
+    GREENWAY("Voie verte"),
+    TRACK("Piste cyclable"),
+    LANE("Bande cyclable"),
+    SHARED("Voie partagée"),
     ROAD("Route"),
     PATH("Chemin"),
-    ROUGH("Terre ou voie abîmée"),
-    OTHER("Autres"),
+    PEDESTRIAN("Voie piétonne"),
 }
 
 /** Portion de tracé classée sur les deux axes (points [start]..[end] inclus). */
@@ -29,8 +29,8 @@ data class ClassifiedSpan(
     val start: Int,
     val end: Int,
     val lengthM: Int,
-    val cycling: CyclingClass,
-    val surface: SurfaceClass,
+    val safety: SafetyClass,
+    val type: WayType,
 )
 
 /**
@@ -41,8 +41,8 @@ data class ClassifiedSpan(
 data class RouteClassification(val spans: List<ClassifiedSpan>, val safeRatio: Double?) {
     private val total = spans.sumOf { it.lengthM }
 
-    fun share(cycling: CyclingClass): Double = share { it.cycling == cycling }
-    fun share(surface: SurfaceClass): Double = share { it.surface == surface }
+    fun share(safety: SafetyClass): Double = share { it.safety == safety }
+    fun share(type: WayType): Double = share { it.type == type }
 
     private fun share(match: (ClassifiedSpan) -> Boolean) =
         if (total == 0) 0.0 else spans.filter(match).sumOf { it.lengthM }.toDouble() / total

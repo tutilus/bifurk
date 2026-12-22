@@ -1,6 +1,6 @@
 {
-  "version": 2,
-  "default": "CITY",
+  "version": 3,
+  "default": "CLASSIC",
   "gradeFactors": [
     { "grade": -8, "factor": 1.5 }, { "grade": -4, "factor": 1.35 }, { "grade": -2, "factor": 1.15 },
     { "grade": 0, "factor": 1 },
@@ -8,9 +8,7 @@
     { "grade": 8, "factor": 0.35 }, { "grade": 12, "factor": 0.25 }
   ],
   "bikes": [
-    { "id": "CITY", "label": "Vélo de ville", "flatKmh": 16, "minKmh": 5, "maxKmh": 28 },
-    { "id": "ROAD", "label": "Vélo de route", "flatKmh": 24, "minKmh": 6, "maxKmh": 45 },
-    { "id": "GRAVEL", "label": "Gravel / VTT", "flatKmh": 19, "minKmh": 5, "maxKmh": 35 },
+    { "id": "CLASSIC", "label": "Vélo musculaire", "flatKmh": 16, "minKmh": 5, "maxKmh": 28 },
     {
       "id": "EBIKE", "label": "Vélo électrique", "flatKmh": 20, "minKmh": 8, "maxKmh": 30,
       "gradeFactors": [

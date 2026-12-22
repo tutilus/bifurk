@@ -7,7 +7,7 @@
 assign validForBikes = true
 
 # --- Réglages, surchargeables à chaque requête (profile:nom=valeur) --------------------------
-# Les valeurs par défaut conviennent à un vélo de ville. catalog.json donne celles des autres vélos.
+# Les valeurs par défaut conviennent au vélo musculaire. catalog.json donne celles des autres vélos.
 assign unpaved_penalty  = 0.5   # %unpaved_penalty% | Coût ajouté sur une voie non revêtue | number
 assign cobbles_penalty  = 0.5   # %cobbles_penalty% | Coût ajouté sur les pavés | number
 assign steps_cost       = 40    # %steps_cost% | Coût des escaliers (10000 = interdits) | number

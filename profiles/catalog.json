@@ -6,9 +6,7 @@
     { "id": "TOURISTIC", "label": "Touristique", "brf": "touristic.brf" }
   ],
   "bikeOverrides": {
-    "CITY": {},
-    "ROAD": { "unpaved_penalty": "4", "cobbles_penalty": "2" },
-    "GRAVEL": { "unpaved_penalty": "0", "cobbles_penalty": "0.3" },
+    "CLASSIC": {},
     "EBIKE": { "uphillcost": "10" }
   }
 }

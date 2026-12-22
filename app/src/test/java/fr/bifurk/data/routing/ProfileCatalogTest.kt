@@ -20,25 +20,25 @@ class ProfileCatalogTest {
         .associate { it.groupValues[1] to it.groupValues[2] }
 
     @Test
-    fun `trois variantes dans l'ordre, vélo de ville par défaut`() {
+    fun `trois variantes dans l'ordre, vélo musculaire par défaut`() {
         assertEquals(listOf("SAFE", "SHORT", "TOURISTIC"), catalog.variants.map { it.id })
-        assertEquals("CITY", catalog.defaultBike.id)
-        assertEquals(listOf("CITY", "ROAD", "GRAVEL", "EBIKE"), catalog.bikes.map { it.id })
+        assertEquals("CLASSIC", catalog.defaultBike.id)
+        assertEquals(listOf("CLASSIC", "EBIKE"), catalog.bikes.map { it.id })
     }
 
     @Test
     fun `le profil reçoit les réglages de coût du vélo`() {
-        val ref = catalog.resolve(catalog.variants.first(), catalog.bikes.first { it.id == "ROAD" })
+        val ref = catalog.resolve(catalog.variants.first(), catalog.bikes.first { it.id == "EBIKE" })
         assertEquals("safe", ref.name)
-        assertEquals("4", ref.overrides["unpaved_penalty"])
+        assertEquals("10", ref.overrides["uphillcost"])
     }
 
     @Test
     fun `vitesses par vélo, l'assistance électrique aide surtout en montée`() {
-        val (city, road, gravel, ebike) = catalog.bikes.map(catalog::speeds)
-        assertTrue(city.speedKmh(0.0) < gravel.speedKmh(0.0) && gravel.speedKmh(0.0) < road.speedKmh(0.0))
-        assertTrue(ebike.speedKmh(6.0) > road.speedKmh(6.0))
-        for (s in listOf(city, road, gravel, ebike)) {
+        val (classic, ebike) = catalog.bikes.map(catalog::speeds)
+        val gainFlat = ebike.speedKmh(0.0) / classic.speedKmh(0.0)
+        assertTrue(ebike.speedKmh(6.0) / classic.speedKmh(6.0) > gainFlat && gainFlat > 1)
+        for (s in listOf(classic, ebike)) {
             assertEquals("facteur 1 sur le plat", s.flatKmh, s.speedKmh(0.0), 1e-9)
             val speeds = (-15..15).map { s.speedKmh(it.toDouble()) }
             assertEquals("jamais plus vite quand la pente augmente", speeds.sortedDescending(), speeds)
@@ -55,7 +55,7 @@ class ProfileCatalogTest {
     }
 
     @Test
-    fun `les valeurs par défaut des profils sont celles du vélo de ville`() {
+    fun `les valeurs par défaut des profils sont celles du vélo par défaut`() {
         for (variant in catalog.variants) {
             val ref = catalog.resolve(variant, catalog.defaultBike)
             val defaults = variables(ref.name)
@@ -75,9 +75,9 @@ class ProfileCatalogTest {
 
     @Test
     fun `fichiers incohérents refusés`() {
-        val noDefault = bikesText.replace("\"default\": \"CITY\"", "\"default\": \"TANDEM\"")
+        val noDefault = bikesText.replace("\"default\": \"CLASSIC\"", "\"default\": \"TANDEM\"")
         assertThrows(IllegalArgumentException::class.java) { ProfileCatalog.parse(json, catalogText, noDefault) }
-        val unknownBike = catalogText.replace("\"ROAD\"", "\"TANDEM\"")
+        val unknownBike = catalogText.replace("\"EBIKE\"", "\"TANDEM\"")
         assertThrows(IllegalArgumentException::class.java) { ProfileCatalog.parse(json, unknownBike, bikesText) }
     }
 }

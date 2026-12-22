@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import fr.bifurk.analysis.RouteAnalyzer
+import fr.bifurk.analysis.RouteSimilarity
 import fr.bifurk.data.geocoding.Geocoder
 import fr.bifurk.data.location.LocationException
 import fr.bifurk.data.location.LocationSource
@@ -62,7 +63,17 @@ sealed interface RouteState {
     }
 }
 
-data class VariantRoute(val variant: RouteVariant, val state: VariantState)
+/** @property sameAs variante précédente qui suit presque le même trajet, s'il y en a une. */
+data class VariantRoute(val variant: RouteVariant, val state: VariantState, val sameAs: RouteVariant? = null)
+
+/** Renseigne [VariantRoute.sameAs] d'après les tracés déjà calculés. */
+private fun List<VariantRoute>.markSimilar(): List<VariantRoute> = mapIndexed { i, item ->
+    val track = (item.state as? VariantState.Ready)?.track
+    val twin = track?.let {
+        take(i).find { o -> (o.state as? VariantState.Ready)?.let { r -> RouteSimilarity.nearlySame(r.track.points, track.points) } == true }
+    }
+    item.copy(sameAs = twin?.variant)
+}
 
 sealed interface VariantState {
     data object Loading : VariantState
@@ -85,7 +96,7 @@ data class PlanningUiState(
     val route: RouteState = RouteState.Idle,
     /** Variante mise en avant ; conservée d'un calcul à l'autre. */
     val selectedVariant: RouteVariant? = null,
-    val coloring: RouteColoring = RouteColoring.CYCLING,
+    val coloring: RouteColoring = RouteColoring.SAFETY,
 ) {
     /** Résultat de la variante sélectionnée, s'il est déjà calculé. */
     val selectedRoute: VariantState.Ready?
@@ -174,7 +185,7 @@ class PlanningViewModel @Inject constructor(
                 val result = compute(waypoints, bike, variant)
                 _state.update { s ->
                     val current = s.route as? RouteState.Variants ?: return@update s
-                    s.copy(route = RouteState.Variants(current.items.map { if (it.variant == variant) it.copy(state = result) else it }))
+                    s.copy(route = RouteState.Variants(current.items.map { if (it.variant == variant) it.copy(state = result) else it }.markSimilar()))
                 }
             }
         }

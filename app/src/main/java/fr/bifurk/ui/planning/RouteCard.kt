@@ -34,7 +34,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import fr.bifurk.model.CyclingClass
 import fr.bifurk.model.RouteVariant
 import fr.bifurk.ui.format.formatDistance
 import fr.bifurk.ui.format.formatDuration
@@ -146,7 +145,7 @@ private fun VariantRow(item: VariantRoute, coloring: RouteColoring, selected: Bo
             val classes = (item.state as? VariantState.Ready)?.stats?.classes
             classes?.safeRatio?.let { safe ->
                 Text(
-                    "${formatPercent(safe)} sécurisé, ${formatPercent(classes.share(CyclingClass.SLOW))} lent",
+                    "${formatPercent(safe)} sécurisé",
                     style = BifurkType.bodySm,
                     color = c.inkMuted,
                     textAlign = TextAlign.End,
@@ -176,6 +175,9 @@ private fun VariantRow(item: VariantRoute, coloring: RouteColoring, selected: Bo
                 }
                 val shares = coloring.shares(state.stats.classes, c)
                 if (shares.isNotEmpty()) ShareBar(shares, Modifier.padding(top = 4.dp))
+                item.sameAs?.let {
+                    Text("Presque le même trajet que « ${it.label} »", style = BifurkType.bodySm, color = c.inkMuted, modifier = Modifier.padding(top = 4.dp))
+                }
             }
         }
     }

@@ -212,62 +212,48 @@ Contenu des profils (tâche 1.5), dont les règles d'accès viennent de `trekkin
 - Avant un calcul, `missingTiles()` vérifie que les tuiles nécessaires sont présentes. Si ce n'est
   pas le cas, l'application propose de les télécharger.
 
-## 5. Classification des tronçons (deux axes, sur le modèle de Géovélo)
+## 5. Classification des tronçons (deux axes)
 
-Chaque tronçon reçoit **deux classes indépendantes**, calculées à partir de ses tags OSM (fournis
-par BRouter dans `WaySpan.tags`). La classification ne dépend pas du profil de routage : le même
-classifieur sert pour les itinéraires calculés et importés. Les règles sont dans
-`app/src/main/assets/segment-classification.json`, un fichier embarqué et remplaçable.
-Pour chaque axe, les règles sont **ordonnées et la première qui correspond gagne**.
+Refondue le 2026-12-22 après un essai réel (Cercy-la-Tour – Decize) comparé à geovelo.app : le premier
+axe mélangeait la sécurité et le type d'aménagement, et une même véloroute changeait de catégorie
+selon la façon dont OSM note l'accès des piétons.
 
-### Axe 1 : aménagement cyclable (sert au « % sécurisé »)
+Chaque tronçon reçoit **deux classes**, d'après ses tags OSM (`WaySpan.tags`), indépendamment du
+profil de routage. Les règles sont dans `app/src/main/assets/segment-classification.json`, un fichier
+embarqué et remplaçable. Elles sont **ordonnées et la première qui correspond gagne**.
 
-Correspondance avec les tags OSM (catégories validées le 2026-12-18, « voie lente » ajoutée le 2026-12-22) :
+### Type de voie
 
-| Catégorie | Règles OSM proposées |
+| Type | Règles OSM |
 |---|---|
-| **Piste cyclable** | `highway=cycleway` (sauf si `foot=designated` sans `segregated=yes`) ; `cycleway[:left/:right/:both]=track` ; `highway=path\|footway` avec `bicycle=designated` et `segregated=yes` |
-| **Voie dédiée** | `cycleway*=lane` (bande cyclable) ; double-sens cyclable (`cycleway*=opposite*`, ou `oneway=yes` avec `oneway:bicycle=no`), **seulement dans le sens à contresens** |
-| **Voie cyclable partagée** | Voie verte : `highway=path\|footway\|track` avec `bicycle=designated`, ou `cycleway` avec `foot=designated`, non séparée ; vélorue (`bicycle_road=yes` / `cyclestreet=yes`) ; couloir bus-vélo (`cycleway*=share_busway`, ou `busway*=lane` avec vélos autorisés) ; `highway=living_street` (zone de rencontre) ; `highway=pedestrian` avec `bicycle=yes\|designated` ; `cycleway*=shared_lane` (vélos représentés au sol) |
-| **Hors chaussée** | Sans voitures ni aménagement cyclable : `highway=path\|track\|footway\|bridleway\|pedestrian\|steps` (chemins, trottoirs, aires piétonnes) |
-| **Voie lente** | Rues et routes sans aménagement : routes à 50 km/h ou moins (zone 30 comprise), rues sans limitation indiquée en agglomération, `residential` et `service` |
-| **Autres voies** | Uniquement les routes sans aménagement à plus de 50 km/h : `maxspeed` > 50, ou aucune limitation indiquée hors agglomération (80 km/h par défaut) |
+| **Voie verte** | `highway=cycleway` ouverte aux piétons (`foot=yes\|designated\|permissive`), ou chemin `bicycle=designated`, sans séparation |
+| **Piste cyclable** | `highway=cycleway` sans piétons ou `segregated=yes` ; `cycleway*=track` |
+| **Bande cyclable** | `cycleway*=lane` ; double-sens cyclable, à contresens seulement |
+| **Voie partagée** | Vélorue, zone de rencontre, couloir bus-vélo, vélos représentés au sol, aire piétonne ouverte aux vélos |
+| **Chemin** | `path\|track\|bridleway` sans désignation cyclable |
+| **Voie piétonne** | Trottoir, aire piétonne, escaliers |
+| **Route** | Tout le reste |
 
-- **% sécurisé** = distance en (piste + voie dédiée + voie partagée + hors chaussée) / distance totale. C'est la
-  définition « % de voies cyclables », élargie au hors chaussée. La fiche affiche aussi le détail des six catégories.
-  La liste des catégories comptées est un paramètre (`safeCategories`) du fichier de configuration.
-- Décidé le 2026-12-18 : le double-sens cyclable est une voie dédiée ; la vélorue et le couloir
-  bus-vélo sont des voies partagées.
-- **Double-sens cyclable, sens normal** : dans le sens de circulation des voitures, la rue n'a pas
-  d'aménagement. Le tronçon est donc classé par les autres règles. BRouter indique le sens de
-  parcours par `reversedirection=yes`.
-- Décidé le 2026-12-22 : une rue en **zone 30** sans aménagement ne compte pas dans le « % sécurisé ».
-  Avec toutes les routes sans aménagement à 50 km/h ou moins, elle forme la catégorie « voie lente »,
-  affichée à part et avec sa propre couleur.
-- Précisé le 2026-12-22 : « autres voies » ne contient que les routes sans marquage à plus de 50 km/h.
-  Sans `maxspeed`, l'agglomération est reconnue par `estimated_town_class` (BRouter) : sur nos trajets
-  de test, 97 % ou plus des routes ainsi repérées et de vitesse connue sont à 50 ou moins.
-- Décidé le 2026-12-22 : les chemins et trottoirs forment la catégorie « **hors chaussée** ». Elle compte
-  dans le « % sécurisé », mais `safe.brf` la fait passer après tous les aménagements cyclables. Un
-  trottoir interdit aux vélos garde la forte pénalité « vélo poussé ».
-- « Voie lente » est une catégorie de tronçon, pas une variante d'itinéraire.
-- Une **bande cyclable** compte comme sécurisée, quelle que soit la vitesse de la route.
-- Le **niveau de trafic** (type de route, trafic estimé) ne sert pas à cet axe. Il reste un
-  critère de **coût** dans les profils de routage, pour éviter les grands axes.
+### Sécurité
 
-### Axe 2 : type de voie (surface), affiné plus tard
+| Catégorie | Règle | « % sécurisé » |
+|---|---|---|
+| **Voies cyclables** | Voie verte, piste, bande (quelle que soit la vitesse de la route) ou voie partagée | oui |
+| **Hors chaussée** | Chemin ou voie piétonne | oui |
+| **Faible circulation** | Sans aménagement, pas plus de 50 km/h connus, et : `residential`, `service`, `unclassified`, ou trafic estimé de 1 à 3 | non |
+| **Autres voies** | Plus de 50 km/h, ou trafic estimé de 4 à 7 | non |
 
-Première version simple, à affiner ensuite :
+- Le trafic est `estimated_traffic_class` (1 à 7), calculé par BRouter pour `tertiary`, `secondary` et
+  `primary` ; les routes plus petites n'en ont pas. Un boulevard chargé limité à 30 est donc en « autres
+  voies », et une petite route de campagne sans limitation indiquée en « faible circulation ».
+- Les catégories comptées dans le « % sécurisé » sont un paramètre (`safeCategories`).
+- `safe.brf` fait passer le hors chaussée après tous les aménagements cyclables. Un trottoir interdit
+  aux vélos garde la forte pénalité « vélo poussé ».
+- Ces catégories qualifient des tronçons ; ce ne sont pas des variantes d'itinéraire.
 
-| Type | Règles OSM proposées |
-|---|---|
-| **Route** | Revêtement (`surface=asphalt\|paved\|concrete\|paving_stones…`, ou pas de surface et `highway` routier ou `cycleway`) |
-| **Chemin** | `highway=path\|track\|footway\|bridleway` avec un revêtement compacté ou correct (`compacted`, `fine_gravel`, `tracktype=grade1/2`) |
-| **Voie en terre ou abîmée** | `surface=ground\|dirt\|earth\|mud\|grass\|sand\|gravel\|pebblestone\|unpaved`, `tracktype=grade3-5`, `smoothness=bad` ou pire |
-| **Autres** | Pavés (`sett`, `cobblestone`), escaliers, bacs, surface inconnue sur un chemin… |
-
-Cet axe alimente une seconde barre de répartition et une coloration alternative du tracé. Plus
-tard, il servira aux critères de surface de la phase 2 (éviter les pavés, préférer l'asphalte).
+**Variantes presque identiques** (`RouteSimilarity`) : si 97 % de chaque tracé passe à moins de 40 m de
+l'autre, la fiche le signale. Les répartitions peuvent quand même différer : une petite route qui
+longe la voie verte à 26 m n'est pas un aménagement cyclable.
 
 ### Format des règles
 
@@ -280,7 +266,8 @@ remplies. Une condition teste un tag : `in` (liste de valeurs), `min` ou `max` (
 
 `SegmentClassifier` ajoute aux tags OSM des tags calculés **dans le sens de parcours** :
 `travel:cycleway` et `travel:busway` (aménagements qui servent ce sens), `travel:contraflow` (double-sens
-cyclable pris à contresens) et `travel:maxspeed`.
+cyclable pris à contresens) et `travel:maxspeed`. Les règles de sécurité lisent aussi `way:type`, le type
+de voie déjà trouvé.
 
 ### Données importées
 
@@ -339,7 +326,7 @@ avec le profil « court ». Le résultat est approximatif (voir les limites).
 - **Comparaison** (tâche 1.8) : les trois tracés sur la carte, les non sélectionnés en gris, à toucher pour
   les choisir ; une ligne par variante dans la fiche (durée, distance, D+/D−, % sécurisé, barre de
   répartition), puis la légende de la variante sélectionnée et le choix de coloration
-  (`RouteColoring` : aménagement ou type de voie). La carte est cadrée sur l'ensemble des tracés.
+  (`RouteColoring` : sécurité ou type de voie). La carte est cadrée sur l'ensemble des tracés.
 
 ## 8. Flux de calcul
 

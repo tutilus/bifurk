@@ -184,10 +184,12 @@ class PlanningViewModelTest {
         assertEquals(breve, vm.state.value.selectedVariant)
         vm.selectVariant("Z")
         assertEquals(breve, vm.state.value.selectedVariant)
-        vm.setColoring(RouteColoring.SURFACE)
+        val items = (vm.state.value.route as RouteState.Variants).items
+        assertEquals("tracés identiques signalés, sauf sur le premier", listOf(null, sure), items.map { it.sameAs })
+        vm.setColoring(RouteColoring.WAY_TYPE)
         vm.reverse()
         advanceUntilIdle()
-        assertEquals("conservé au recalcul", RouteColoring.SURFACE, vm.state.value.coloring)
+        assertEquals("conservé au recalcul", RouteColoring.WAY_TYPE, vm.state.value.coloring)
     }
 
     @Test

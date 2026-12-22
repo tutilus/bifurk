@@ -1,53 +1,58 @@
 package fr.bifurk.analysis
 
 import fr.bifurk.model.ClassifiedSpan
-import fr.bifurk.model.CyclingClass
 import fr.bifurk.model.RouteClassification
-import fr.bifurk.model.SurfaceClass
+import fr.bifurk.model.SafetyClass
 import fr.bifurk.model.WaySpan
+import fr.bifurk.model.WayType
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /**
- * Classe chaque tronçon sur deux axes (aménagement, surface) d'après ses tags OSM et les règles de
+ * Classe chaque tronçon sur deux axes (type de voie, puis sécurité) d'après ses tags OSM et les règles de
  * `segment-classification.json` : ordonnées, la première qui correspond gagne.
  *
  * Aux tags OSM s'ajoutent des tags calculés dans le sens de parcours, car un aménagement peut ne
- * servir qu'un seul sens de la rue (voir [travelTags]).
+ * servir qu'un seul sens de la rue (voir [travelTags]). Les règles de sécurité lisent en plus `way:type`,
+ * le type de voie déjà trouvé.
  */
 class SegmentClassifier private constructor(private val config: Config) {
 
     fun classify(ways: List<WaySpan>): RouteClassification {
         val spans = ways.map { w ->
-            ClassifiedSpan(w.start, w.end, w.lengthM, cycling(w.tags, w.reversed), surface(w.tags))
+            val type = type(w.tags, w.reversed)
+            ClassifiedSpan(w.start, w.end, w.lengthM, safety(w.tags, w.reversed, type), type)
         }
         val total = spans.sumOf { it.lengthM }
-        val safe = spans.filter { it.cycling in config.cycling.safeCategories }.sumOf { it.lengthM }
+        val safe = spans.filter { it.safety in config.safety.safeCategories }.sumOf { it.lengthM }
         return RouteClassification(spans, if (total == 0) null else safe.toDouble() / total)
     }
 
-    fun cycling(tags: Map<String, String>, reversed: Boolean = false): CyclingClass {
-        val all = tags.mapValues { setOf(it.value) } + travelTags(tags, reversed)
-        return config.cycling.rules.firstOrNull { it.matches(all) }?.category ?: config.cycling.default
+    fun type(tags: Map<String, String>, reversed: Boolean = false): WayType {
+        val all = allTags(tags, reversed)
+        return config.wayType.rules.firstOrNull { it.matches(all) }?.category ?: config.wayType.default
     }
 
-    fun surface(tags: Map<String, String>): SurfaceClass {
-        val all = tags.mapValues { setOf(it.value) }
-        return config.surface.rules.firstOrNull { it.matches(all) }?.category ?: config.surface.default
+    fun safety(tags: Map<String, String>, reversed: Boolean = false, type: WayType = type(tags, reversed)): SafetyClass {
+        val all = allTags(tags, reversed) + ("way:type" to setOf(type.name))
+        return config.safety.rules.firstOrNull { it.matches(all) }?.category ?: config.safety.default
     }
 
-    @Serializable
-    private data class Config(val cycling: CyclingAxis, val surface: SurfaceAxis)
+    private fun allTags(tags: Map<String, String>, reversed: Boolean) =
+        tags.mapValues { setOf(it.value) } + travelTags(tags, reversed)
 
     @Serializable
-    private data class CyclingAxis(
-        val safeCategories: Set<CyclingClass>,
-        val default: CyclingClass,
-        val rules: List<Rule<CyclingClass>>,
+    private data class Config(val wayType: TypeAxis, val safety: SafetyAxis)
+
+    @Serializable
+    private data class TypeAxis(val default: WayType, val rules: List<Rule<WayType>>)
+
+    @Serializable
+    private data class SafetyAxis(
+        val safeCategories: Set<SafetyClass>,
+        val default: SafetyClass,
+        val rules: List<Rule<SafetyClass>>,
     )
-
-    @Serializable
-    private data class SurfaceAxis(val default: SurfaceClass, val rules: List<Rule<SurfaceClass>>)
 
     /** Toutes les conditions de [all], au moins une de [any] (si non vide), aucune de [none]. */
     @Serializable

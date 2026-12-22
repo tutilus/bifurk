@@ -2,48 +2,49 @@ package fr.bifurk.ui.planning
 
 import androidx.compose.ui.graphics.Color
 import fr.bifurk.model.ClassifiedSpan
-import fr.bifurk.model.CyclingClass
 import fr.bifurk.model.LatLon
 import fr.bifurk.model.RouteClassification
 import fr.bifurk.model.RoutedTrack
-import fr.bifurk.model.SurfaceClass
+import fr.bifurk.model.SafetyClass
+import fr.bifurk.model.WayType
 import fr.bifurk.ui.map.RouteLine
 import fr.bifurk.ui.theme.BifurkColors
 
 /** Ce que montrent les couleurs du tracé, des barres et de la légende. */
 enum class RouteColoring(val label: String) {
-    CYCLING("Aménagement"),
-    SURFACE("Type de voie"),
+    SAFETY("Sécurité"),
+    WAY_TYPE("Type de voie"),
 }
 
 /** Part d'une catégorie dans un itinéraire, de 0 à 1. */
 data class CategoryShare(val label: String, val color: Color, val ratio: Double)
 
-private fun BifurkColors.of(cycling: CyclingClass) = when (cycling) {
-    CyclingClass.TRACK -> cyclingPiste
-    CyclingClass.DEDICATED -> cyclingDediee
-    CyclingClass.SHARED -> cyclingPartagee
-    CyclingClass.OFF_ROAD -> cyclingHorsChaussee
-    CyclingClass.SLOW -> cyclingLente
-    CyclingClass.OTHER -> cyclingAutres
+private fun BifurkColors.of(safety: SafetyClass) = when (safety) {
+    SafetyClass.CYCLING -> safetyCyclable
+    SafetyClass.OFF_ROAD -> safetyHorsChaussee
+    SafetyClass.QUIET -> safetyCalme
+    SafetyClass.OTHER -> safetyAutres
 }
 
-private fun BifurkColors.of(surface: SurfaceClass) = when (surface) {
-    SurfaceClass.ROAD -> surfaceRoute
-    SurfaceClass.PATH -> surfaceChemin
-    SurfaceClass.ROUGH -> surfaceTerre
-    SurfaceClass.OTHER -> surfaceAutres
+private fun BifurkColors.of(type: WayType) = when (type) {
+    WayType.GREENWAY -> typeVoieVerte
+    WayType.TRACK -> typePiste
+    WayType.LANE -> typeBande
+    WayType.SHARED -> typePartagee
+    WayType.ROAD -> typeRoute
+    WayType.PATH -> typeChemin
+    WayType.PEDESTRIAN -> typePietonne
 }
 
 private fun RouteColoring.colorOf(span: ClassifiedSpan, colors: BifurkColors) = when (this) {
-    RouteColoring.CYCLING -> colors.of(span.cycling)
-    RouteColoring.SURFACE -> colors.of(span.surface)
+    RouteColoring.SAFETY -> colors.of(span.safety)
+    RouteColoring.WAY_TYPE -> colors.of(span.type)
 }
 
 /** Catégories présentes dans l'itinéraire, dans l'ordre de la charte. */
 internal fun RouteColoring.shares(classes: RouteClassification, colors: BifurkColors): List<CategoryShare> = when (this) {
-    RouteColoring.CYCLING -> CyclingClass.entries.map { CategoryShare(it.label, colors.of(it), classes.share(it)) }
-    RouteColoring.SURFACE -> SurfaceClass.entries.map { CategoryShare(it.label, colors.of(it), classes.share(it)) }
+    RouteColoring.SAFETY -> SafetyClass.entries.map { CategoryShare(it.label, colors.of(it), classes.share(it)) }
+    RouteColoring.WAY_TYPE -> WayType.entries.map { CategoryShare(it.label, colors.of(it), classes.share(it)) }
 }.filter { it.ratio > 0 }
 
 internal fun RoutedTrack.positions(): List<LatLon> = points.map { LatLon(it.lat, it.lon) }
