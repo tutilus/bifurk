@@ -117,9 +117,9 @@ internal fun BifurkColors.of(cycling: CyclingClass) = when (cycling) {
 /** Tracé découpé par aménagement ; les portions voisines de même catégorie sont réunies. */
 private fun VariantState.Ready.lines(colors: BifurkColors): List<RouteLine> {
     val points = track.points.map { LatLon(it.lat, it.lon) }
-    if (classes.spans.isEmpty()) return listOf(RouteLine(points, colors.cyclingAutres))
+    if (stats.classes.spans.isEmpty()) return listOf(RouteLine(points, colors.cyclingAutres))
     val runs = mutableListOf<Triple<Int, Int, CyclingClass>>()
-    for (s in classes.spans) {
+    for (s in stats.classes.spans) {
         val last = runs.lastOrNull()
         if (last != null && last.third == s.cycling && last.second == s.start) {
             runs[runs.lastIndex] = last.copy(second = s.end)

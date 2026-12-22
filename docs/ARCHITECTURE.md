@@ -176,7 +176,7 @@ Android le copie dans les assets (tâche `syncProfiles`). Mode d'emploi : `profi
 ```
 profiles/
   catalog.json            # variantes (ordre, libellé, fichier .brf) et réglages de coût par vélo
-  bikes.json              # types de vélo, vélo par défaut, paramètres physiques (masse, puissance…)
+  bikes.json              # types de vélo, vélo par défaut, vitesses et effet de la pente (durée)
   safe.brf                # un profil BRouter par variante, paramétré par des variables
   short.brf
   touristic.brf
@@ -288,11 +288,13 @@ avec le profil « court ». Le résultat est approximatif (voir les limites).
   part en phase 1. L'interface `ElevationProvider` permettra d'ajouter un lecteur SRTM `.hgt` plus tard.
 - **Lissage** : (1) on rééchantillonne le profil à pas constant (10 m) ; (2) on applique une
   moyenne glissante sur environ 50 m ; (3) on cumule avec une **hystérésis** : on ne compte une
-  montée ou une descente que lorsqu'elle dépasse un seuil (3 m par défaut, configurable). Les tests
+  montée ou une descente que lorsqu'elle dépasse un seuil (5 m par défaut, paramètre
+  d'`ElevationAnalyzer` ; 3 m laissait passer trop de bruit sur les trajets plats). Les tests
   utilisent des profils synthétiques (plat bruité, montée régulière, dents de scie).
 - **Durée** : `DurationModel` lit `bikes.json` (vitesse sur le plat, vitesse minimale en montée,
   vitesse maximale en descente, ainsi qu'un coefficient pour l'assistance électrique) et calcule la
-  vitesse tronçon par tronçon selon la pente, à partir d'une table pente → facteur de vitesse.
+  vitesse par pas de 10 m selon la pente, à partir d'une table pente → facteur de vitesse. Les arrêts
+  (feux, pauses) et le revêtement ne sont pas pris en compte.
   Simple, testable et réglable sans toucher au code.
 - **Graphique** : un composant Compose Canvas dessine le profil (distance en abscisse, altitude en
   ordonnée, remplissage coloré selon la pente). Un appui ou un glissement sur le graphe envoie un

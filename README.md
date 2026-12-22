@@ -67,8 +67,10 @@ standard ne suffit pas.
 ## Limites connues
 
 - Tâche 1.5 : les trois variantes sont calculées pour un vélo de ville (choix du vélo : tâche 2.2).
-  Durée et dénivelé sont ceux de BRouter ; nos propres calculs et l'écran de comparaison complet
-  (légende, répartition) arrivent aux tâches 1.7 et 1.8.
+  L'écran de comparaison complet (légende, répartition) arrive à la tâche 1.8.
+- La durée est estimée d'après la pente et des vitesses moyennes (`profiles/bikes.json`), sans les
+  arrêts aux feux. Le dénivelé vient d'altitudes SRTM lissées : comptez une marge de quelques
+  dizaines de mètres, surtout en ville et près des ponts.
 - La classification dépend des tags OSM : une route sans limitation de vitesse indiquée est classée
   en « autres voies », même si elle est lente en réalité.
 

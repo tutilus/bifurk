@@ -6,7 +6,7 @@ et `.brf` copiés dans les assets, sous `profiles/`, au moment du build).
 | Fichier | Rôle |
 |---|---|
 | `catalog.json` | Variantes proposées (ordre d'affichage, libellé, fichier `.brf`) et réglages par type de vélo |
-| `bikes.json` | Types de vélo, vélo par défaut, paramètres physiques (durée annoncée par BRouter) |
+| `bikes.json` | Types de vélo, vélo par défaut, vitesses et effet de la pente (durée calculée par l'application) |
 | `safe.brf` | « Sécurisée » : pistes, voies vertes et rues apaisées ; grands axes en dernier recours |
 | `short.brf` | « Courte » : la distance presque seule |
 | `touristic.brf` | « Touristique » : itinéraires balisés, voies vertes, eau et forêts, peu de trafic |
@@ -15,8 +15,8 @@ et `.brf` copiés dans les assets, sous `profiles/`, au moment du build).
 ## Modifier ou ajouter un profil
 
 - **Régler un coût** : modifier le `.brf`. Le serveur le relit à la requête suivante.
-- **Régler un vélo** : `catalog.json` (`bikeOverrides`) ou `bikes.json` (`kinematics`). Chaque clé
-  est une variable déclarée dans le bloc `global` de **tous** les `.brf` ; un test le vérifie.
+- **Régler un vélo** : les vitesses dans `bikes.json` ; les coûts dans `catalog.json`
+  (`bikeOverrides`), où chaque clé est une variable déclarée dans le bloc `global` de **tous** les `.brf` ; un test le vérifie.
 - **Ajouter une variante** : un `.brf`, une entrée dans `catalog.json`, puis
   `docker compose restart` côté serveur. Aucun code à changer. Ne pas reprendre le nom d'un profil
   officiel de BRouter (`safety`, `shortest`, `trekking`…).

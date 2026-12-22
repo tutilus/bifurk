@@ -18,15 +18,11 @@ data class WaySpan(
     val reversed: Boolean,
 )
 
-/** Résultat brut d'un calcul : tracé, voies traversées et totaux annoncés par le moteur. */
+/** Résultat brut d'un calcul : tracé, voies traversées et longueur. Durée et dénivelé : voir [RouteStats]. */
 data class RoutedTrack(
     val points: List<TrackPoint>,
     val ways: List<WaySpan>,
     val lengthM: Int,
-    /** Dénivelé positif lissé par le moteur ; le calcul de référence viendra d'ElevationAnalyzer. */
-    val ascentM: Int?,
-    /** Durée estimée par le profil du moteur ; remplacée plus tard par DurationModel. */
-    val durationS: Int?,
 )
 
 /**

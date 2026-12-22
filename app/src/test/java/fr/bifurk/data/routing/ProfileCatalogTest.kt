@@ -27,11 +27,22 @@ class ProfileCatalogTest {
     }
 
     @Test
-    fun `le profil réunit les réglages de coût et les paramètres physiques du vélo`() {
+    fun `le profil reçoit les réglages de coût du vélo`() {
         val ref = catalog.resolve(catalog.variants.first(), catalog.bikes.first { it.id == "ROAD" })
         assertEquals("safe", ref.name)
         assertEquals("4", ref.overrides["unpaved_penalty"])
-        assertEquals("130", ref.overrides["bikerPower"])
+    }
+
+    @Test
+    fun `vitesses par vélo, l'assistance électrique aide surtout en montée`() {
+        val (city, road, gravel, ebike) = catalog.bikes.map(catalog::speeds)
+        assertTrue(city.speedKmh(0.0) < gravel.speedKmh(0.0) && gravel.speedKmh(0.0) < road.speedKmh(0.0))
+        assertTrue(ebike.speedKmh(6.0) > road.speedKmh(6.0))
+        for (s in listOf(city, road, gravel, ebike)) {
+            assertEquals("facteur 1 sur le plat", s.flatKmh, s.speedKmh(0.0), 1e-9)
+            val speeds = (-15..15).map { s.speedKmh(it.toDouble()) }
+            assertEquals("jamais plus vite quand la pente augmente", speeds.sortedDescending(), speeds)
+        }
     }
 
     @Test

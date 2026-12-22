@@ -13,12 +13,10 @@ class BRouterGeoJsonTest {
     private val track = BRouterGeoJson.parse(json, body)
 
     @Test
-    fun `points, altitudes et totaux`() {
+    fun `points, altitudes et longueur`() {
         assertEquals(123, track.points.size)
         assertTrue(track.points.all { it.ele != null })
         assertEquals(1654, track.lengthM)
-        assertEquals(269, track.durationS)
-        assertEquals(1, track.ascentM)
     }
 
     @Test

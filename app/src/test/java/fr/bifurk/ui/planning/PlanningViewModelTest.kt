@@ -1,5 +1,6 @@
 package fr.bifurk.ui.planning
 
+import fr.bifurk.analysis.RouteAnalyzer
 import fr.bifurk.analysis.SegmentClassifier
 import fr.bifurk.data.geocoding.Geocoder
 import fr.bifurk.data.geocoding.GeocodingException
@@ -35,6 +36,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.io.File
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlanningViewModelTest {
@@ -72,7 +74,7 @@ class PlanningViewModelTest {
     private class FakeEngine : RoutingEngine {
         val requests = mutableListOf<RouteRequest>()
         var answer: suspend (RouteRequest) -> RoutedTrack = { r ->
-            RoutedTrack(r.waypoints.map { TrackPoint(it.lat, it.lon, 35.0) }, emptyList(), 14348, 55, 2652)
+            RoutedTrack(r.waypoints.map { TrackPoint(it.lat, it.lon, 35.0) }, emptyList(), 14348)
         }
         override suspend fun route(request: RouteRequest): RoutedTrack {
             requests += request
@@ -88,11 +90,11 @@ class PlanningViewModelTest {
         NetworkModule.provideJson(),
         """{"variants":[{"id":"A","label":"Sûre","brf":"sure.brf"},{"id":"B","label":"Brève","brf":"breve.brf"}],
             "bikeOverrides":{"V":{"montee":"3"}}}""",
-        """{"default":"V","bikes":[{"id":"V","label":"Ville"}]}""",
+        """{"default":"V","gradeFactors":[{"grade":0,"factor":1}],
+            "bikes":[{"id":"V","label":"Ville","flatKmh":18,"minKmh":5,"maxKmh":30}]}""",
     )
-    private val classifier = SegmentClassifier.parse(
-        NetworkModule.provideJson(),
-        java.io.File("src/main/assets/segment-classification.json").readText(),
+    private val analyzer = RouteAnalyzer(
+        SegmentClassifier.parse(NetworkModule.provideJson(), File("src/main/assets/segment-classification.json").readText()),
     )
     private val sure = RouteVariant("A", "Sûre")
     private val breve = RouteVariant("B", "Brève")
@@ -109,7 +111,7 @@ class PlanningViewModelTest {
 
     private suspend fun viewModel(geocoding: Boolean = true, routing: Boolean = true): PlanningViewModel {
         settings.saveConsents(NetworkConsents(geocoding = geocoding, routing = routing, answered = true))
-        return PlanningViewModel(geocoder, settings, servers, engine, catalog, classifier)
+        return PlanningViewModel(geocoder, settings, servers, engine, catalog, analyzer)
     }
 
     private fun PlanningViewModel.choose(start: Place, end: Place) {
@@ -145,10 +147,10 @@ class PlanningViewModelTest {
         assertEquals(2, engine.requests.size)
         assertEquals(mapOf(sure to VariantState.Loading, breve to VariantState.Loading), vm.states())
 
-        val track = RoutedTrack(emptyList(), emptyList(), 12700, 39, 3420)
+        val track = RoutedTrack(emptyList(), emptyList(), 12700)
         gates.getValue("breve").complete(track)
         advanceUntilIdle()
-        assertEquals(mapOf(sure to VariantState.Loading, breve to VariantState.Ready(track, classifier.classify(track.ways))), vm.states())
+        assertEquals(mapOf(sure to VariantState.Loading, breve to VariantState.Ready(track, analyzer.analyze(track, catalog.speeds(catalog.defaultBike)))), vm.states())
         assertNull("la variante sélectionnée n'est pas encore prête", vm.state.value.selectedRoute)
         vm.selectVariant(breve)
         assertEquals(track, vm.state.value.selectedRoute?.track)
@@ -224,7 +226,7 @@ class PlanningViewModelTest {
         val failed = (vm.state.value.route as RouteState.Variants).commonFailure!!
         assertTrue(failed.settingsHint)
 
-        engine.answer = { r -> RoutedTrack(r.waypoints.map { TrackPoint(it.lat, it.lon, null) }, emptyList(), 1, null, null) }
+        engine.answer = { r -> RoutedTrack(r.waypoints.map { TrackPoint(it.lat, it.lon, null) }, emptyList(), 1) }
         vm.retryRoute()
         advanceUntilIdle()
         assertEquals(4, engine.requests.size)

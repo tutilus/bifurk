@@ -119,13 +119,13 @@ private fun VariantRow(item: VariantRoute, selected: Boolean, onSelect: () -> Un
             is VariantState.Failed -> Text(state.message, style = BifurkType.bodySm, color = c.brique)
             is VariantState.Ready -> {
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    state.track.durationS?.let { Text(formatDuration(it), style = BifurkType.stat, color = c.ink) }
-                    Stat(formatDistance(state.track.lengthM))
-                    state.track.ascentM?.let { Stat("D+ " + formatElevation(it)) }
+                    Text(formatDuration(state.stats.durationS), style = BifurkType.stat, color = c.ink)
+                    Stat(formatDistance(state.stats.distanceM))
+                    state.stats.elevation?.let { Stat("D+ " + formatElevation(it.ascentM)) }
                 }
-                state.classes.safeRatio?.let { safe ->
+                state.stats.classes.safeRatio?.let { safe ->
                     Text(
-                        "${formatPercent(safe)} sécurisé, ${formatPercent(state.classes.share(CyclingClass.SLOW))} sur voies lentes",
+                        "${formatPercent(safe)} sécurisé, ${formatPercent(state.stats.classes.share(CyclingClass.SLOW))} sur voies lentes",
                         style = BifurkType.bodySm,
                         color = c.inkMuted,
                     )

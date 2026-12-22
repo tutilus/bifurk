@@ -3,15 +3,15 @@ package fr.bifurk.ui.planning
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import fr.bifurk.analysis.SegmentClassifier
+import fr.bifurk.analysis.RouteAnalyzer
 import fr.bifurk.data.geocoding.Geocoder
 import fr.bifurk.data.routing.ProfileCatalog
 import fr.bifurk.data.routing.RoutingEngine
 import fr.bifurk.data.routing.RoutingException
 import fr.bifurk.data.settings.ConsentStore
 import fr.bifurk.data.settings.RoutingServerStore
-import fr.bifurk.model.RouteClassification
 import fr.bifurk.model.RouteRequest
+import fr.bifurk.model.RouteStats
 import fr.bifurk.model.RouteVariant
 import fr.bifurk.model.RoutedTrack
 import fr.bifurk.model.LatLon
@@ -63,7 +63,7 @@ data class VariantRoute(val variant: RouteVariant, val state: VariantState)
 
 sealed interface VariantState {
     data object Loading : VariantState
-    data class Ready(val track: RoutedTrack, val classes: RouteClassification) : VariantState
+    data class Ready(val track: RoutedTrack, val stats: RouteStats) : VariantState
     data class Failed(val message: String, val settingsHint: Boolean) : VariantState
 }
 
@@ -94,7 +94,7 @@ class PlanningViewModel @Inject constructor(
     private val servers: RoutingServerStore,
     private val engine: RoutingEngine,
     private val catalog: ProfileCatalog,
-    private val classifier: SegmentClassifier,
+    private val analyzer: RouteAnalyzer,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(PlanningUiState(selectedVariant = catalog.variants.first()))
@@ -147,9 +147,10 @@ class PlanningViewModel @Inject constructor(
 
     // Vélo par défaut du catalogue, en attendant le choix du type de vélo (tâche 2.2).
     private suspend fun compute(from: LatLon, to: LatLon, variant: RouteVariant): VariantState = try {
-        val profile = catalog.resolve(variant, catalog.defaultBike)
+        val bike = catalog.defaultBike
+        val profile = catalog.resolve(variant, bike)
         val track = engine.route(RouteRequest(listOf(from, to), profile.name, profile.overrides))
-        VariantState.Ready(track, classifier.classify(track.ways))
+        VariantState.Ready(track, analyzer.analyze(track, catalog.speeds(bike)))
     } catch (e: CancellationException) {
         throw e
     } catch (e: RoutingException) {

@@ -18,13 +18,6 @@ assign uphillcutoff     = 1.5   # %uphillcutoff% | Pente (en %) en dessous de la
 assign downhillcost     = 0     # %downhillcost% | Mètres de détour acceptés par mètre de descente | number
 assign downhillcutoff   = 1.5   # %downhillcutoff% | Pente (en %) en dessous de laquelle la descente ne compte pas | number
 
-# --- Modèle physique, pour la durée annoncée par BRouter (valeurs par vélo : bikes.json) -----
-assign totalMass  = 95     # %totalMass% | Masse du vélo et du cycliste (kg) | number
-assign maxSpeed   = 30     # %maxSpeed% | Vitesse maximale (km/h) | number
-assign S_C_x      = 0.45   # %S_C_x% | Surface frontale x coefficient de traînée (m2) | number
-assign C_r        = 0.012  # %C_r% | Coefficient de résistance au roulement | number
-assign bikerPower = 90     # %bikerPower% | Puissance moyenne du cycliste (W) | number
-
 # Recherche A* en une seule passe (pass2 = -1). Avec pass1 = 1.2, le résultat est resté optimal sur les
 # trajets mesurés (Paris, Versailles, Orléanais). Ne pas monter à 2 : deux fois plus rapide, mais
 # jusqu'à 18 % de coût en trop et des chemins préférés à une piste cyclable.

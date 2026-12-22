@@ -38,8 +38,6 @@ internal object BRouterGeoJson {
             points = points,
             ways = props["messages"]?.jsonArray?.let { spans(it, points) }.orEmpty(),
             lengthM = props.int("track-length") ?: 0,
-            ascentM = props.int("filtered ascend"),
-            durationS = props.int("total-time"),
         )
     }
 
