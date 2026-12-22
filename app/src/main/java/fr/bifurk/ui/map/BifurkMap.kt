@@ -30,6 +30,7 @@ import fr.bifurk.BuildConfig
 import fr.bifurk.model.LatLon
 import fr.bifurk.ui.theme.BifurkTheme
 import fr.bifurk.ui.theme.BifurkType
+import kotlinx.coroutines.delay
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -45,6 +46,16 @@ private fun blankStyle(ground: Color) = """
 
 private fun Color.toHex() = "#%06X".format(toArgb() and 0xFFFFFF)
 
+/** Coins sud-ouest et nord-est (un seul point si tout est confondu, rien si la liste est vide). */
+private fun corners(points: List<LatLon>): List<LatLon> = if (points.isEmpty()) {
+    emptyList()
+} else {
+    listOf(
+        LatLon(points.minOf { it.lat }, points.minOf { it.lon }),
+        LatLon(points.maxOf { it.lat }, points.maxOf { it.lon }),
+    ).distinct()
+}
+
 private fun LatLon.toLatLng() = LatLng(lat, lon)
 
 /**
@@ -52,7 +63,8 @@ private fun LatLon.toLatLng() = LatLng(lat, lon)
  *
  * @param tilesAllowed si faux, aucune requête de tuiles n'est faite (fond uni) ;
  * @param markers départ et arrivée ; la caméra se cadre dessus quand ils changent ;
- * @param route tracé calculé, par portions de couleur (vide s'il n'y en a pas) ; la caméra se cadre dessus quand il arrive ;
+ * @param route tracé calculé, par portions de couleur (vide s'il n'y en a pas) ; la caméra se cadre sur l'ensemble des tracés ;
+ * @param otherRoutes variantes non sélectionnées, en gris ; [onRouteTap] reçoit l'identifiant de celle touchée ;
  * @param topInset hauteur masquée par le panneau du haut, évitée lors du cadrage ;
  * @param onCameraIdle centre de la carte après chaque déplacement (oriente la recherche d'adresse).
  */
@@ -62,6 +74,8 @@ fun BifurkMap(
     modifier: Modifier = Modifier,
     markers: List<MapMarker> = emptyList(),
     route: List<RouteLine> = emptyList(),
+    otherRoutes: List<OtherRoute> = emptyList(),
+    onRouteTap: (String) -> Unit = {},
     topInset: Dp = 0.dp,
     bottomInset: Dp = 0.dp,
     onCameraIdle: (LatLon) -> Unit = {},
@@ -73,6 +87,9 @@ fun BifurkMap(
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val colors = BifurkTheme.colors
     val currentOnCameraIdle by rememberUpdatedState(onCameraIdle)
+    val currentOnRouteTap by rememberUpdatedState(onRouteTap)
+    val currentTopInset by rememberUpdatedState(topInset)
+    val currentBottomInset by rememberUpdatedState(bottomInset)
     var style by remember { mutableStateOf<Style?>(null) }
 
     val mapView = remember {
@@ -83,6 +100,11 @@ fun BifurkMap(
                     .target(initialCenter)
                     .zoom(initialZoom)
                     .build()
+                map.addOnMapClickListener { position ->
+                    val id = map.otherRouteAt(position, radius = 16 * density.density)
+                    id?.let(currentOnRouteTap)
+                    id != null
+                }
                 map.addOnCameraIdleListener {
                     map.cameraPosition.target?.let { currentOnCameraIdle(LatLon(it.latitude, it.longitude)) }
                 }
@@ -109,22 +131,28 @@ fun BifurkMap(
     LaunchedEffect(style, markers) {
         style?.showMarkers(markers)
     }
+    LaunchedEffect(style, otherRoutes) {
+        style?.showOtherRoutes(otherRoutes)
+    }
     LaunchedEffect(style, route) {
         style?.showRoute(route)
     }
 
-    // Cadrage seulement quand les positions ou le tracé changent (pas au changement de style).
-    val positions = remember(route, markers) { route.flatMap { it.points }.ifEmpty { markers.map { it.position } } }
-    LaunchedEffect(positions) {
-        if (positions.isEmpty()) return@LaunchedEffect
+    // Cadrage sur l'ensemble des tracés : il ne bouge pas quand on passe d'une variante à l'autre.
+    val frame = remember(route, otherRoutes, markers) {
+        corners(route.flatMap { it.points } + otherRoutes.flatMap { it.points } + markers.map { it.position })
+    }
+    LaunchedEffect(frame) {
+        if (frame.isEmpty()) return@LaunchedEffect
+        // Laisse la fiche du bas prendre sa nouvelle hauteur, pour ne pas cadrer dessous.
+        delay(150)
         val px = { v: Dp -> with(density) { v.roundToPx() } }
         mapView.getMapAsync { map ->
-            val points = positions.distinct()
-            val update = if (points.size >= 2) {
-                val bounds = LatLngBounds.Builder().apply { points.forEach { include(it.toLatLng()) } }.build()
-                CameraUpdateFactory.newLatLngBounds(bounds, px(48.dp), px(topInset + 48.dp), px(48.dp), px(bottomInset + 64.dp))
+            val update = if (frame.size >= 2) {
+                val bounds = LatLngBounds.Builder().apply { frame.forEach { include(it.toLatLng()) } }.build()
+                CameraUpdateFactory.newLatLngBounds(bounds, px(48.dp), px(currentTopInset + 48.dp), px(48.dp), px(currentBottomInset + 64.dp))
             } else {
-                CameraUpdateFactory.newLatLngZoom(points.first().toLatLng(), 15.0)
+                CameraUpdateFactory.newLatLngZoom(frame.first().toLatLng(), 15.0)
             }
             map.animateCamera(update, 600)
         }

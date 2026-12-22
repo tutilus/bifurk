@@ -78,11 +78,17 @@ data class PlanningUiState(
     val route: RouteState = RouteState.Idle,
     /** Variante mise en avant ; conservée d'un calcul à l'autre. */
     val selectedVariant: RouteVariant? = null,
+    val coloring: RouteColoring = RouteColoring.CYCLING,
 ) {
     /** Résultat de la variante sélectionnée, s'il est déjà calculé. */
     val selectedRoute: VariantState.Ready?
         get() = (route as? RouteState.Variants)?.items?.find { it.variant == selectedVariant }
             ?.state as? VariantState.Ready
+
+    /** Variantes déjà calculées, sélectionnée comprise. */
+    val readyRoutes: List<Pair<RouteVariant, VariantState.Ready>>
+        get() = (route as? RouteState.Variants)?.items.orEmpty()
+            .mapNotNull { item -> (item.state as? VariantState.Ready)?.let { item.variant to it } }
 
     fun placeOf(endpoint: Endpoint) = if (endpoint == Endpoint.START) start else end
 }
@@ -161,6 +167,13 @@ class PlanningViewModel @Inject constructor(
     }
 
     fun selectVariant(variant: RouteVariant) = _state.update { it.copy(selectedVariant = variant) }
+
+    /** Appui sur un tracé de la carte. */
+    fun selectVariant(id: String) {
+        catalog.variants.find { it.id == id }?.let(::selectVariant)
+    }
+
+    fun setColoring(coloring: RouteColoring) = _state.update { it.copy(coloring = coloring) }
 
     fun retryRoute() = retries.update { it + 1 }
 

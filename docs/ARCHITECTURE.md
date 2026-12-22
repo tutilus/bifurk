@@ -329,8 +329,10 @@ avec le profil « court ». Le résultat est approximatif (voir les limites).
   `Geocoder`. L'URL est dans `BuildConfig.PHOTON_URL` (instance publique pendant le développement,
   auto-hébergeable). Autocomplétion à partir de 3 caractères, 300 ms après la dernière frappe,
   résultats orientés par le centre de la carte. Repli prévu : appui sur la carte (jalon 2).
-- **Comparaison** : onglets par variante, avec une fiche (distance, D+/D−, durée, % sécurisé,
-  barre de répartition, mini profil altimétrique).
+- **Comparaison** (tâche 1.8) : les trois tracés sur la carte, les non sélectionnés en gris, à toucher pour
+  les choisir ; une ligne par variante dans la fiche (durée, distance, D+/D−, % sécurisé, barre de
+  répartition), puis la légende de la variante sélectionnée et le choix de coloration
+  (`RouteColoring` : aménagement ou type de voie). La carte est cadrée sur l'ensemble des tracés.
 
 ## 8. Flux de calcul
 

@@ -8,6 +8,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import fr.bifurk.model.LatLon
 import fr.bifurk.ui.theme.BifurkColors
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.LineLayer
@@ -27,19 +29,35 @@ data class MapMarker(val position: LatLon, val kind: MarkerKind)
 /** Portion de tracé d'une seule couleur. */
 data class RouteLine(val points: List<LatLon>, val color: Color)
 
+/** Tracé d'une variante non sélectionnée, que l'on peut toucher pour la choisir. */
+data class OtherRoute(val id: String, val points: List<LatLon>)
+
 private const val SOURCE = "bifurk-waypoints"
 private const val LAYER = "bifurk-waypoints"
 private const val KIND = "kind"
 private const val COLOR = "color"
+private const val ID = "id"
+private const val OTHERS_SOURCE = "bifurk-other-routes"
+internal const val OTHERS_LINE = "bifurk-other-routes-line"
 private const val ROUTE_SOURCE = "bifurk-route"
 private const val ROUTE_CASING = "bifurk-route-casing"
 private const val ROUTE_LINE = "bifurk-route-line"
 
 /**
- * Ajoute au style le tracé (liseré puis trait, couleurs de la charte) et les marqueurs au-dessus.
+ * Ajoute au style les autres variantes (gris, plus fines), puis par-dessus le tracé sélectionné
+ * (liseré puis trait, couleurs de la charte).
  * À refaire à chaque changement de style.
  */
 internal fun Style.installOverlays(colors: BifurkColors) {
+    addSource(GeoJsonSource(OTHERS_SOURCE))
+    addLayer(
+        LineLayer(OTHERS_LINE, OTHERS_SOURCE).withProperties(
+            PropertyFactory.lineColor(colors.routeInactive.toArgb()),
+            PropertyFactory.lineWidth(4f),
+            PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+            PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+        ),
+    )
     addSource(GeoJsonSource(ROUTE_SOURCE))
     addLayer(
         LineLayer(ROUTE_CASING, ROUTE_SOURCE).withProperties(
@@ -61,12 +79,28 @@ internal fun Style.installOverlays(colors: BifurkColors) {
 
 internal fun Style.showRoute(route: List<RouteLine>) {
     val features = route.filter { it.points.size >= 2 }.map { line ->
-        Feature.fromGeometry(LineString.fromLngLats(line.points.map { Point.fromLngLat(it.lon, it.lat) })).apply {
+        Feature.fromGeometry(line.points.toLineString()).apply {
             addStringProperty(COLOR, "#%06X".format(line.color.toArgb() and 0xFFFFFF))
         }
     }
     getSourceAs<GeoJsonSource>(ROUTE_SOURCE)?.setGeoJson(FeatureCollection.fromFeatures(features))
 }
+
+internal fun Style.showOtherRoutes(routes: List<OtherRoute>) {
+    val features = routes.filter { it.points.size >= 2 }.map { route ->
+        Feature.fromGeometry(route.points.toLineString()).apply { addStringProperty(ID, route.id) }
+    }
+    getSourceAs<GeoJsonSource>(OTHERS_SOURCE)?.setGeoJson(FeatureCollection.fromFeatures(features))
+}
+
+/** Variante non sélectionnée dessinée à moins de [radius] pixels du point touché, s'il y en a une. */
+internal fun MapLibreMap.otherRouteAt(position: LatLng, radius: Float): String? {
+    val p = projection.toScreenLocation(position)
+    val box = RectF(p.x - radius, p.y - radius, p.x + radius, p.y + radius)
+    return queryRenderedFeatures(box, OTHERS_LINE).firstOrNull()?.getStringProperty(ID)
+}
+
+private fun List<LatLon>.toLineString() = LineString.fromLngLats(map { Point.fromLngLat(it.lon, it.lat) })
 
 /** Ajoute au style les images, la source et la couche des marqueurs (à refaire à chaque style). */
 internal fun Style.installMarkers(colors: BifurkColors, density: Float) {

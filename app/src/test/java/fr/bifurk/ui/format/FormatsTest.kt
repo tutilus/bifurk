@@ -18,6 +18,9 @@ class FormatsTest {
     fun pourcentages() {
         assertEquals("78${nb}%", formatPercent(0.776))
         assertEquals("0${nb}%", formatPercent(0.0))
+        assertEquals("<${nb}1${nb}%", formatShare(0.002))
+        assertEquals("1${nb}%", formatShare(0.005))
+        assertEquals("0${nb}%", formatShare(0.0))
     }
 
     @Test

@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -41,6 +43,8 @@ fun RouteCard(
     route: RouteState,
     selected: RouteVariant?,
     onSelect: (RouteVariant) -> Unit,
+    coloring: RouteColoring,
+    onColoring: (RouteColoring) -> Unit,
     onEnableRouting: () -> Unit,
     onOpenSettings: () -> Unit,
     onRetry: () -> Unit,
@@ -53,6 +57,7 @@ fun RouteCard(
             .fillMaxWidth()
             .background(c.surfaceRaised, MaterialTheme.shapes.large)
             .border(1.dp, c.line, MaterialTheme.shapes.large)
+            .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -76,9 +81,14 @@ fun RouteCard(
                     Text(common.message, style = BifurkType.body, color = c.brique)
                 } else {
                     Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        route.items.forEach { VariantRow(it, selected = it.variant == selected, onSelect = { onSelect(it.variant) }) }
+                        route.items.forEach { VariantRow(it, coloring, selected = it.variant == selected, onSelect = { onSelect(it.variant) }) }
                     }
                 }
+                val shown = route.items.find { it.variant == selected }?.state as? VariantState.Ready
+                if (shown != null && shown.stats.classes.spans.isNotEmpty()) {
+                    ShareLegend(coloring.shares(shown.stats.classes, c), Modifier.padding(horizontal = 12.dp))
+                }
+                if (route.items.any { it.state is VariantState.Ready }) ColoringSwitch(coloring, onColoring)
                 val failures = route.items.mapNotNull { it.state as? VariantState.Failed }
                 if (failures.isNotEmpty()) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -97,9 +107,9 @@ fun RouteCard(
     }
 }
 
-/** Une variante : libellé, puis durée, distance et D+ dès que le calcul est terminé. */
+/** Une variante : libellé, puis durée, distance, dénivelé et répartition dès que le calcul est terminé. */
 @Composable
-private fun VariantRow(item: VariantRoute, selected: Boolean, onSelect: () -> Unit) {
+private fun VariantRow(item: VariantRoute, coloring: RouteColoring, selected: Boolean, onSelect: () -> Unit) {
     val c = BifurkTheme.colors
     Column(
         Modifier
@@ -130,10 +140,22 @@ private fun VariantRow(item: VariantRoute, selected: Boolean, onSelect: () -> Un
                 Text("Calcul en cours…", style = BifurkType.bodySm, color = c.inkMuted)
             }
             is VariantState.Failed -> Text(state.message, style = BifurkType.bodySm, color = c.brique)
-            is VariantState.Ready -> Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(formatDuration(state.stats.durationS), style = BifurkType.stat, color = c.ink)
-                Stat(formatDistance(state.stats.distanceM))
-                state.stats.elevation?.let { Stat("D+ " + formatElevation(it.ascentM)) }
+            is VariantState.Ready -> {
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(formatDuration(state.stats.durationS), style = BifurkType.stat, color = c.ink)
+                    Stat(formatDistance(state.stats.distanceM))
+                    state.stats.elevation?.let {
+                        Text(
+                            "D+\u00A0${formatElevation(it.ascentM)}  D−\u00A0${formatElevation(it.descentM)}",
+                            style = BifurkType.bodySm,
+                            color = c.ink,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+                val shares = coloring.shares(state.stats.classes, c)
+                if (shares.isNotEmpty()) ShareBar(shares, Modifier.padding(top = 4.dp))
             }
         }
     }

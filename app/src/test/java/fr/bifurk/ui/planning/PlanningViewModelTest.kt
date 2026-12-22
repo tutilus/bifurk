@@ -157,6 +157,23 @@ class PlanningViewModelTest {
     }
 
     @Test
+    fun `toucher un tracé sélectionne sa variante, un identifiant inconnu est ignoré`() = scope.runTest {
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.choose(gare, cloud)
+        advanceUntilIdle()
+        assertEquals(listOf(sure, breve), vm.state.value.readyRoutes.map { it.first })
+        vm.selectVariant("B")
+        assertEquals(breve, vm.state.value.selectedVariant)
+        vm.selectVariant("Z")
+        assertEquals(breve, vm.state.value.selectedVariant)
+        vm.setColoring(RouteColoring.SURFACE)
+        vm.swap()
+        advanceUntilIdle()
+        assertEquals("conservé au recalcul", RouteColoring.SURFACE, vm.state.value.coloring)
+    }
+
+    @Test
     fun `l'échec d'une variante laisse les autres utilisables`() = scope.runTest {
         val vm = viewModel()
         val ok = engine.answer

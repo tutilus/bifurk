@@ -66,8 +66,9 @@ standard ne suffit pas.
 
 ## Limites connues
 
-- Tâche 1.5 : les trois variantes sont calculées pour un vélo de ville (choix du vélo : tâche 2.2).
-  L'écran de comparaison complet (légende, répartition) arrive à la tâche 1.8.
+- Les trois variantes sont calculées pour un vélo de ville (choix du vélo : tâche 2.2).
+- En thème sombre, le fond de carte reste clair (style OpenFreeMap « liberty ») : les tracés, prévus
+  pour un fond sombre, y sont moins contrastés.
 - La durée est estimée d'après la pente et des vitesses moyennes (`profiles/bikes.json`), sans les
   arrêts aux feux. Le dénivelé vient d'altitudes SRTM lissées : comptez une marge de quelques
   dizaines de mètres, surtout en ville et près des ponts.

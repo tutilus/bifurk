@@ -22,5 +22,8 @@ fun formatDuration(seconds: Int): String {
 /** « 78 % », à partir d'une part de 0 à 1. */
 fun formatPercent(ratio: Double): String = "${(ratio * 100).roundToInt()}${NBSP}%"
 
+/** Part d'une répartition : « 12 % », ou « < 1 % » plutôt que « 0 % » pour une catégorie présente. */
+fun formatShare(ratio: Double): String = if (ratio > 0 && ratio < 0.005) "<${NBSP}1${NBSP}%" else formatPercent(ratio)
+
 /** « 84 m ». */
 fun formatElevation(meters: Int): String = "$meters${NBSP}m"
