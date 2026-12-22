@@ -20,8 +20,8 @@ class ProfileCatalogTest {
         .associate { it.groupValues[1] to it.groupValues[2] }
 
     @Test
-    fun `quatre variantes dans l'ordre, vélo de ville par défaut`() {
-        assertEquals(listOf("SAFE", "SLOW", "SHORT", "TOURISTIC"), catalog.variants.map { it.id })
+    fun `trois variantes dans l'ordre, vélo de ville par défaut`() {
+        assertEquals(listOf("SAFE", "SHORT", "TOURISTIC"), catalog.variants.map { it.id })
         assertEquals("CITY", catalog.defaultBike.id)
         assertEquals(listOf("CITY", "ROAD", "GRAVEL", "EBIKE"), catalog.bikes.map { it.id })
     }

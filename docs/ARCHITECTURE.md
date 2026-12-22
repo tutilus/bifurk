@@ -145,7 +145,7 @@ dépôt contiendra un dossier `server/` (`docker-compose.yml`, script de téléc
 segments, profils partagés avec l'application via un lien symbolique ou une copie au build).
 
 Le moteur ne connaît que la notion de profil. Les variantes (sécurisé, court, touristique) et
-les types de vélo sont traduits en profils par le `ProfileCatalog`. Les 4 variantes sont calculées
+les types de vélo sont traduits en profils par le `ProfileCatalog`. Les 3 variantes sont calculées
 **en parallèle** (une coroutine par variante) et s'affichent au fur et
 à mesure qu'elles arrivent.
 
@@ -178,7 +178,6 @@ profiles/
   catalog.json            # variantes (ordre, libellé, fichier .brf) et réglages de coût par vélo
   bikes.json              # types de vélo, vélo par défaut, vitesses et effet de la pente (durée)
   safe.brf                # un profil BRouter par variante, paramétré par des variables
-  slow.brf
   short.brf
   touristic.brf
 ```
@@ -195,9 +194,6 @@ Contenu des profils (tâche 1.5), dont les règles d'accès viennent de `trekkin
   rencontre, puis rues lentes sans aménagement ;
   forte pénalité sur `primary`/`secondary` sans aménagement et sur le trafic estimé ;
   `trunk` sans piste et `motorway` interdits.
-- **slow** (« Voies lentes », demandée le 2026-12-22) : rues à 50 km/h ou moins, avec ou sans
-  aménagement, même définition que la catégorie « voie lente » (§5) ; routes rapides ou de vitesse
-  inconnue pénalisées.
 - **short** : coût proche de la distance ; les accès interdits et les contresens restent exclus ou
   très pénalisés.
 - **touristic** : itinéraires balisés (`route_bicycle_icn/ncn/rcn`), voies vertes, proximité de l'eau
@@ -233,8 +229,8 @@ Correspondance avec les tags OSM (catégories validées le 2026-12-18, « voie l
 | **Piste cyclable** | `highway=cycleway` (sauf si `foot=designated` sans `segregated=yes`) ; `cycleway[:left/:right/:both]=track` ; `highway=path\|footway` avec `bicycle=designated` et `segregated=yes` |
 | **Voie dédiée** | `cycleway*=lane` (bande cyclable) ; double-sens cyclable (`cycleway*=opposite*`, ou `oneway=yes` avec `oneway:bicycle=no`), **seulement dans le sens à contresens** |
 | **Voie cyclable partagée** | Voie verte : `highway=path\|footway\|track` avec `bicycle=designated`, ou `cycleway` avec `foot=designated`, non séparée ; vélorue (`bicycle_road=yes` / `cyclestreet=yes`) ; couloir bus-vélo (`cycleway*=share_busway`, ou `busway*=lane` avec vélos autorisés) ; `highway=living_street` (zone de rencontre) ; `highway=pedestrian` avec `bicycle=yes\|designated` ; `cycleway*=shared_lane` (vélos représentés au sol) |
-| **Voie lente** | Route sans aménagement limitée à 50 km/h ou moins (`maxspeed`, `zone:maxspeed`), zone 30 comprise ; `residential` et `service` sans limitation indiquée |
-| **Autres voies** | Tout le reste : routes à plus de 50 km/h ou sans limitation connue, chemins non désignés pour les vélos, tronçons sans tags exploitables |
+| **Voie lente** | Tout le reste sans aménagement : routes à 50 km/h ou moins (zone 30 comprise), rues sans limitation indiquée en agglomération, `residential` et `service`, chemins et trottoirs sans voitures |
+| **Autres voies** | Uniquement les routes sans aménagement à plus de 50 km/h : `maxspeed` > 50, ou aucune limitation indiquée hors agglomération (80 km/h par défaut) |
 
 - **% sécurisé** = distance en (piste + voie dédiée + voie partagée) / distance totale. C'est la
   définition « % de voies cyclables ». La fiche affiche aussi le détail des quatre catégories.
@@ -247,10 +243,11 @@ Correspondance avec les tags OSM (catégories validées le 2026-12-18, « voie l
 - Décidé le 2026-12-22 : une rue en **zone 30** sans aménagement ne compte pas dans le « % sécurisé ».
   Avec toutes les routes sans aménagement à 50 km/h ou moins, elle forme la catégorie « voie lente »,
   affichée à part et avec sa propre couleur.
-- Décidé le 2026-12-22 : une **bande cyclable** compte comme sécurisée, quelle que soit la vitesse de la
-  route.
-- Une `secondary`, `tertiary` ou `unclassified` sans `maxspeed` reste en « autres voies » : hors
-  agglomération, elle est le plus souvent à 80 km/h.
+- Précisé le 2026-12-22 : « autres voies » ne contient que les routes sans marquage à plus de 50 km/h.
+  Sans `maxspeed`, l'agglomération est reconnue par `estimated_town_class` (BRouter) : sur nos trajets
+  de test, 97 % ou plus des routes ainsi repérées et de vitesse connue sont à 50 ou moins.
+- « Voie lente » est une catégorie de tronçon, pas une variante d'itinéraire.
+- Une **bande cyclable** compte comme sécurisée, quelle que soit la vitesse de la route.
 - Le **niveau de trafic** (type de route, trafic estimé) ne sert pas à cet axe. Il reste un
   critère de **coût** dans les profils de routage, pour éviter les grands axes.
 
@@ -271,11 +268,10 @@ tard, il servira aux critères de surface de la phase 2 (éviter les pavés, pr�
 ### Format des règles
 
 Une règle s'applique si toutes les conditions de `all`, au moins une de `any` et aucune de `none` sont
-remplies. Une condition teste un tag : `in` (liste de valeurs), `max` (nombre) ou `present`.
+remplies. Une condition teste un tag : `in` (liste de valeurs), `min` ou `max` (nombre) ou `present`.
 
 ```json
-{ "category": "SLOW", "name": "route limitée à 50 km/h ou moins",
-  "all": [{ "tag": "highway", "in": ["primary", "secondary", "…"] }, { "tag": "travel:maxspeed", "max": 50 }] }
+{ "category": "OTHER", "name": "route à plus de 50 km/h", "all": [{ "tag": "travel:maxspeed", "min": 51 }] }
 ```
 
 `SegmentClassifier` ajoute aux tags OSM des tags calculés **dans le sens de parcours** :

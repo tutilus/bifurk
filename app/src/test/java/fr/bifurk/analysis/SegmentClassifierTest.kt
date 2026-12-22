@@ -90,22 +90,28 @@ class SegmentClassifierTest {
         check(SLOW, "highway=unclassified maxspeed=urban")
         check(SLOW, "highway=secondary busway:right=lane maxspeed=50")
         check(SLOW, "highway=secondary maxspeed=70 maxspeed:backward=50", reversed = true)
-        // Sans limitation indiquée, seules les rues résidentielles et de desserte sont supposées lentes.
+        // Sans limitation indiquée : rues locales, et toute route en agglomération.
         check(SLOW, "highway=residential")
         check(SLOW, "highway=service")
+        check(SLOW, "highway=tertiary estimated_town_class=2")
+        // Sans voitures et sans aménagement cyclable.
+        for (h in listOf("track", "footway", "path", "pedestrian", "steps")) check(SLOW, "highway=$h")
+        check(SLOW, "highway=path bicycle=yes")
+        check(SLOW, "")
     }
 
     @Test
-    fun `autres voies`() {
+    fun `autres voies, seulement les routes sans aménagement à plus de 50`() {
         check(CyclingClass.OTHER, "highway=secondary maxspeed=80")
+        check(CyclingClass.OTHER, "highway=secondary maxspeed=rural")
+        check(CyclingClass.OTHER, "highway=secondary maxspeed=70 estimated_town_class=2")
         check(CyclingClass.OTHER, "highway=residential maxspeed=70")
         check(CyclingClass.OTHER, "highway=secondary maxspeed=50 maxspeed:forward=70")
+        // Sans limitation indiquée hors agglomération : 80 km/h par défaut.
         check(CyclingClass.OTHER, "highway=tertiary")
         check(CyclingClass.OTHER, "highway=unclassified")
-        check(CyclingClass.OTHER, "highway=track")
-        check(CyclingClass.OTHER, "highway=footway")
-        check(CyclingClass.OTHER, "highway=pedestrian")
-        check(CyclingClass.OTHER, "")
+        // Une bande cyclable suffit à en sortir, quelle que soit la vitesse.
+        check(DEDICATED, "highway=secondary cycleway=lane maxspeed=80")
     }
 
     @Test

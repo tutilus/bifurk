@@ -2,7 +2,7 @@
   "version": 1,
   "cycling": {
     "safeCategories": ["TRACK", "DEDICATED", "SHARED"],
-    "default": "OTHER",
+    "default": "SLOW",
     "rules": [
       { "category": "TRACK", "name": "piste cyclable, séparée des piétons",
         "all": [{ "tag": "highway", "in": ["cycleway"] }, { "tag": "segregated", "in": ["yes"] }] },
@@ -35,13 +35,12 @@
       { "category": "SHARED", "name": "aire piétonne ouverte aux vélos",
         "all": [{ "tag": "highway", "in": ["pedestrian"] }, { "tag": "bicycle", "in": ["yes", "designated"] }] },
 
-      { "category": "SLOW", "name": "route limitée à 50 km/h ou moins",
+      { "category": "OTHER", "name": "route à plus de 50 km/h",
+        "all": [{ "tag": "travel:maxspeed", "min": 51 }] },
+      { "category": "OTHER", "name": "route hors agglomération, sans limitation indiquée (80 km/h par défaut)",
         "all": [{ "tag": "highway", "in": ["trunk", "trunk_link", "primary", "primary_link", "secondary", "secondary_link",
-                                           "tertiary", "tertiary_link", "unclassified", "residential", "service", "road"] },
-                { "tag": "travel:maxspeed", "max": 50 }] },
-      { "category": "SLOW", "name": "rue résidentielle ou de desserte, sans limitation indiquée",
-        "all": [{ "tag": "highway", "in": ["residential", "service"] }],
-        "none": [{ "tag": "travel:maxspeed", "present": true }] }
+                                           "tertiary", "tertiary_link", "unclassified", "road"] }],
+        "none": [{ "tag": "travel:maxspeed", "present": true }, { "tag": "estimated_town_class", "present": true }] }
     ]
   },
   "surface": {

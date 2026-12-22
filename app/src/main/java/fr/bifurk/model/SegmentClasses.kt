@@ -6,8 +6,10 @@ enum class CyclingClass(val label: String) {
     DEDICATED("Voie dédiée"),
     SHARED("Voie partagée"),
 
-    /** Route sans aménagement, limitée à 50 km/h ou moins. Ne compte pas comme sécurisée. */
+    /** Sans aménagement, mais à 50 km/h ou moins, ou sans voitures. Ne compte pas comme sécurisée. */
     SLOW("Voie lente"),
+
+    /** Route sans aménagement à plus de 50 km/h. */
     OTHER("Autres voies"),
 }
 

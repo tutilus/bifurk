@@ -66,22 +66,24 @@ class SegmentClassifier private constructor(private val config: Config) {
             all.all { it.matches(tags) } && (any.isEmpty() || any.any { it.matches(tags) }) && none.none { it.matches(tags) }
     }
 
-    /** Une seule forme à la fois : valeur dans une liste, nombre maximal, ou simple présence du tag. */
+    /** Une seule forme à la fois : valeur dans une liste, nombre minimal ou maximal, ou simple présence du tag. */
     @Serializable
     private data class Condition(
         val tag: String,
         val `in`: Set<String>? = null,
+        val min: Int? = null,
         val max: Int? = null,
         val present: Boolean = false,
     ) {
         init {
-            require(listOf(`in` != null, max != null, present).count { it } == 1) { "condition ambiguë ou vide sur « $tag »" }
+            require(listOf(`in` != null, min != null, max != null, present).count { it } == 1) { "condition ambiguë ou vide sur « $tag »" }
         }
 
         fun matches(tags: Map<String, Set<String>>): Boolean {
             val values = tags[tag].orEmpty()
             return when {
                 `in` != null -> values.any { it in `in` }
+                min != null -> values.any { v -> v.toIntOrNull()?.let { it >= min } == true }
                 max != null -> values.any { v -> v.toIntOrNull()?.let { it <= max } == true }
                 else -> values.isNotEmpty()
             }

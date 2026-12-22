@@ -46,7 +46,7 @@ Cron de mise à jour des segments :
 
 - **Temps de calcul** : sur le poste de développement (Xeon E3-1505M v6), un trajet de 21 km
   dans Paris prend environ 11 s avec `trekking` ou `safety` (3 s avec `shortest`). Le serveur
-  public brouter.de répond en 2 s, avec un résultat identique. Les quatre variantes de Bifurk, calculées
-  en parallèle, prennent environ 6 à 10 s pour 15 km dans Paris et 1 s pour 45 km en zone peu dense. Ni la mémoire, ni le disque, ni la
+  public brouter.de répond en 2 s, avec un résultat identique. Les trois variantes de Bifurk, calculées
+  en parallèle, prennent environ 10 s pour 15 km dans Paris et 1 s pour 45 km en zone peu dense. Ni la mémoire, ni le disque, ni la
   version de Java n'expliquent l'écart. Il faudra mesurer sur le VPS.
 - Si Docker n'a pas BuildKit, le Dockerfile reste compatible avec le constructeur classique.

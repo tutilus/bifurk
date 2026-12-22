@@ -2,7 +2,6 @@
   "version": 1,
   "variants": [
     { "id": "SAFE", "label": "Sécurisée", "brf": "safe.brf" },
-    { "id": "SLOW", "label": "Voies lentes", "brf": "slow.brf" },
     { "id": "SHORT", "label": "Courte", "brf": "short.brf" },
     { "id": "TOURISTIC", "label": "Touristique", "brf": "touristic.brf" }
   ],
