@@ -238,7 +238,7 @@ embarqué et remplaçable. Elles sont **ordonnées et la première qui correspon
 | **Voie piétonne** | Trottoir, aire piétonne, escaliers |
 | **Route** | Tout le reste |
 
-### Sécurité
+### Sécurité (affichée « Cyclabilité »)
 
 | Catégorie | Règle | « % sécurisé » |
 |---|---|---|
@@ -332,7 +332,9 @@ avec le profil « court ». Le résultat est approximatif (voir les limites).
 - **Comparaison** (tâche 1.8) : les trois tracés sur la carte, les non sélectionnés en gris, à toucher pour
   les choisir ; une ligne par variante dans la fiche (durée, distance, D+/D−, % sécurisé, barre de
   répartition), puis la légende de la variante sélectionnée et le choix de coloration
-  (`RouteColoring` : sécurité ou type de voie). La carte est cadrée sur l'ensemble des tracés.
+  (`RouteColoring` : cyclabilité ou type de voie). La carte est cadrée sur l'ensemble des tracés.
+- **Commandes de la carte** (`MapControls`) : zoom, vue d'ensemble (qui remet le nord en haut) et barre
+  d'échelle, dans la partie visible entre les panneaux ; gestes habituels à deux doigts.
 
 ## 8. Flux de calcul
 

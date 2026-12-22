@@ -29,5 +29,8 @@ fun formatShare(ratio: Double): String = if (ratio > 0 && ratio < 0.005) "<${NBS
 /** « 48.8443, 2.3733 » (environ 10 m) : point décimal, car la virgule sépare les deux valeurs. */
 fun formatPosition(p: LatLon): String = String.format(Locale.ROOT, "%.4f, %.4f", p.lat, p.lon)
 
+/** Longueur ronde d'une barre d'échelle : « 500 m », « 2 km ». */
+fun formatScale(meters: Int): String = if (meters < 1_000) "$meters${NBSP}m" else "${meters / 1_000}${NBSP}km"
+
 /** « 84 m ». */
 fun formatElevation(meters: Int): String = "$meters${NBSP}m"

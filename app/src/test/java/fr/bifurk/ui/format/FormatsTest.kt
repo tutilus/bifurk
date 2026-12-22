@@ -24,6 +24,12 @@ class FormatsTest {
     }
 
     @Test
+    fun échelle() {
+        assertEquals("500${nb}m", formatScale(500))
+        assertEquals("2${nb}km", formatScale(2_000))
+    }
+
+    @Test
     fun position() = assertEquals("48.8443, -2.3733", formatPosition(fr.bifurk.model.LatLon(48.84431, -2.37329)))
 
     @Test

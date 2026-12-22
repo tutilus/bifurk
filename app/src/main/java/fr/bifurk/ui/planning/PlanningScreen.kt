@@ -80,7 +80,8 @@ fun PlanningScreen(
             otherRoutes = others,
             onRouteTap = viewModel::selectVariant,
             topInset = topInset,
-            bottomInset = bottomInset,
+            // Sans fiche affichée, sa dernière hauteur ne compte plus.
+            bottomInset = if (state.route == RouteState.Idle || state.editing != null || state.picking != null) 0.dp else bottomInset,
             onCenterChange = viewModel::onMapMoved,
             onLongPress = { if (state.picking == null) viewModel.addFromMap(it) },
             onMarkerMoved = viewModel::moveMarker,

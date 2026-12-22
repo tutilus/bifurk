@@ -12,7 +12,7 @@ import fr.bifurk.ui.theme.BifurkColors
 
 /** Ce que montrent les couleurs du tracé, des barres et de la légende. */
 enum class RouteColoring(val label: String) {
-    SAFETY("Sécurité"),
+    SAFETY("Cyclabilité"),
     WAY_TYPE("Type de voie"),
 }
 

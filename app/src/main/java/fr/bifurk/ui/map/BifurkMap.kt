@@ -1,5 +1,7 @@
 package fr.bifurk.ui.map
 
+import android.graphics.Point
+import android.graphics.PointF
 import android.view.ViewConfiguration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -11,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -19,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
@@ -36,6 +40,7 @@ import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
+import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 
@@ -46,6 +51,13 @@ private fun blankStyle(ground: Color) = """
 """
 
 private fun Color.toHex() = "#%06X".format(toArgb() and 0xFFFFFF)
+
+/** Mesuré au centre de l'écran, sur 100 pixels. */
+private fun MapLibreMap.metersPerPixel(width: Int, height: Int): Double {
+    val a = projection.fromScreenLocation(PointF(width / 2f - 50, height / 2f))
+    val b = projection.fromScreenLocation(PointF(width / 2f + 50, height / 2f))
+    return a.distanceTo(b) / 100
+}
 
 /** Coins sud-ouest et nord-est (un seul point si tout est confondu, rien si la liste est vide). */
 private fun corners(points: List<LatLon>): List<LatLon> = if (points.isEmpty()) {
@@ -100,6 +112,8 @@ fun BifurkMap(
     val currentTopInset by rememberUpdatedState(topInset)
     val currentBottomInset by rememberUpdatedState(bottomInset)
     var style by remember { mutableStateOf<Style?>(null) }
+    var metersPerDp by remember { mutableDoubleStateOf(0.0) }
+    var mapHeight by remember { mutableStateOf(0.dp) }
 
     val mapView = remember {
         MapView(context).apply {
@@ -118,8 +132,14 @@ fun BifurkMap(
                     currentOnLongPress(position.toLatLon())
                     true
                 }
-                map.addOnCameraMoveListener { map.cameraPosition.target?.let { currentOnCenterChange(it.toLatLon()) } }
-                map.addOnCameraIdleListener { map.cameraPosition.target?.let { currentOnCenterChange(it.toLatLon()) } }
+                // La boussole de MapLibre serait cachée sous le panneau ; la vue d'ensemble remet le nord en haut.
+                map.uiSettings.isCompassEnabled = false
+                fun cameraChanged() {
+                    map.cameraPosition.target?.let { currentOnCenterChange(it.toLatLon()) }
+                    metersPerDp = map.metersPerPixel(width, height) * density.density
+                }
+                map.addOnCameraMoveListener { cameraChanged() }
+                map.addOnCameraIdleListener { cameraChanged() }
                 setOnTouchListener(
                     MarkerDrag(
                         map = map,
@@ -164,22 +184,35 @@ fun BifurkMap(
     val frame = remember(route, otherRoutes, markers) {
         corners(route.flatMap { it.points } + otherRoutes.flatMap { it.points } + markers.map { it.position })
     }
+    fun overview() {
+        if (frame.isEmpty()) return
+        fun px(v: Dp) = with(density) { v.roundToPx() }
+        mapView.getMapAsync { map ->
+            val camera = if (frame.size >= 2) {
+                val bounds = LatLngBounds.Builder().apply { frame.forEach { include(it.toLatLng()) } }.build()
+                val padding = intArrayOf(px(40.dp), px(currentTopInset + 28.dp), px(40.dp), px(currentBottomInset + 28.dp))
+                // Remet aussi le nord en haut.
+                map.getCameraForLatLngBounds(bounds, padding, 0.0, 0.0)
+            } else {
+                CameraPosition.Builder().target(frame.first().toLatLng()).zoom(15.0).bearing(0.0).tilt(0.0).build()
+            }
+            camera?.let { map.animateCamera(CameraUpdateFactory.newCameraPosition(it), 600) }
+        }
+    }
+    /** Zoome autour du centre de la partie visible, pas de l'écran : la fiche en cache le bas. */
+    fun zoom(amount: Double) {
+        val visibleCenter = with(density) { ((currentTopInset + mapHeight - currentBottomInset) / 2).roundToPx() }
+        mapView.getMapAsync { map ->
+            map.animateCamera(CameraUpdateFactory.zoomBy(amount, Point(mapView.width / 2, visibleCenter)), 250)
+        }
+    }
     // Refait aussi quand une variante de plus arrive : la fiche grandit, même si les tracés tiennent
     // dans le même cadre.
     LaunchedEffect(frame, otherRoutes.size) {
         if (frame.isEmpty()) return@LaunchedEffect
         // Laisse la fiche du bas prendre sa nouvelle hauteur, pour ne pas cadrer dessous.
         delay(150)
-        val px = { v: Dp -> with(density) { v.roundToPx() } }
-        mapView.getMapAsync { map ->
-            val update = if (frame.size >= 2) {
-                val bounds = LatLngBounds.Builder().apply { frame.forEach { include(it.toLatLng()) } }.build()
-                CameraUpdateFactory.newLatLngBounds(bounds, px(40.dp), px(currentTopInset + 28.dp), px(40.dp), px(currentBottomInset + 28.dp))
-            } else {
-                CameraUpdateFactory.newLatLngZoom(frame.first().toLatLng(), 15.0)
-            }
-            map.animateCamera(update, 600)
-        }
+        overview()
     }
 
     DisposableEffect(lifecycle, mapView) {
@@ -199,8 +232,21 @@ fun BifurkMap(
         }
     }
 
-    Box(modifier) {
+    Box(modifier.onSizeChanged { mapHeight = with(density) { it.height.toDp() } }) {
         AndroidView(factory = { mapView })
+        // Commandes dans la partie visible, entre les deux panneaux. S'il manque de la place, il reste la
+        // vue d'ensemble : le zoom se fait aussi à deux doigts.
+        MapControls(
+            showZoom = mapHeight - topInset - bottomInset >= 176.dp,
+            onZoomIn = { zoom(1.0) },
+            onZoomOut = { zoom(-1.0) },
+            onOverview = if (frame.isNotEmpty()) ::overview else null,
+            modifier = Modifier.align(Alignment.TopEnd).padding(top = topInset + 12.dp, end = 16.dp),
+        )
+        mapScale(metersPerDp, maxWidthDp = 80f)?.let {
+            val above = if (bottomInset > 0.dp) Modifier.padding(bottom = bottomInset) else Modifier.navigationBarsPadding()
+            ScaleBar(it, Modifier.align(Alignment.BottomStart).then(above).padding(start = 16.dp, bottom = 8.dp))
+        }
         // Attribution ODbL toujours visible, en plus du bouton (i) de MapLibre.
         Text(
             text = "© les contributeurs d'OpenStreetMap",
