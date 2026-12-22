@@ -52,7 +52,7 @@ private fun LatLon.toLatLng() = LatLng(lat, lon)
  *
  * @param tilesAllowed si faux, aucune requête de tuiles n'est faite (fond uni) ;
  * @param markers départ et arrivée ; la caméra se cadre dessus quand ils changent ;
- * @param route tracé calculé (vide s'il n'y en a pas) ; la caméra se cadre dessus quand il arrive ;
+ * @param route tracé calculé, par portions de couleur (vide s'il n'y en a pas) ; la caméra se cadre dessus quand il arrive ;
  * @param topInset hauteur masquée par le panneau du haut, évitée lors du cadrage ;
  * @param onCameraIdle centre de la carte après chaque déplacement (oriente la recherche d'adresse).
  */
@@ -61,7 +61,7 @@ fun BifurkMap(
     tilesAllowed: Boolean,
     modifier: Modifier = Modifier,
     markers: List<MapMarker> = emptyList(),
-    route: List<LatLon> = emptyList(),
+    route: List<RouteLine> = emptyList(),
     topInset: Dp = 0.dp,
     bottomInset: Dp = 0.dp,
     onCameraIdle: (LatLon) -> Unit = {},
@@ -114,7 +114,7 @@ fun BifurkMap(
     }
 
     // Cadrage seulement quand les positions ou le tracé changent (pas au changement de style).
-    val positions = route.ifEmpty { markers.map { it.position } }
+    val positions = remember(route, markers) { route.flatMap { it.points }.ifEmpty { markers.map { it.position } } }
     LaunchedEffect(positions) {
         if (positions.isEmpty()) return@LaunchedEffect
         val px = { v: Dp -> with(density) { v.roundToPx() } }

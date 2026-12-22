@@ -19,7 +19,7 @@ Bifurk planifie des trajets à vélo et les compare par sécurité, durée, dist
 - Vouvoiement, phrases courtes, verbe d'action en premier sur les boutons : « Calculer », « Exporter en GPX », « Inverser ».
 - Pas de point d'exclamation, pas d'emoji, pas de superlatif. On informe, on ne vend pas : « 78 % sur voies cyclables », pas « Super sécurisé ».
 - Nombres au format français : virgule décimale et espace insécable avant l'unité et le pourcentage (« 12,4 km », « 78 % », « D+ 84 m »). Durées en « 52 min » puis « 1 h 05 ».
-- Noms des variantes : **Sécurisé**, **Court**, **Touristique**. Catégories : **Piste cyclable**, **Voie dédiée**, **Voie partagée**, **Autres voies**.
+- Noms des variantes : **Sécurisé**, **Court**, **Touristique**. Catégories : **Piste cyclable**, **Voie dédiée**, **Voie partagée**, **Voie lente**, **Autres voies**.
 - Majuscule en début de libellé seulement (« Choisir sur la carte »).
 
 ## Couleurs
@@ -34,7 +34,7 @@ Trois familles de jetons : l'interface, le fond de carte et les tracés. Les val
 
 | Coloration | Jetons | Règle |
 |---|---|---|
-| Aménagement cyclable (par défaut) | `cycling-piste`, `cycling-dediee`, `cycling-partagee`, `cycling-autres` | Du plus sûr au moins sûr : vert profond, bleu-vert, bleu, orange. Les trois catégories sûres sont en teintes froides et « autres voies » en teinte chaude : elles restent distinctes pour une vision deutéranope. |
+| Aménagement cyclable (par défaut) | `cycling-piste`, `cycling-dediee`, `cycling-partagee`, `cycling-lente`, `cycling-autres` | Du plus sûr au moins sûr : vert profond, bleu-vert, bleu, violet, orange. Les trois catégories sûres vont du vert au bleu ; « voie lente » est en violet et « autres voies » en teinte chaude : elles restent distinctes pour une vision deutéranope. |
 | Revêtement | `surface-route`, `surface-chemin`, `surface-terre`, `surface-autres` | Ardoise, sable, terre, bruyère. |
 | Pente | `slope-0` à `slope-4` | Rampe du vert à la brique, par tranches de 3 %. |
 

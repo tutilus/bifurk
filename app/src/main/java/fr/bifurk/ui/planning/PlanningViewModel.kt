@@ -3,12 +3,14 @@ package fr.bifurk.ui.planning
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import fr.bifurk.analysis.SegmentClassifier
 import fr.bifurk.data.geocoding.Geocoder
 import fr.bifurk.data.routing.ProfileCatalog
 import fr.bifurk.data.routing.RoutingEngine
 import fr.bifurk.data.routing.RoutingException
 import fr.bifurk.data.settings.ConsentStore
 import fr.bifurk.data.settings.RoutingServerStore
+import fr.bifurk.model.RouteClassification
 import fr.bifurk.model.RouteRequest
 import fr.bifurk.model.RouteVariant
 import fr.bifurk.model.RoutedTrack
@@ -61,7 +63,7 @@ data class VariantRoute(val variant: RouteVariant, val state: VariantState)
 
 sealed interface VariantState {
     data object Loading : VariantState
-    data class Ready(val track: RoutedTrack) : VariantState
+    data class Ready(val track: RoutedTrack, val classes: RouteClassification) : VariantState
     data class Failed(val message: String, val settingsHint: Boolean) : VariantState
 }
 
@@ -77,10 +79,10 @@ data class PlanningUiState(
     /** Variante mise en avant ; conservée d'un calcul à l'autre. */
     val selectedVariant: RouteVariant? = null,
 ) {
-    /** Tracé de la variante sélectionnée, s'il est déjà calculé. */
-    val selectedTrack: RoutedTrack?
+    /** Résultat de la variante sélectionnée, s'il est déjà calculé. */
+    val selectedRoute: VariantState.Ready?
         get() = (route as? RouteState.Variants)?.items?.find { it.variant == selectedVariant }
-            ?.let { it.state as? VariantState.Ready }?.track
+            ?.state as? VariantState.Ready
 
     fun placeOf(endpoint: Endpoint) = if (endpoint == Endpoint.START) start else end
 }
@@ -92,6 +94,7 @@ class PlanningViewModel @Inject constructor(
     private val servers: RoutingServerStore,
     private val engine: RoutingEngine,
     private val catalog: ProfileCatalog,
+    private val classifier: SegmentClassifier,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(PlanningUiState(selectedVariant = catalog.variants.first()))
@@ -145,7 +148,8 @@ class PlanningViewModel @Inject constructor(
     // Vélo par défaut du catalogue, en attendant le choix du type de vélo (tâche 2.2).
     private suspend fun compute(from: LatLon, to: LatLon, variant: RouteVariant): VariantState = try {
         val profile = catalog.resolve(variant, catalog.defaultBike)
-        VariantState.Ready(engine.route(RouteRequest(listOf(from, to), profile.name, profile.overrides)))
+        val track = engine.route(RouteRequest(listOf(from, to), profile.name, profile.overrides))
+        VariantState.Ready(track, classifier.classify(track.ways))
     } catch (e: CancellationException) {
         throw e
     } catch (e: RoutingException) {

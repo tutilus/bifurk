@@ -67,8 +67,10 @@ standard ne suffit pas.
 ## Limites connues
 
 - Tâche 1.5 : les trois variantes sont calculées pour un vélo de ville (choix du vélo : tâche 2.2).
-  Durée et dénivelé sont ceux de BRouter ; nos propres calculs, la classification et l'écran de
-  comparaison arrivent aux tâches 1.6 à 1.8.
+  Durée et dénivelé sont ceux de BRouter ; nos propres calculs et l'écran de comparaison complet
+  (légende, répartition) arrivent aux tâches 1.7 et 1.8.
+- La classification dépend des tags OSM : une route sans limitation de vitesse indiquée est classée
+  en « autres voies », même si elle est lente en réalité.
 
 - La recherche d'adresse utilise l'instance publique de Photon (photon.komoot.io), prévue pour un
   usage modéré. Pour un usage régulier, il faudra l'auto-héberger et changer `PHOTON_URL` dans

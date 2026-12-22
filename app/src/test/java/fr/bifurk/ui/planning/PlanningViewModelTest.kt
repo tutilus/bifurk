@@ -1,5 +1,6 @@
 package fr.bifurk.ui.planning
 
+import fr.bifurk.analysis.SegmentClassifier
 import fr.bifurk.data.geocoding.Geocoder
 import fr.bifurk.data.geocoding.GeocodingException
 import fr.bifurk.data.settings.NetworkConsents
@@ -89,6 +90,10 @@ class PlanningViewModelTest {
             "bikeOverrides":{"V":{"montee":"3"}}}""",
         """{"default":"V","bikes":[{"id":"V","label":"Ville"}]}""",
     )
+    private val classifier = SegmentClassifier.parse(
+        NetworkModule.provideJson(),
+        java.io.File("src/main/assets/segment-classification.json").readText(),
+    )
     private val sure = RouteVariant("A", "Sûre")
     private val breve = RouteVariant("B", "Brève")
 
@@ -104,7 +109,7 @@ class PlanningViewModelTest {
 
     private suspend fun viewModel(geocoding: Boolean = true, routing: Boolean = true): PlanningViewModel {
         settings.saveConsents(NetworkConsents(geocoding = geocoding, routing = routing, answered = true))
-        return PlanningViewModel(geocoder, settings, servers, engine, catalog)
+        return PlanningViewModel(geocoder, settings, servers, engine, catalog, classifier)
     }
 
     private fun PlanningViewModel.choose(start: Place, end: Place) {
@@ -143,10 +148,10 @@ class PlanningViewModelTest {
         val track = RoutedTrack(emptyList(), emptyList(), 12700, 39, 3420)
         gates.getValue("breve").complete(track)
         advanceUntilIdle()
-        assertEquals(mapOf(sure to VariantState.Loading, breve to VariantState.Ready(track)), vm.states())
-        assertNull("la variante sélectionnée n'est pas encore prête", vm.state.value.selectedTrack)
+        assertEquals(mapOf(sure to VariantState.Loading, breve to VariantState.Ready(track, classifier.classify(track.ways))), vm.states())
+        assertNull("la variante sélectionnée n'est pas encore prête", vm.state.value.selectedRoute)
         vm.selectVariant(breve)
-        assertEquals(track, vm.state.value.selectedTrack)
+        assertEquals(track, vm.state.value.selectedRoute?.track)
     }
 
     @Test
@@ -176,7 +181,7 @@ class PlanningViewModelTest {
         vm.swap()
         advanceUntilIdle()
         assertEquals(breve, vm.state.value.selectedVariant)
-        assertEquals(cloud.position.lat, vm.state.value.selectedTrack!!.points.first().lat, 0.0)
+        assertEquals(cloud.position.lat, vm.state.value.selectedRoute!!.track.points.first().lat, 0.0)
     }
 
     @Test

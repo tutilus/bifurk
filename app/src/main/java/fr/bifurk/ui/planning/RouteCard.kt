@@ -25,10 +25,12 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import fr.bifurk.model.CyclingClass
 import fr.bifurk.model.RouteVariant
 import fr.bifurk.ui.format.formatDistance
 import fr.bifurk.ui.format.formatDuration
 import fr.bifurk.ui.format.formatElevation
+import fr.bifurk.ui.format.formatPercent
 import fr.bifurk.ui.theme.BifurkTheme
 import fr.bifurk.ui.theme.BifurkType
 
@@ -115,10 +117,19 @@ private fun VariantRow(item: VariantRoute, selected: Boolean, onSelect: () -> Un
                 Text("Calcul en cours…", style = BifurkType.bodySm, color = c.inkMuted)
             }
             is VariantState.Failed -> Text(state.message, style = BifurkType.bodySm, color = c.brique)
-            is VariantState.Ready -> Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                state.track.durationS?.let { Text(formatDuration(it), style = BifurkType.stat, color = c.ink) }
-                Stat(formatDistance(state.track.lengthM))
-                state.track.ascentM?.let { Stat("D+ " + formatElevation(it)) }
+            is VariantState.Ready -> {
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    state.track.durationS?.let { Text(formatDuration(it), style = BifurkType.stat, color = c.ink) }
+                    Stat(formatDistance(state.track.lengthM))
+                    state.track.ascentM?.let { Stat("D+ " + formatElevation(it)) }
+                }
+                state.classes.safeRatio?.let { safe ->
+                    Text(
+                        "${formatPercent(safe)} sécurisé, ${formatPercent(state.classes.share(CyclingClass.SLOW))} sur voies lentes",
+                        style = BifurkType.bodySm,
+                        color = c.inkMuted,
+                    )
+                }
             }
         }
     }

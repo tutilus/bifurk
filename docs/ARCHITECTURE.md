@@ -190,7 +190,8 @@ code** : `RouteVariant` et `BikeType` sont des données, pas des énumérations.
 pourra aussi charger des profils depuis le stockage de l'application.
 
 Contenu des profils (tâche 1.5), dont les règles d'accès viennent de `trekking.brf` :
-- **safe** : pistes et voies vertes au coût idéal, puis vélorues, zones de rencontre, rues à 30 ;
+- **safe** : pistes et voies vertes au coût idéal, puis bandes cyclables, vélorues et zones de
+  rencontre, puis rues lentes sans aménagement ;
   forte pénalité sur `primary`/`secondary` sans aménagement et sur le trafic estimé ;
   `trunk` sans piste et `motorway` interdits.
 - **short** : coût proche de la distance ; les accès interdits et les contresens restent exclus ou
@@ -216,19 +217,20 @@ Contenu des profils (tâche 1.5), dont les règles d'accès viennent de `trekkin
 Chaque tronçon reçoit **deux classes indépendantes**, calculées à partir de ses tags OSM (fournis
 par BRouter dans `WaySpan.tags`). La classification ne dépend pas du profil de routage : le même
 classifieur sert pour les itinéraires calculés et importés. Les règles sont dans
-`core/analysis/src/main/resources/segment-classification.json`, un fichier embarqué et remplaçable.
+`app/src/main/assets/segment-classification.json`, un fichier embarqué et remplaçable.
 Pour chaque axe, les règles sont **ordonnées et la première qui correspond gagne**.
 
 ### Axe 1 : aménagement cyclable (sert au « % sécurisé »)
 
-Correspondance avec les tags OSM (catégories validées le 2026-12-18, sauf la zone 30) :
+Correspondance avec les tags OSM (catégories validées le 2026-12-18, « voie lente » ajoutée le 2026-12-22) :
 
 | Catégorie | Règles OSM proposées |
 |---|---|
 | **Piste cyclable** | `highway=cycleway` (sauf si `foot=designated` sans `segregated=yes`) ; `cycleway[:left/:right/:both]=track` ; `highway=path\|footway` avec `bicycle=designated` et `segregated=yes` |
 | **Voie dédiée** | `cycleway*=lane` (bande cyclable) ; double-sens cyclable (`cycleway*=opposite*`, ou `oneway=yes` avec `oneway:bicycle=no`), **seulement dans le sens à contresens** |
-| **Voie cyclable partagée** | Voie verte : `highway=path\|footway\|cycleway\|track` avec `bicycle=designated` et `foot=designated`, non séparée ; vélorue (`bicycle_road=yes` / `cyclestreet=yes`) ; couloir bus-vélo (`cycleway*=share_busway`, ou `busway*=lane` avec vélos autorisés) ; `highway=living_street` (zone de rencontre) ; `highway=pedestrian` avec `bicycle=yes\|designated` ; `cycleway*=shared_lane` (vélos représentés au sol) |
-| **Autres voies** | Tout le reste, y compris les tronçons sans tags exploitables |
+| **Voie cyclable partagée** | Voie verte : `highway=path\|footway\|track` avec `bicycle=designated`, ou `cycleway` avec `foot=designated`, non séparée ; vélorue (`bicycle_road=yes` / `cyclestreet=yes`) ; couloir bus-vélo (`cycleway*=share_busway`, ou `busway*=lane` avec vélos autorisés) ; `highway=living_street` (zone de rencontre) ; `highway=pedestrian` avec `bicycle=yes\|designated` ; `cycleway*=shared_lane` (vélos représentés au sol) |
+| **Voie lente** | Route sans aménagement limitée à 50 km/h ou moins (`maxspeed`, `zone:maxspeed`), zone 30 comprise ; `residential` et `service` sans limitation indiquée |
+| **Autres voies** | Tout le reste : routes à plus de 50 km/h ou sans limitation connue, chemins non désignés pour les vélos, tronçons sans tags exploitables |
 
 - **% sécurisé** = distance en (piste + voie dédiée + voie partagée) / distance totale. C'est la
   définition « % de voies cyclables ». La fiche affiche aussi le détail des quatre catégories.
@@ -238,9 +240,12 @@ Correspondance avec les tags OSM (catégories validées le 2026-12-18, sauf la z
 - **Double-sens cyclable, sens normal** : dans le sens de circulation des voitures, la rue n'a pas
   d'aménagement. Le tronçon est donc classé par les autres règles. BRouter indique le sens de
   parcours par `reversedirection=yes`.
-- Question ouverte : une **zone 30** sans aménagement. En attendant la réponse : « autres voies »,
-  puisque ce n'est pas un aménagement cyclable. Le profil « sécurisé » la favorisera quand même.
-- Le **niveau de trafic** (vitesse maximale, type de route) ne sert pas à cet axe. Il reste un
+- Décidé le 2026-12-22 : une rue en **zone 30** sans aménagement ne compte pas dans le « % sécurisé ».
+  Avec toutes les routes sans aménagement à 50 km/h ou moins, elle forme la catégorie « voie lente »,
+  affichée à part et avec sa propre couleur.
+- Une `secondary`, `tertiary` ou `unclassified` sans `maxspeed` reste en « autres voies » : hors
+  agglomération, elle est le plus souvent à 80 km/h.
+- Le **niveau de trafic** (type de route, trafic estimé) ne sert pas à cet axe. Il reste un
   critère de **coût** dans les profils de routage, pour éviter les grands axes.
 
 ### Axe 2 : type de voie (surface), affiné plus tard
@@ -257,20 +262,19 @@ Première version simple, à affiner ensuite :
 Cet axe alimente une seconde barre de répartition et une coloration alternative du tracé. Plus
 tard, il servira aux critères de surface de la phase 2 (éviter les pavés, préférer l'asphalte).
 
-### Format des règles (exemple)
+### Format des règles
+
+Une règle s'applique si toutes les conditions de `all`, au moins une de `any` et aucune de `none` sont
+remplies. Une condition teste un tag : `in` (liste de valeurs), `max` (nombre) ou `present`.
 
 ```json
-{ "version": 1,
-  "cycling": {
-    "safeCategories": ["TRACK", "DEDICATED", "SHARED"],
-    "rules": [
-      { "category": "TRACK", "name": "cycleway", "all": [{ "tag": "highway", "in": ["cycleway"] }],
-        "none": [{ "tag": "foot", "in": ["designated"] }] },
-      { "category": "DEDICATED", "name": "lane", "any": [{ "tag": "cycleway", "in": ["lane"] },
-                                                        { "tag": "cycleway:right", "in": ["lane"] }] }
-    ] },
-  "surface": { "rules": [ … ] } }
+{ "category": "SLOW", "name": "route limitée à 50 km/h ou moins",
+  "all": [{ "tag": "highway", "in": ["primary", "secondary", "…"] }, { "tag": "travel:maxspeed", "max": 50 }] }
 ```
+
+`SegmentClassifier` ajoute aux tags OSM des tags calculés **dans le sens de parcours** :
+`travel:cycleway` et `travel:busway` (aménagements qui servent ce sens), `travel:contraflow` (double-sens
+cyclable pris à contresens) et `travel:maxspeed`.
 
 ### Données importées
 

@@ -47,7 +47,7 @@ class PaletteContrastTest {
         check("$theme onBrique/brique", c.onBrique, c.brique, 4.5)
         check("$theme lineStrong/surface", c.lineStrong, c.surface, 3.0)
         val routes = listOf(
-            c.routeInactive, c.cyclingPiste, c.cyclingDediee, c.cyclingPartagee, c.cyclingAutres,
+            c.routeInactive, c.cyclingPiste, c.cyclingDediee, c.cyclingPartagee, c.cyclingLente, c.cyclingAutres,
             c.surfaceRoute, c.surfaceChemin, c.surfaceTerre, c.surfaceAutres,
         ) + c.slope
         routes.forEachIndexed { i, route -> check("$theme tracé n°$i/mapGround", route, c.mapGround, 3.0) }

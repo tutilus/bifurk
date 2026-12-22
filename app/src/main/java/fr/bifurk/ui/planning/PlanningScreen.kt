@@ -21,10 +21,14 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import fr.bifurk.model.CyclingClass
 import fr.bifurk.model.LatLon
 import fr.bifurk.ui.map.BifurkMap
 import fr.bifurk.ui.map.MapMarker
+import fr.bifurk.ui.map.RouteLine
 import fr.bifurk.ui.map.MarkerKind
+import fr.bifurk.ui.theme.BifurkColors
+import fr.bifurk.ui.theme.BifurkTheme
 
 /** Écran principal du jalon 1 : la carte, avec la saisie du départ et de l'arrivée par-dessus. */
 @Composable
@@ -36,6 +40,7 @@ fun PlanningScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val density = LocalDensity.current
+    val colors = BifurkTheme.colors
     var panelHeight by remember { mutableStateOf(0.dp) }
     var cardHeight by remember { mutableStateOf(0.dp) }
 
@@ -46,11 +51,13 @@ fun PlanningScreen(
         state.end?.let { MapMarker(it.position, MarkerKind.END) },
     )
 
+    val route = remember(state.selectedRoute, colors) { state.selectedRoute?.lines(colors).orEmpty() }
+
     Box(modifier.fillMaxSize()) {
         BifurkMap(
             tilesAllowed = tilesAllowed,
             markers = markers,
-            route = state.selectedTrack?.points?.map { LatLon(it.lat, it.lon) }.orEmpty(),
+            route = route,
             topInset = panelHeight,
             bottomInset = cardHeight,
             onCameraIdle = viewModel::onMapMoved,
@@ -97,4 +104,28 @@ fun PlanningScreen(
             )
         }
     }
+}
+
+internal fun BifurkColors.of(cycling: CyclingClass) = when (cycling) {
+    CyclingClass.TRACK -> cyclingPiste
+    CyclingClass.DEDICATED -> cyclingDediee
+    CyclingClass.SHARED -> cyclingPartagee
+    CyclingClass.SLOW -> cyclingLente
+    CyclingClass.OTHER -> cyclingAutres
+}
+
+/** Tracé découpé par aménagement ; les portions voisines de même catégorie sont réunies. */
+private fun VariantState.Ready.lines(colors: BifurkColors): List<RouteLine> {
+    val points = track.points.map { LatLon(it.lat, it.lon) }
+    if (classes.spans.isEmpty()) return listOf(RouteLine(points, colors.cyclingAutres))
+    val runs = mutableListOf<Triple<Int, Int, CyclingClass>>()
+    for (s in classes.spans) {
+        val last = runs.lastOrNull()
+        if (last != null && last.third == s.cycling && last.second == s.start) {
+            runs[runs.lastIndex] = last.copy(second = s.end)
+        } else {
+            runs += Triple(s.start, s.end, s.cycling)
+        }
+    }
+    return runs.map { (start, end, cycling) -> RouteLine(points.subList(start, end + 1), colors.of(cycling)) }
 }

@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import fr.bifurk.model.LatLon
 import fr.bifurk.ui.theme.BifurkColors
@@ -23,9 +24,13 @@ enum class MarkerKind(val image: String) { START("marker-start"), END("marker-en
 
 data class MapMarker(val position: LatLon, val kind: MarkerKind)
 
+/** Portion de tracé d'une seule couleur. */
+data class RouteLine(val points: List<LatLon>, val color: Color)
+
 private const val SOURCE = "bifurk-waypoints"
 private const val LAYER = "bifurk-waypoints"
 private const val KIND = "kind"
+private const val COLOR = "color"
 private const val ROUTE_SOURCE = "bifurk-route"
 private const val ROUTE_CASING = "bifurk-route-casing"
 private const val ROUTE_LINE = "bifurk-route-line"
@@ -46,8 +51,7 @@ internal fun Style.installOverlays(colors: BifurkColors) {
     )
     addLayer(
         LineLayer(ROUTE_LINE, ROUTE_SOURCE).withProperties(
-            // Couleur unique en attendant la coloration par aménagement (tâches 1.6 et 1.8).
-            PropertyFactory.lineColor(colors.cyclingPiste.toArgb()),
+            PropertyFactory.lineColor(Expression.toColor(Expression.get(COLOR))),
             PropertyFactory.lineWidth(6f),
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
             PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
@@ -55,13 +59,13 @@ internal fun Style.installOverlays(colors: BifurkColors) {
     )
 }
 
-internal fun Style.showRoute(route: List<LatLon>) {
-    val source = getSourceAs<GeoJsonSource>(ROUTE_SOURCE) ?: return
-    if (route.size < 2) {
-        source.setGeoJson(FeatureCollection.fromFeatures(emptyList()))
-    } else {
-        source.setGeoJson(LineString.fromLngLats(route.map { Point.fromLngLat(it.lon, it.lat) }))
+internal fun Style.showRoute(route: List<RouteLine>) {
+    val features = route.filter { it.points.size >= 2 }.map { line ->
+        Feature.fromGeometry(LineString.fromLngLats(line.points.map { Point.fromLngLat(it.lon, it.lat) })).apply {
+            addStringProperty(COLOR, "#%06X".format(line.color.toArgb() and 0xFFFFFF))
+        }
     }
+    getSourceAs<GeoJsonSource>(ROUTE_SOURCE)?.setGeoJson(FeatureCollection.fromFeatures(features))
 }
 
 /** Ajoute au style les images, la source et la couche des marqueurs (à refaire à chaque style). */

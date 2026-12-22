@@ -15,6 +15,12 @@ class FormatsTest {
     }
 
     @Test
+    fun pourcentages() {
+        assertEquals("78${nb}%", formatPercent(0.776))
+        assertEquals("0${nb}%", formatPercent(0.0))
+    }
+
+    @Test
     fun durées() {
         assertEquals("1${nb}min", formatDuration(10))
         assertEquals("4${nb}min", formatDuration(269))

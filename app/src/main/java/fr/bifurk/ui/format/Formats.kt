@@ -19,5 +19,8 @@ fun formatDuration(seconds: Int): String {
     return if (minutes < 60) "$minutes${NBSP}min" else "${minutes / 60}${NBSP}h${NBSP}%02d".format(FR, minutes % 60)
 }
 
+/** « 78 % », à partir d'une part de 0 à 1. */
+fun formatPercent(ratio: Double): String = "${(ratio * 100).roundToInt()}${NBSP}%"
+
 /** « 84 m ». */
 fun formatElevation(meters: Int): String = "$meters${NBSP}m"
