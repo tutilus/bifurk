@@ -133,8 +133,7 @@ data class RoutedTrack(val points: List<TrackPoint>,      // lat, lon, ele
 
 Implémenté (tâche 1.4) : `route()` seulement ; `missingTiles` viendra avec le moteur embarqué.
 `RemoteBRouterEngine` lit la sortie GeoJSON : la géométrie donne les points et leur altitude, et
-chaque ligne de `messages` donne une `WaySpan` (tags OSM, longueur, point de fin). En attendant
-les profils de la tâche 1.5, le calcul utilise le profil standard `trekking`.
+chaque ligne de `messages` donne une `WaySpan` (tags OSM, longueur, point de fin).
 
 Deux implémentations (voir l'ADR 0001, option D) :
 - `RemoteBRouterEngine` : appelle un `brouter-server` en HTTP (GeoJSON), avec un consentement et une URL configurable ;
@@ -147,7 +146,7 @@ segments, profils partagés avec l'application via un lien symbolique ou une cop
 
 Le moteur ne connaît que la notion de profil. Les variantes (sécurisé, court, touristique) et
 les types de vélo sont traduits en profils par le `ProfileCatalog`. Les 3 variantes sont calculées
-**en parallèle** (une coroutine par variante, sur `Dispatchers.Default`) et s'affichent au fur et
+**en parallèle** (une coroutine par variante) et s'affichent au fur et
 à mesure qu'elles arrivent.
 
 ### Accès au serveur (décidé le 2026-12-21)
@@ -171,51 +170,37 @@ clé d'API.
 
 ### Profils configurables
 
-Ils se trouvent dans `core/routing/src/main/assets/profiles/` :
+Ils se trouvent dans `profiles/`, à la racine du dépôt : le serveur monte ce dossier, et le build
+Android le copie dans les assets (tâche `syncProfiles`). Mode d'emploi : `profiles/README.md`.
 
 ```
 profiles/
-  catalog.json            # (variante, vélo) → fichier .brf + surcharges de variables
+  catalog.json            # variantes (ordre, libellé, fichier .brf) et réglages de coût par vélo
+  bikes.json              # types de vélo, vélo par défaut, paramètres physiques (masse, puissance…)
   safe.brf                # un profil BRouter par variante, paramétré par des variables
   short.brf
   touristic.brf
-  bikes.json              # par type de vélo : vitesses, masse, surfaces acceptées, variables
 ```
 
-`catalog.json` (exemple) :
-```json
-{
-  "variants": {
-    "SAFE":      { "brf": "safe.brf" },
-    "SHORT":     { "brf": "short.brf" },
-    "TOURISTIC": { "brf": "touristic.brf" }
-  },
-  "bikeOverrides": {
-    "ROAD":   { "avoid_unpaved": "1", "allow_cobbles": "0" },
-    "GRAVEL": { "avoid_unpaved": "0", "prefer_unpaved": "1" },
-    "EBIKE":  { "uphill_cost_factor": "0.3" },
-    "CITY":   {}
-  }
-}
-```
+Chaque `.brf` déclare ses variables avec `assign … # %var% | description` ; `ProfileCatalog` réunit
+les réglages du vélo et les envoie à chaque requête (`profile:var=valeur`). On obtient ainsi
+l'équivalent d'**un profil par couple (variante, vélo)** sans écrire 12 fichiers presque identiques.
+Ajouter une variante (rapide, VTT) revient à ajouter un `.brf` et une entrée JSON, **sans toucher au
+code** : `RouteVariant` et `BikeType` sont des données, pas des énumérations. Une version future
+pourra aussi charger des profils depuis le stockage de l'application.
 
-Le fichier `.brf` déclare ses variables avec `assign … # %var% | description`, et le catalogue les
-surcharge à chaque requête. On obtient ainsi l'équivalent d'**un profil par couple
-(variante, vélo)** sans écrire 12 fichiers presque identiques. Si besoin, on peut tout de même
-pointer un couple vers un `.brf` dédié dans `catalog.json`. Ajouter une variante (rapide, VTT)
-revient à ajouter un `.brf` et une entrée JSON, **sans toucher au code**. Une version future
-pourra aussi charger des profils depuis le stockage de l'application, pour les modifier sans
-recompiler.
-
-Point de départ : les profils `trekking.brf`, `fastbike.brf` et `shortest.brf` fournis avec
-BRouter, que l'on adaptera :
-- **safe** : forte pénalité sur `highway=primary/secondary` sans aménagement, bonus pour
-  `cycleway*`, `bicycle_road`, `living_street`, `maxspeed≤30`, voies vertes ; `trunk`/`motorway`
-  interdits.
-- **short** : coût proche de la distance, mais les axes interdits aux vélos restent exclus.
-- **touristic** : bonus pour les itinéraires cyclables balisés (`route_bicycle_*cn`), les voies
-  vertes, les chemins le long de l'eau ou en forêt (pseudo-tags BRouter de « consider_river/forest »,
-  à vérifier), et une pénalité sur le trafic.
+Contenu des profils (tâche 1.5), dont les règles d'accès viennent de `trekking.brf` :
+- **safe** : pistes et voies vertes au coût idéal, puis vélorues, zones de rencontre, rues à 30 ;
+  forte pénalité sur `primary`/`secondary` sans aménagement et sur le trafic estimé ;
+  `trunk` sans piste et `motorway` interdits.
+- **short** : coût proche de la distance ; les accès interdits et les contresens restent exclus ou
+  très pénalisés.
+- **touristic** : itinéraires balisés (`route_bicycle_icn/ncn/rcn`), voies vertes, proximité de l'eau
+  ou de la forêt (`estimated_river_class`, `estimated_forest_class`, présents dans les segments
+  de brouter.de), et pénalité sur le trafic.
+- Les bandes et pistes sont lues **dans le sens de parcours** (`cycleway:left/right`).
+- `processUnusedTags` renvoie tous les tags OSM, dont la classification a besoin (§5).
+- Une seule passe de recherche (`pass2coefficient = -1`), pour la vitesse ; détail dans les fichiers.
 
 ### Segments (données de routage)
 

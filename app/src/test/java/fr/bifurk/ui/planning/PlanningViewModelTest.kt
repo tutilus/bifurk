@@ -3,12 +3,15 @@ package fr.bifurk.ui.planning
 import fr.bifurk.data.geocoding.Geocoder
 import fr.bifurk.data.geocoding.GeocodingException
 import fr.bifurk.data.settings.NetworkConsents
+import fr.bifurk.data.net.NetworkModule
+import fr.bifurk.data.routing.ProfileCatalog
 import fr.bifurk.data.routing.RoutingEngine
 import fr.bifurk.data.routing.RoutingException
 import fr.bifurk.data.settings.ConsentStore
 import fr.bifurk.data.settings.RoutingServer
 import fr.bifurk.data.settings.RoutingServerStore
 import fr.bifurk.model.RouteRequest
+import fr.bifurk.model.RouteVariant
 import fr.bifurk.model.RoutedTrack
 import fr.bifurk.model.TrackPoint
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,6 +19,7 @@ import fr.bifurk.model.LatLon
 import fr.bifurk.model.Place
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -66,7 +70,7 @@ class PlanningViewModelTest {
 
     private class FakeEngine : RoutingEngine {
         val requests = mutableListOf<RouteRequest>()
-        var answer: (RouteRequest) -> RoutedTrack = { r ->
+        var answer: suspend (RouteRequest) -> RoutedTrack = { r ->
             RoutedTrack(r.waypoints.map { TrackPoint(it.lat, it.lon, 35.0) }, emptyList(), 14348, 55, 2652)
         }
         override suspend fun route(request: RouteRequest): RoutedTrack {
@@ -79,6 +83,18 @@ class PlanningViewModelTest {
     private val settings = FakeConsents()
     private val servers = FakeServers()
     private val engine = FakeEngine()
+    private val catalog = ProfileCatalog.parse(
+        NetworkModule.provideJson(),
+        """{"variants":[{"id":"A","label":"Sûre","brf":"sure.brf"},{"id":"B","label":"Brève","brf":"breve.brf"}],
+            "bikeOverrides":{"V":{"montee":"3"}}}""",
+        """{"default":"V","bikes":[{"id":"V","label":"Ville"}]}""",
+    )
+    private val sure = RouteVariant("A", "Sûre")
+    private val breve = RouteVariant("B", "Brève")
+
+    private fun PlanningViewModel.states() =
+        (state.value.route as RouteState.Variants).items.associate { it.variant to it.state }
+    private fun PlanningViewModel.allReady() = states().values.all { it is VariantState.Ready }
 
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -88,7 +104,7 @@ class PlanningViewModelTest {
 
     private suspend fun viewModel(geocoding: Boolean = true, routing: Boolean = true): PlanningViewModel {
         settings.saveConsents(NetworkConsents(geocoding = geocoding, routing = routing, answered = true))
-        return PlanningViewModel(geocoder, settings, servers, engine)
+        return PlanningViewModel(geocoder, settings, servers, engine, catalog)
     }
 
     private fun PlanningViewModel.choose(start: Place, end: Place) {
@@ -105,9 +121,62 @@ class PlanningViewModelTest {
         assertEquals(RouteState.Idle, vm.state.value.route)
         vm.edit(Endpoint.END); vm.select(cloud)
         advanceUntilIdle()
-        assertEquals(listOf(gare.position, cloud.position), engine.requests.single().waypoints)
-        assertEquals(PlanningViewModel.PROVISIONAL_PROFILE, engine.requests.single().profile)
-        assertTrue(vm.state.value.route is RouteState.Ready)
+        val ends = listOf(gare.position, cloud.position)
+        assertEquals(
+            listOf(RouteRequest(ends, "sure", mapOf("montee" to "3")), RouteRequest(ends, "breve", mapOf("montee" to "3"))),
+            engine.requests,
+        )
+        assertTrue(vm.allReady())
+    }
+
+    @Test
+    fun `les variantes partent ensemble et s'affichent dès qu'elles sont prêtes`() = scope.runTest {
+        val vm = viewModel()
+        val gates = mapOf("sure" to CompletableDeferred<RoutedTrack>(), "breve" to CompletableDeferred())
+        engine.answer = { gates.getValue(it.profile).await() }
+        advanceUntilIdle()
+        vm.choose(gare, cloud)
+        advanceUntilIdle()
+        assertEquals(2, engine.requests.size)
+        assertEquals(mapOf(sure to VariantState.Loading, breve to VariantState.Loading), vm.states())
+
+        val track = RoutedTrack(emptyList(), emptyList(), 12700, 39, 3420)
+        gates.getValue("breve").complete(track)
+        advanceUntilIdle()
+        assertEquals(mapOf(sure to VariantState.Loading, breve to VariantState.Ready(track)), vm.states())
+        assertNull("la variante sélectionnée n'est pas encore prête", vm.state.value.selectedTrack)
+        vm.selectVariant(breve)
+        assertEquals(track, vm.state.value.selectedTrack)
+    }
+
+    @Test
+    fun `l'échec d'une variante laisse les autres utilisables`() = scope.runTest {
+        val vm = viewModel()
+        val ok = engine.answer
+        engine.answer = { if (it.profile == "breve") throw RoutingException.Server("délai dépassé") else ok(it) }
+        advanceUntilIdle()
+        vm.choose(gare, cloud)
+        advanceUntilIdle()
+        assertTrue(vm.states()[sure] is VariantState.Ready)
+        assertEquals(VariantState.Failed("délai dépassé", settingsHint = false), vm.states()[breve])
+        assertNull((vm.state.value.route as RouteState.Variants).commonFailure)
+    }
+
+    @Test
+    fun `la variante choisie est conservée au recalcul, et un calcul dépassé est abandonné`() = scope.runTest {
+        val vm = viewModel()
+        val ok = engine.answer
+        engine.answer = { CompletableDeferred<RoutedTrack>().await() }
+        advanceUntilIdle()
+        assertEquals(sure, vm.state.value.selectedVariant)
+        vm.choose(gare, cloud)
+        vm.selectVariant(breve)
+        advanceUntilIdle()
+        engine.answer = ok
+        vm.swap()
+        advanceUntilIdle()
+        assertEquals(breve, vm.state.value.selectedVariant)
+        assertEquals(cloud.position.lat, vm.state.value.selectedTrack!!.points.first().lat, 0.0)
     }
 
     @Test
@@ -137,7 +206,7 @@ class PlanningViewModelTest {
 
         servers.routingServer.value = RoutingServer("https://routage.exemple.fr", "k")
         advanceUntilIdle()
-        assertTrue(vm.state.value.route is RouteState.Ready)
+        assertTrue(vm.allReady())
     }
 
     @Test
@@ -147,14 +216,14 @@ class PlanningViewModelTest {
         advanceUntilIdle()
         vm.choose(gare, cloud)
         advanceUntilIdle()
-        val failed = vm.state.value.route as RouteState.Failed
+        val failed = (vm.state.value.route as RouteState.Variants).commonFailure!!
         assertTrue(failed.settingsHint)
 
         engine.answer = { r -> RoutedTrack(r.waypoints.map { TrackPoint(it.lat, it.lon, null) }, emptyList(), 1, null, null) }
         vm.retryRoute()
         advanceUntilIdle()
-        assertEquals(2, engine.requests.size)
-        assertTrue(vm.state.value.route is RouteState.Ready)
+        assertEquals(4, engine.requests.size)
+        assertTrue(vm.allReady())
     }
 
     @Test

@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "default": "CITY",
+  "bikes": [
+    {
+      "id": "CITY", "label": "Vélo de ville",
+      "kinematics": { "totalMass": "95", "maxSpeed": "30", "S_C_x": "0.45", "C_r": "0.012", "bikerPower": "90" }
+    },
+    {
+      "id": "ROAD", "label": "Vélo de route",
+      "kinematics": { "totalMass": "85", "maxSpeed": "50", "S_C_x": "0.32", "C_r": "0.005", "bikerPower": "130" }
+    },
+    {
+      "id": "GRAVEL", "label": "Gravel / VTT",
+      "kinematics": { "totalMass": "90", "maxSpeed": "40", "S_C_x": "0.4", "C_r": "0.011", "bikerPower": "120" }
+    },
+    {
+      "id": "EBIKE", "label": "Vélo électrique",
+      "kinematics": { "totalMass": "105", "maxSpeed": "30", "S_C_x": "0.45", "C_r": "0.012", "bikerPower": "190" }
+    }
+  ]
+}

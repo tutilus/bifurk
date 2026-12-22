@@ -42,6 +42,21 @@ android {
     }
 }
 
+// Profils de routage : source unique dans profiles/, copiée dans les assets sous « profiles/ ».
+val syncProfiles by tasks.registering(Sync::class) {
+    from(rootProject.layout.projectDirectory.dir("profiles")) {
+        include("*.json", "*.brf", "LICENSE-brouter.txt")
+        into("profiles")
+    }
+    into(layout.buildDirectory.dir("generated/bifurk-assets"))
+}
+android.sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/bifurk-assets"))
+tasks.named("preBuild") { dependsOn(syncProfiles) }
+// Les tests lisent aussi ces fichiers directement.
+tasks.withType<Test>().configureEach {
+    inputs.dir(rootProject.layout.projectDirectory.dir("profiles")).withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)

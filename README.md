@@ -61,10 +61,14 @@ saisissez l'adresse de votre serveur BRouter (HTTPS obligatoire) et sa clé, pui
 tester ». Pour le serveur Docker local depuis l'émulateur : bouton « Serveur local »
 (`http://10.0.2.2:17777`, sans clé), disponible seulement dans les versions de développement.
 
+Le serveur doit avoir les profils de Bifurk ([`profiles/`](profiles/README.md)) : un serveur BRouter
+standard ne suffit pas.
+
 ## Limites connues
 
-- Tâche 1.4 : un seul itinéraire, calculé avec le profil standard « trekking » de BRouter ; durée et
-  dénivelé sont ceux de BRouter. Les variantes et nos propres calculs arrivent aux tâches 1.5 à 1.8.
+- Tâche 1.5 : les trois variantes sont calculées pour un vélo de ville (choix du vélo : tâche 2.2).
+  Durée et dénivelé sont ceux de BRouter ; nos propres calculs, la classification et l'écran de
+  comparaison arrivent aux tâches 1.6 à 1.8.
 
 - La recherche d'adresse utilise l'instance publique de Photon (photon.komoot.io), prévue pour un
   usage modéré. Pour un usage régulier, il faudra l'auto-héberger et changer `PHOTON_URL` dans

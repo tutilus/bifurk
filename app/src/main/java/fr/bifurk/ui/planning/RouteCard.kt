@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -17,20 +19,25 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import fr.bifurk.model.RouteVariant
 import fr.bifurk.ui.format.formatDistance
 import fr.bifurk.ui.format.formatDuration
 import fr.bifurk.ui.format.formatElevation
 import fr.bifurk.ui.theme.BifurkTheme
 import fr.bifurk.ui.theme.BifurkType
 
-/** Panneau du bas : état du calcul et premiers chiffres de l'itinéraire. */
+/** Panneau du bas : état du calcul et premiers chiffres de chaque variante. */
 @Composable
 fun RouteCard(
     route: RouteState,
+    selected: RouteVariant?,
+    onSelect: (RouteVariant) -> Unit,
     onEnableRouting: () -> Unit,
     onOpenSettings: () -> Unit,
     onRetry: () -> Unit,
@@ -48,10 +55,6 @@ fun RouteCard(
     ) {
         when (route) {
             RouteState.Idle -> Unit
-            RouteState.Loading -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                CircularProgressIndicator(Modifier.size(20.dp), color = c.sapin, strokeWidth = 2.dp)
-                Text("Calcul de l'itinéraire…", style = BifurkType.body, color = c.ink)
-            }
             RouteState.NeedsConsent -> {
                 Message("Le calcul en ligne est désactivé. Il envoie le départ et l'arrivée à votre serveur de routage.")
                 Button(onClick = onEnableRouting, modifier = Modifier.heightIn(min = 48.dp)) {
@@ -64,32 +67,58 @@ fun RouteCard(
                     Text("Régler le serveur", style = BifurkType.label)
                 }
             }
-            is RouteState.Failed -> {
-                Text(route.message, style = BifurkType.body, color = c.brique)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text("Réessayer", style = BifurkType.label)
+            is RouteState.Variants -> {
+                val common = route.commonFailure
+                if (common != null) {
+                    Text(common.message, style = BifurkType.body, color = c.brique)
+                } else {
+                    Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        route.items.forEach { VariantRow(it, selected = it.variant == selected, onSelect = { onSelect(it.variant) }) }
                     }
-                    if (route.settingsHint) {
-                        OutlinedButton(onClick = onOpenSettings, modifier = Modifier.heightIn(min = 48.dp)) {
-                            Text("Réglages", style = BifurkType.label)
+                }
+                val failures = route.items.mapNotNull { it.state as? VariantState.Failed }
+                if (failures.isNotEmpty()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Button(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text("Réessayer", style = BifurkType.label)
+                        }
+                        if (failures.any { it.settingsHint }) {
+                            OutlinedButton(onClick = onOpenSettings, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Text("Réglages", style = BifurkType.label)
+                            }
                         }
                     }
                 }
             }
-            is RouteState.Ready -> {
-                val t = route.track
-                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    t.durationS?.let { Text(formatDuration(it), style = BifurkType.statXl, color = c.ink) }
-                    Stat(formatDistance(t.lengthM))
-                    t.ascentM?.let { Stat("D+ " + formatElevation(it)) }
-                }
-                Text(
-                    "Calcul provisoire avec le profil BRouter « trekking ». Les variantes sécurisée, courte et " +
-                        "touristique arrivent ensuite.",
-                    style = BifurkType.caption,
-                    color = c.inkMuted,
-                )
+        }
+    }
+}
+
+/** Une variante : libellé, puis durée, distance et D+ dès que le calcul est terminé. */
+@Composable
+private fun VariantRow(item: VariantRoute, selected: Boolean, onSelect: () -> Unit) {
+    val c = BifurkTheme.colors
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .background(if (selected) c.sapinSoft else c.surfaceRaised)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onSelect)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(item.variant.label, style = BifurkType.label, color = c.ink)
+        when (val state = item.state) {
+            VariantState.Loading -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CircularProgressIndicator(Modifier.size(16.dp), color = c.sapin, strokeWidth = 2.dp)
+                Text("Calcul en cours…", style = BifurkType.bodySm, color = c.inkMuted)
+            }
+            is VariantState.Failed -> Text(state.message, style = BifurkType.bodySm, color = c.brique)
+            is VariantState.Ready -> Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                state.track.durationS?.let { Text(formatDuration(it), style = BifurkType.stat, color = c.ink) }
+                Stat(formatDistance(state.track.lengthM))
+                state.track.ascentM?.let { Stat("D+ " + formatElevation(it)) }
             }
         }
     }
@@ -109,6 +138,5 @@ private fun Stat(value: String) {
             withStyle(BifurkType.stat.toSpanStyle().copy(color = c.ink)) { append(number) }
             if (unit.isNotEmpty()) withStyle(SpanStyle(color = c.inkMuted, fontSize = BifurkType.caption.fontSize)) { append("\u00A0$unit") }
         },
-        modifier = Modifier.padding(bottom = 4.dp),
     )
 }

@@ -4,16 +4,19 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import fr.bifurk.data.geocoding.Geocoder
+import fr.bifurk.data.routing.ProfileCatalog
 import fr.bifurk.data.routing.RoutingEngine
 import fr.bifurk.data.routing.RoutingException
 import fr.bifurk.data.settings.ConsentStore
 import fr.bifurk.data.settings.RoutingServerStore
 import fr.bifurk.model.RouteRequest
+import fr.bifurk.model.RouteVariant
 import fr.bifurk.model.RoutedTrack
 import fr.bifurk.model.LatLon
 import fr.bifurk.model.Place
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -45,9 +48,21 @@ sealed interface RouteState {
     data object Idle : RouteState
     data object NeedsConsent : RouteState
     data object NeedsServer : RouteState
-    data object Loading : RouteState
-    data class Ready(val track: RoutedTrack) : RouteState
-    data class Failed(val message: String, val settingsHint: Boolean) : RouteState
+
+    /** Calcul lancé : chaque variante avance de son côté, dans l'ordre du catalogue. */
+    data class Variants(val items: List<VariantRoute>) : RouteState {
+        /** Échec commun à toutes les variantes (clé refusée, serveur injoignable…). */
+        val commonFailure: VariantState.Failed?
+            get() = items.map { it.state as? VariantState.Failed ?: return null }.distinct().singleOrNull()
+    }
+}
+
+data class VariantRoute(val variant: RouteVariant, val state: VariantState)
+
+sealed interface VariantState {
+    data object Loading : VariantState
+    data class Ready(val track: RoutedTrack) : VariantState
+    data class Failed(val message: String, val settingsHint: Boolean) : VariantState
 }
 
 data class PlanningUiState(
@@ -59,7 +74,14 @@ data class PlanningUiState(
     val search: SearchState = SearchState.TooShort,
     val geocodingAllowed: Boolean = false,
     val route: RouteState = RouteState.Idle,
+    /** Variante mise en avant ; conservée d'un calcul à l'autre. */
+    val selectedVariant: RouteVariant? = null,
 ) {
+    /** Tracé de la variante sélectionnée, s'il est déjà calculé. */
+    val selectedTrack: RoutedTrack?
+        get() = (route as? RouteState.Variants)?.items?.find { it.variant == selectedVariant }
+            ?.let { it.state as? VariantState.Ready }?.track
+
     fun placeOf(endpoint: Endpoint) = if (endpoint == Endpoint.START) start else end
 }
 
@@ -69,9 +91,10 @@ class PlanningViewModel @Inject constructor(
     private val settings: ConsentStore,
     private val servers: RoutingServerStore,
     private val engine: RoutingEngine,
+    private val catalog: ProfileCatalog,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(PlanningUiState())
+    private val _state = MutableStateFlow(PlanningUiState(selectedVariant = catalog.variants.first()))
     val state: StateFlow<PlanningUiState> = _state.asStateFlow()
 
     private var searchJob: Job? = null
@@ -93,30 +116,46 @@ class PlanningViewModel @Inject constructor(
             ) { ends, allowed, server, _ -> Triple(ends, allowed, server.isConfigured) }
                 .collectLatest { (ends, allowed, configured) ->
                     val (from, to) = ends
-                    val route = when {
-                        from == null || to == null -> RouteState.Idle
-                        !allowed -> RouteState.NeedsConsent
-                        !configured -> RouteState.NeedsServer
-                        else -> {
-                            _state.update { it.copy(route = RouteState.Loading) }
-                            compute(from, to)
-                        }
+                    when {
+                        from == null || to == null -> showRoute(RouteState.Idle)
+                        !allowed -> showRoute(RouteState.NeedsConsent)
+                        !configured -> showRoute(RouteState.NeedsServer)
+                        else -> computeVariants(from, to)
                     }
-                    _state.update { it.copy(route = route) }
                 }
         }
     }
 
-    private suspend fun compute(from: LatLon, to: LatLon): RouteState = try {
-        RouteState.Ready(engine.route(RouteRequest(listOf(from, to), PROVISIONAL_PROFILE)))
+    private fun showRoute(route: RouteState) = _state.update { it.copy(route = route) }
+
+    /** Calcule toutes les variantes en parallèle ; chacune s'affiche dès qu'elle est prête. */
+    private suspend fun computeVariants(from: LatLon, to: LatLon) = coroutineScope {
+        showRoute(RouteState.Variants(catalog.variants.map { VariantRoute(it, VariantState.Loading) }))
+        catalog.variants.forEach { variant ->
+            launch {
+                val result = compute(from, to, variant)
+                _state.update { s ->
+                    val current = s.route as? RouteState.Variants ?: return@update s
+                    s.copy(route = RouteState.Variants(current.items.map { if (it.variant == variant) it.copy(state = result) else it }))
+                }
+            }
+        }
+    }
+
+    // Vélo par défaut du catalogue, en attendant le choix du type de vélo (tâche 2.2).
+    private suspend fun compute(from: LatLon, to: LatLon, variant: RouteVariant): VariantState = try {
+        val profile = catalog.resolve(variant, catalog.defaultBike)
+        VariantState.Ready(engine.route(RouteRequest(listOf(from, to), profile.name, profile.overrides)))
     } catch (e: CancellationException) {
         throw e
     } catch (e: RoutingException) {
-        RouteState.Failed(
+        VariantState.Failed(
             e.message.orEmpty(),
             settingsHint = e is RoutingException.Unauthorized || e is RoutingException.NotConfigured,
         )
     }
+
+    fun selectVariant(variant: RouteVariant) = _state.update { it.copy(selectedVariant = variant) }
 
     fun retryRoute() = retries.update { it + 1 }
 
@@ -198,8 +237,5 @@ class PlanningViewModel @Inject constructor(
     companion object {
         const val MIN_QUERY_LENGTH = 3
         const val DEBOUNCE_MS = 300L
-
-        /** Profil standard de BRouter, en attendant les profils Bifurk (tâche 1.5). */
-        const val PROVISIONAL_PROFILE = "trekking"
     }
 }

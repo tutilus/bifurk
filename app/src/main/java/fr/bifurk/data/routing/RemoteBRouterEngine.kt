@@ -98,6 +98,10 @@ class RemoteBRouterEngine(
                 text.contains("datafile") && text.contains("not found") ->
                     RoutingException.OutOfArea(text.substringAfter("datafile ").substringBefore(" not found"))
                 text.contains("not mapped") -> RoutingException.OutOfArea("point trop loin d'une voie connue")
+                // Profil absent : brouter-server répond 500 sans aucun texte.
+                text.isEmpty() && code == 500 -> RoutingException.Server(
+                    "Le serveur de routage a échoué sans explication (500). Vérifiez que les profils de Bifurk y sont installés.",
+                )
                 text.isEmpty() -> RoutingException.Server("Le serveur de routage a répondu par une erreur ($code).")
                 else -> RoutingException.Server("Erreur du serveur de routage : $text")
             }

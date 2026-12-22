@@ -50,7 +50,7 @@ fun PlanningScreen(
         BifurkMap(
             tilesAllowed = tilesAllowed,
             markers = markers,
-            route = (state.route as? RouteState.Ready)?.track?.points?.map { LatLon(it.lat, it.lon) }.orEmpty(),
+            route = state.selectedTrack?.points?.map { LatLon(it.lat, it.lon) }.orEmpty(),
             topInset = panelHeight,
             bottomInset = cardHeight,
             onCameraIdle = viewModel::onMapMoved,
@@ -62,6 +62,8 @@ fun PlanningScreen(
         if (state.editing == null) {
             RouteCard(
                 route = state.route,
+                selected = state.selectedVariant,
+                onSelect = viewModel::selectVariant,
                 onEnableRouting = viewModel::enableRouting,
                 onOpenSettings = onOpenSettings,
                 onRetry = viewModel::retryRoute,

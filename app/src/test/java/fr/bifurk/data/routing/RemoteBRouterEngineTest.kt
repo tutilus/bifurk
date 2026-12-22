@@ -108,6 +108,7 @@ class RemoteBRouterEngineTest {
         server.enqueue(MockResponse().setResponseCode(500))
         val e = expect<RoutingException.Server> { engine.route(request) }
         assertTrue(e.message!!.contains("500"))
+        assertTrue("un profil absent donne cette réponse", e.message!!.contains("profils de Bifurk"))
     }
 
     @Test

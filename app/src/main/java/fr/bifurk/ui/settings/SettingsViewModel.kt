@@ -122,7 +122,8 @@ class SettingsViewModel @Inject constructor(
     companion object {
         /** Serveur Docker du poste de développement, vu depuis l'émulateur. */
         const val DEV_SERVER_URL = "http://10.0.2.2:17777"
-        const val TEST_PROFILE = "trekking"
+        /** Profil de Bifurk (pas de BRouter) : le test échoue si le serveur ne les a pas. */
+        const val TEST_PROFILE = "short"
         private val TEST_FROM = LatLon(48.85660, 2.35220)
         private val TEST_TO = LatLon(48.85800, 2.35500)
     }

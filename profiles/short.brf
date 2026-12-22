@@ -1,0 +1,189 @@
+# Bifurk, variante « courte » : la distance presque seule. Les axes interdits aux vélos et les
+# contresens restent exclus, et pousser son vélo est compté comme un détour.
+# Règles d'accès adaptées de trekking.brf (BRouter, licence MIT : voir LICENSE-brouter.txt).
+
+---context:global
+
+assign validForBikes = true
+
+# --- Réglages, surchargeables à chaque requête (profile:nom=valeur) --------------------------
+# Les valeurs par défaut conviennent à un vélo de ville. catalog.json donne celles des autres vélos.
+assign unpaved_penalty  = 0.1   # %unpaved_penalty% | Coût ajouté sur une voie non revêtue | number
+assign cobbles_penalty  = 0.1   # %cobbles_penalty% | Coût ajouté sur les pavés | number
+assign steps_cost       = 8    # %steps_cost% | Coût des escaliers (10000 = interdits) | number
+assign allow_ferries    = true  # %allow_ferries% | Autorise les bacs | boolean
+
+assign uphillcost       = 0    # %uphillcost% | Mètres de détour acceptés par mètre de montée | number
+assign uphillcutoff     = 1.5   # %uphillcutoff% | Pente (en %) en dessous de laquelle la montée ne compte pas | number
+assign downhillcost     = 0     # %downhillcost% | Mètres de détour acceptés par mètre de descente | number
+assign downhillcutoff   = 1.5   # %downhillcutoff% | Pente (en %) en dessous de laquelle la descente ne compte pas | number
+
+# --- Modèle physique, pour la durée annoncée par BRouter (valeurs par vélo : bikes.json) -----
+assign totalMass  = 95     # %totalMass% | Masse du vélo et du cycliste (kg) | number
+assign maxSpeed   = 30     # %maxSpeed% | Vitesse maximale (km/h) | number
+assign S_C_x      = 0.45   # %S_C_x% | Surface frontale x coefficient de traînée (m2) | number
+assign C_r        = 0.012  # %C_r% | Coefficient de résistance au roulement | number
+assign bikerPower = 90     # %bikerPower% | Puissance moyenne du cycliste (W) | number
+
+# Recherche A* en une seule passe exacte (le coût par mètre n'est jamais inférieur à 1).
+assign pass1coefficient = 1.0
+assign pass2coefficient = -1
+
+assign turnInstructionMode      = 0
+assign considerTurnRestrictions = true
+# Tous les tags OSM dans la réponse : la classification des tronçons en a besoin.
+assign processUnusedTags        = true
+
+---context:way
+
+# --- Itinéraires cyclables balisés ----------------------------------------------------------
+assign long_cycleroute = or route_bicycle_icn=yes or route_bicycle_ncn=yes route_bicycle_rcn=yes
+assign any_cycleroute  = or long_cycleroute route_bicycle_lcn=yes
+assign nodeaccessgranted = or any_cycleroute lcn=yes
+
+# --- Aménagements cyclables, dans le sens de parcours ---------------------------------------
+# À droite dans le sens de parcours ; à gauche seulement si l'aménagement sert aussi ce sens.
+assign backward = reversedirection=yes
+assign oneway_road = oneway=yes|true|1
+assign left_serves =
+  if backward then ( or cycleway:right:oneway=no|-1 oneway:bicycle=no )
+  else ( or cycleway:left:oneway=no ( and oneway_road not oneway:bicycle=no ) )
+
+assign has_track =
+  or cycleway=track
+  or cycleway:both=track
+  or ( and backward     or cycleway:left=track  ( and left_serves cycleway:right=track ) )
+  or ( and not backward or cycleway:right=track ( and left_serves cycleway:left=track ) )
+     ( and backward     or cycleway=opposite_track cycleway:left=opposite_track )
+
+assign has_lane =
+  or cycleway=lane|share_busway
+  or cycleway:both=lane|share_busway
+  or ( and backward     or cycleway:left=lane|share_busway  ( and left_serves cycleway:right=lane|share_busway ) )
+  or ( and not backward or cycleway:right=lane|share_busway ( and left_serves cycleway:left=lane|share_busway ) )
+     ( and backward     or cycleway=opposite_lane cycleway:left=opposite_lane )
+
+assign is_cyclestreet = or bicycle_road=yes|designated cyclestreet=yes|designated
+assign is_living      = or highway=living_street living_street=yes
+assign bike_allowed   = or bicycle=yes|permissive|designated any_cycleroute
+assign is_path        = highway=path|footway|track|bridleway
+# Voie réservée aux vélos, ou partagée avec les piétons (voie verte)
+assign is_cycleway    = or highway=cycleway ( and is_path bicycle=designated )
+# Rue où l'on roule à 30 km/h ou moins
+assign is_slow        = or maxspeed=30|20|10|25 zone:maxspeed=30|20
+
+# --- Revêtement -----------------------------------------------------------------------------
+assign is_cobbles = surface=sett|cobblestone
+assign is_unpaved =
+  if surface=asphalt|paved|concrete|paving_stones|sett|cobblestone|metal|wood then false
+  else if surface= then
+  (
+    if smoothness=excellent|good|very_good then false
+    else if tracktype=grade1 then false
+    else if tracktype=grade2|grade3|grade4|grade5 then true
+    else highway=track|bridleway
+  )
+  else true
+# Terre, sable, herbe ou voie très abîmée : pire que du gravier stabilisé
+assign is_rough =
+  or surface=ground|dirt|earth|mud|grass|sand|pebblestone|rock|stone
+  or tracktype=grade4|grade5
+     smoothness=bad|very_bad|horrible|very_horrible|impassable
+assign surface_penalty =
+  add ( if is_cobbles then cobbles_penalty else 0 )
+  add ( if is_unpaved then unpaved_penalty else 0 )
+      ( if is_rough   then unpaved_penalty else 0 )
+
+# --- Droit de passage (repris de trekking.brf) ----------------------------------------------
+assign defaultaccess =
+  if access= then not motorroad=yes
+  else not access=private|no
+
+assign bikeaccess =
+  if bicycle= then
+  (
+    if is_cyclestreet then true
+    else if vehicle= then ( if highway=footway then false else defaultaccess )
+    else not vehicle=private|no
+  )
+  else not bicycle=private|no|dismount|use_sidepath
+
+assign footaccess =
+  if bicycle=dismount then true
+  else if foot= then defaultaccess
+  else not foot=private|no|use_sidepath
+
+# Vélo interdit mais piétons admis : on peut pousser son vélo, avec une forte pénalité.
+assign accesspenalty =
+  if bikeaccess then 0
+  else if footaccess then 4
+  else if any_cycleroute then 15
+  else if bicycle=use_sidepath then 25
+  else 10000
+
+assign badoneway =
+  if backward then
+  (
+    if oneway:bicycle=yes then true
+    else if oneway= then junction=roundabout
+    else oneway_road
+  )
+  else oneway=-1
+
+# Un double-sens cyclable est autorisé ; ailleurs, le contresens est presque interdit.
+assign contraflow_allowed =
+  or oneway:bicycle=no
+  or cycleway=opposite|opposite_lane|opposite_track
+  or cycleway:left=opposite|opposite_lane|opposite_track
+  or cycleway:right=opposite|opposite_lane|opposite_track
+  or cycleway:left:oneway=no|-1
+  or cycleway:right:oneway=no|-1
+     cycleway:both:oneway=no|-1
+
+assign onewaypenalty =
+  if not badoneway then 0
+  else if contraflow_allowed then 0
+  else if not footaccess then 100
+  else if junction=roundabout|circular then 60
+  else if highway=primary|primary_link then 50
+  else if highway=secondary|secondary_link then 30
+  else if highway=tertiary|tertiary_link then 20
+  else 4
+
+# --- Virages et bacs ------------------------------------------------------------------------
+assign turncost = if junction=roundabout then 0 else 0
+assign initialclassifier = if route=ferry then 2 else 1
+assign initialcost = if route=ferry then 10000 else 0
+
+# --- Coût par mètre (1 = idéal) ---------------------------------------------------------------
+assign costfactor =
+  if ( and highway= not route=ferry ) then 10000
+  else if highway=motorway|motorway_link|proposed|abandoned|construction then 10000
+  else min 9999
+  add max onewaypenalty accesspenalty
+  if route=ferry then ( if allow_ferries then 5.67 else 10000 )
+  else if highway=steps then steps_cost
+  else add surface_penalty
+  if highway=trunk|trunk_link then ( if has_track then 1 else 3 )
+  else if ( and highway=primary|primary_link not or has_track has_lane ) then 1.1
+  else 1
+
+---context:node
+
+assign defaultaccess = not access=private|no
+
+assign bikeaccess =
+  if nodeaccessgranted=yes then true
+  else if bicycle= then ( if vehicle= then defaultaccess else not vehicle=private|no )
+  else not bicycle=private|no|dismount
+
+assign footaccess =
+  if bicycle=dismount then true
+  else if foot= then defaultaccess
+  else not foot=private|no
+
+assign initialcost =
+  if ( or highway=traffic_signals ( and highway=crossing crossing=traffic_signals ) ) then 0
+  else if bikeaccess then 0
+  else if footaccess then 100
+  else 1000000
