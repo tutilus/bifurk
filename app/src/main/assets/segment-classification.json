@@ -1,7 +1,7 @@
 {
   "version": 1,
   "cycling": {
-    "safeCategories": ["TRACK", "DEDICATED", "SHARED"],
+    "safeCategories": ["TRACK", "DEDICATED", "SHARED", "OFF_ROAD"],
     "default": "SLOW",
     "rules": [
       { "category": "TRACK", "name": "piste cyclable, séparée des piétons",
@@ -34,6 +34,9 @@
         "all": [{ "tag": "travel:busway", "in": ["lane"] }, { "tag": "bicycle", "in": ["yes", "designated"] }] },
       { "category": "SHARED", "name": "aire piétonne ouverte aux vélos",
         "all": [{ "tag": "highway", "in": ["pedestrian"] }, { "tag": "bicycle", "in": ["yes", "designated"] }] },
+
+      { "category": "OFF_ROAD", "name": "chemin, trottoir ou aire piétonne, sans aménagement cyclable",
+        "all": [{ "tag": "highway", "in": ["path", "track", "footway", "bridleway", "pedestrian", "steps"] }] },
 
       { "category": "OTHER", "name": "route à plus de 50 km/h",
         "all": [{ "tag": "travel:maxspeed", "min": 51 }] },

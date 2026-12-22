@@ -110,6 +110,7 @@ internal fun BifurkColors.of(cycling: CyclingClass) = when (cycling) {
     CyclingClass.TRACK -> cyclingPiste
     CyclingClass.DEDICATED -> cyclingDediee
     CyclingClass.SHARED -> cyclingPartagee
+    CyclingClass.OFF_ROAD -> cyclingHorsChaussee
     CyclingClass.SLOW -> cyclingLente
     CyclingClass.OTHER -> cyclingAutres
 }

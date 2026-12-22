@@ -4,6 +4,7 @@ import fr.bifurk.data.net.NetworkModule
 import fr.bifurk.data.routing.BRouterGeoJson
 import fr.bifurk.model.CyclingClass
 import fr.bifurk.model.CyclingClass.DEDICATED
+import fr.bifurk.model.CyclingClass.OFF_ROAD
 import fr.bifurk.model.CyclingClass.SHARED
 import fr.bifurk.model.CyclingClass.SLOW
 import fr.bifurk.model.CyclingClass.TRACK
@@ -94,10 +95,17 @@ class SegmentClassifierTest {
         check(SLOW, "highway=residential")
         check(SLOW, "highway=service")
         check(SLOW, "highway=tertiary estimated_town_class=2")
-        // Sans voitures et sans aménagement cyclable.
-        for (h in listOf("track", "footway", "path", "pedestrian", "steps")) check(SLOW, "highway=$h")
-        check(SLOW, "highway=path bicycle=yes")
         check(SLOW, "")
+    }
+
+    @Test
+    fun `hors chaussée, sans voitures ni aménagement cyclable`() {
+        for (h in listOf("track", "footway", "path", "bridleway", "pedestrian", "steps")) check(OFF_ROAD, "highway=$h")
+        check(OFF_ROAD, "highway=path bicycle=yes")
+        check(OFF_ROAD, "highway=footway footway=sidewalk")
+        // Un aménagement cyclable reste classé comme tel.
+        check(SHARED, "highway=path bicycle=designated")
+        check(SHARED, "highway=pedestrian bicycle=yes")
     }
 
     @Test
@@ -133,10 +141,10 @@ class SegmentClassifierTest {
     }
 
     @Test
-    fun `la part sécurisée ne compte pas les voies lentes`() {
+    fun `la part sécurisée compte le hors chaussée, pas les voies lentes`() {
         fun way(m: Int, tags: String) = WaySpan(0, 1, m, BRouterGeoJson.parseTags(tags), false)
         val c = classifier.classify(
-            listOf(way(500, "highway=cycleway"), way(100, "highway=living_street"), way(300, "highway=residential maxspeed=30"), way(100, "highway=secondary")),
+            listOf(way(400, "highway=cycleway"), way(100, "highway=living_street"), way(100, "highway=path"), way(300, "highway=residential maxspeed=30"), way(100, "highway=secondary")),
         )
         assertEquals(0.6, c.safeRatio!!, 1e-9)
         assertEquals(0.3, c.share(SLOW), 1e-9)

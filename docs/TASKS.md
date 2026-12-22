@@ -81,6 +81,22 @@ d'API peut l'utiliser (voir ARCHITECTURE §4, « Accès au serveur »).
 - Point à vérifier : quels tags de nœuds BRouter garde dans ses segments (`lookups.dat`). Les POI
   n'y sont a priori pas, d'où la source séparée.
 
+## Jalon 9 : exclure des types de voie (demandé le 2026-12-22, à préciser)
+> Décocher les types de voie dont on ne veut pas (voie lente, autres voies, hors chaussée, pavés,
+> escaliers, bacs, **ponts**…), et recalculer les itinéraires sans eux.
+
+- 9.1 **Réglages** : cases à cocher par type, mémorisées, avec les mêmes catégories et couleurs que la
+  classification ; rappel sur la fiche des types exclus.
+- 9.2 **Profils** : une variable par type dans chaque `.brf` (`avoid_slow`, `avoid_bridges`…), envoyée à
+  chaque requête comme les réglages de vélo. Rien à changer dans le moteur ni sur le serveur.
+- 9.3 **Ponts** : envisageable, le tag `bridge` est dans les données de BRouter. À préciser : OSM marque
+  aussi les petits ponts sur un ruisseau, sans indiquer de hauteur ; voir si la longueur du
+  tronçon permet de ne viser que les grands.
+- 9.4 **Exclusion impossible** : sans aucun pont, on ne traverse pas un fleuve. Prévoir une très forte
+  pénalité plutôt qu'une interdiction, et signaler sur la fiche ce qui n'a pas pu être évité
+  (« 1 pont inévitable au km 12 »).
+- Dépend du type de vélo (2.2) pour l'écran de réglages. Peut être avancé après le jalon 2.
+
 ## Choix par défaut pour le jalon 1 (modifiables)
 - Fond de carte : style vectoriel OpenFreeMap (gratuit, sans clé), configurable.
 - Géocodage : instance publique de Photon pendant le développement, URL configurable (auto-hébergement possible plus tard).

@@ -229,11 +229,12 @@ Correspondance avec les tags OSM (catégories validées le 2026-12-18, « voie l
 | **Piste cyclable** | `highway=cycleway` (sauf si `foot=designated` sans `segregated=yes`) ; `cycleway[:left/:right/:both]=track` ; `highway=path\|footway` avec `bicycle=designated` et `segregated=yes` |
 | **Voie dédiée** | `cycleway*=lane` (bande cyclable) ; double-sens cyclable (`cycleway*=opposite*`, ou `oneway=yes` avec `oneway:bicycle=no`), **seulement dans le sens à contresens** |
 | **Voie cyclable partagée** | Voie verte : `highway=path\|footway\|track` avec `bicycle=designated`, ou `cycleway` avec `foot=designated`, non séparée ; vélorue (`bicycle_road=yes` / `cyclestreet=yes`) ; couloir bus-vélo (`cycleway*=share_busway`, ou `busway*=lane` avec vélos autorisés) ; `highway=living_street` (zone de rencontre) ; `highway=pedestrian` avec `bicycle=yes\|designated` ; `cycleway*=shared_lane` (vélos représentés au sol) |
-| **Voie lente** | Tout le reste sans aménagement : routes à 50 km/h ou moins (zone 30 comprise), rues sans limitation indiquée en agglomération, `residential` et `service`, chemins et trottoirs sans voitures |
+| **Hors chaussée** | Sans voitures ni aménagement cyclable : `highway=path\|track\|footway\|bridleway\|pedestrian\|steps` (chemins, trottoirs, aires piétonnes) |
+| **Voie lente** | Rues et routes sans aménagement : routes à 50 km/h ou moins (zone 30 comprise), rues sans limitation indiquée en agglomération, `residential` et `service` |
 | **Autres voies** | Uniquement les routes sans aménagement à plus de 50 km/h : `maxspeed` > 50, ou aucune limitation indiquée hors agglomération (80 km/h par défaut) |
 
-- **% sécurisé** = distance en (piste + voie dédiée + voie partagée) / distance totale. C'est la
-  définition « % de voies cyclables ». La fiche affiche aussi le détail des quatre catégories.
+- **% sécurisé** = distance en (piste + voie dédiée + voie partagée + hors chaussée) / distance totale. C'est la
+  définition « % de voies cyclables », élargie au hors chaussée. La fiche affiche aussi le détail des six catégories.
   La liste des catégories comptées est un paramètre (`safeCategories`) du fichier de configuration.
 - Décidé le 2026-12-18 : le double-sens cyclable est une voie dédiée ; la vélorue et le couloir
   bus-vélo sont des voies partagées.
@@ -246,6 +247,9 @@ Correspondance avec les tags OSM (catégories validées le 2026-12-18, « voie l
 - Précisé le 2026-12-22 : « autres voies » ne contient que les routes sans marquage à plus de 50 km/h.
   Sans `maxspeed`, l'agglomération est reconnue par `estimated_town_class` (BRouter) : sur nos trajets
   de test, 97 % ou plus des routes ainsi repérées et de vitesse connue sont à 50 ou moins.
+- Décidé le 2026-12-22 : les chemins et trottoirs forment la catégorie « **hors chaussée** ». Elle compte
+  dans le « % sécurisé », mais `safe.brf` la fait passer après tous les aménagements cyclables. Un
+  trottoir interdit aux vélos garde la forte pénalité « vélo poussé ».
 - « Voie lente » est une catégorie de tronçon, pas une variante d'itinéraire.
 - Une **bande cyclable** compte comme sécurisée, quelle que soit la vitesse de la route.
 - Le **niveau de trafic** (type de route, trafic estimé) ne sert pas à cet axe. Il reste un
