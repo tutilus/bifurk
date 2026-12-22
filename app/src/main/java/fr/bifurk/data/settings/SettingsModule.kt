@@ -29,5 +29,8 @@ abstract class SettingsBindings {
     abstract fun bindConsentStore(repository: SettingsRepository): ConsentStore
 
     @Binds
+    abstract fun bindBikeStore(repository: SettingsRepository): BikeStore
+
+    @Binds
     abstract fun bindRoutingServerStore(repository: SettingsRepository): RoutingServerStore
 }

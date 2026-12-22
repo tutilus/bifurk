@@ -135,6 +135,9 @@ fun PlanningScreen(
             )
             else -> WaypointPanel(
                 stops = state.stops,
+                bikes = state.bikes,
+                bike = state.bike,
+                onBike = viewModel::selectBike,
                 onEdit = viewModel::edit,
                 onAddStep = viewModel::addStep,
                 onRemove = viewModel::removeStop,

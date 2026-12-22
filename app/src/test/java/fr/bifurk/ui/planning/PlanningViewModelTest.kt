@@ -11,6 +11,7 @@ import fr.bifurk.data.net.NetworkModule
 import fr.bifurk.data.routing.ProfileCatalog
 import fr.bifurk.data.routing.RoutingEngine
 import fr.bifurk.data.routing.RoutingException
+import fr.bifurk.data.settings.BikeStore
 import fr.bifurk.data.settings.ConsentStore
 import fr.bifurk.data.settings.RoutingServer
 import fr.bifurk.data.settings.RoutingServerStore
@@ -93,7 +94,8 @@ class PlanningViewModelTest {
         """{"variants":[{"id":"A","label":"Sûre","brf":"sure.brf"},{"id":"B","label":"Brève","brf":"breve.brf"}],
             "bikeOverrides":{"V":{"montee":"3"}}}""",
         """{"default":"V","gradeFactors":[{"grade":0,"factor":1}],
-            "bikes":[{"id":"V","label":"Ville","flatKmh":18,"minKmh":5,"maxKmh":30}]}""",
+            "bikes":[{"id":"V","label":"Ville","flatKmh":18,"minKmh":5,"maxKmh":30},
+            {"id":"R","label":"Route","flatKmh":36,"minKmh":5,"maxKmh":50}]}""",
     )
     private val analyzer = RouteAnalyzer(
         SegmentClassifier.parse(NetworkModule.provideJson(), File("src/main/assets/segment-classification.json").readText()),
@@ -101,6 +103,12 @@ class PlanningViewModelTest {
     private val sure = RouteVariant("A", "Sûre")
     private val breve = RouteVariant("B", "Brève")
 
+    private val bikeStore = object : BikeStore {
+        override val bikeId = MutableStateFlow<String?>(null)
+        override suspend fun saveBike(id: String) {
+            bikeId.value = id
+        }
+    }
     private var locate: () -> LatLon = { throw LocationException("désactivée") }
     private val locations = object : LocationSource {
         override suspend fun current() = locate()
@@ -120,7 +128,7 @@ class PlanningViewModelTest {
 
     private suspend fun viewModel(geocoding: Boolean = true, routing: Boolean = true): PlanningViewModel {
         settings.saveConsents(NetworkConsents(geocoding = geocoding, routing = routing, answered = true))
-        return PlanningViewModel(geocoder, settings, servers, engine, catalog, analyzer, locations)
+        return PlanningViewModel(geocoder, settings, servers, engine, catalog, analyzer, locations, bikeStore)
     }
 
     private fun PlanningViewModel.choose(start: Place, end: Place) {
@@ -409,6 +417,30 @@ class PlanningViewModelTest {
         vm.moveMarker(vm.last, moved)
         advanceUntilIdle()
         assertEquals(listOf(gare.position, moved), engine.requests.last().waypoints)
+    }
+
+    @Test
+    fun `changer de vélo est mémorisé et relance le calcul avec ses réglages et ses vitesses`() = scope.runTest {
+        val vm = viewModel()
+        advanceUntilIdle()
+        assertEquals("vélo par défaut", "V", vm.state.value.bike?.id)
+        vm.choose(gare, cloud)
+        advanceUntilIdle()
+        val city = vm.state.value.selectedRoute!!.stats.durationS
+        vm.selectBike(vm.state.value.bikes.last())
+        advanceUntilIdle()
+        assertEquals("R", bikeStore.bikeId.value)
+        assertEquals(4, engine.requests.size)
+        assertTrue("réglages propres à l'autre vélo", engine.requests.last().overrides.isEmpty())
+        assertEquals(city / 2.0, vm.state.value.selectedRoute!!.stats.durationS.toDouble(), 1.0)
+    }
+
+    @Test
+    fun `vélo mémorisé repris au lancement, vélo disparu du catalogue remplacé par défaut`() = scope.runTest {
+        bikeStore.bikeId.value = "R"
+        assertEquals("R", viewModel().also { advanceUntilIdle() }.state.value.bike?.id)
+        bikeStore.bikeId.value = "TANDEM"
+        assertEquals("V", viewModel().also { advanceUntilIdle() }.state.value.bike?.id)
     }
 
     @Test

@@ -10,8 +10,10 @@ import fr.bifurk.data.location.LocationSource
 import fr.bifurk.data.routing.ProfileCatalog
 import fr.bifurk.data.routing.RoutingEngine
 import fr.bifurk.data.routing.RoutingException
+import fr.bifurk.data.settings.BikeStore
 import fr.bifurk.data.settings.ConsentStore
 import fr.bifurk.data.settings.RoutingServerStore
+import fr.bifurk.model.BikeType
 import fr.bifurk.model.RouteRequest
 import fr.bifurk.model.RouteStats
 import fr.bifurk.model.RouteVariant
@@ -29,6 +31,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
@@ -69,6 +72,8 @@ sealed interface VariantState {
 
 data class PlanningUiState(
     val stops: Stops = Stops(),
+    val bikes: List<BikeType> = emptyList(),
+    val bike: BikeType? = null,
     /** Point en cours de recherche ; `null` quand le panneau est replié. */
     val editing: Long? = null,
     /** Point en cours de placement au centre de la carte. */
@@ -100,6 +105,14 @@ sealed interface LocationState {
     data class Failed(val message: String) : LocationState
 }
 
+/** Tout ce dont dépend le calcul ; un changement le relance. */
+private data class RouteInputs(
+    val waypoints: List<LatLon>?,
+    val allowed: Boolean,
+    val configured: Boolean,
+    val bike: BikeType,
+)
+
 @HiltViewModel
 class PlanningViewModel @Inject constructor(
     private val geocoder: Geocoder,
@@ -109,9 +122,10 @@ class PlanningViewModel @Inject constructor(
     private val catalog: ProfileCatalog,
     private val analyzer: RouteAnalyzer,
     private val locations: LocationSource,
+    private val bikeStore: BikeStore,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(PlanningUiState(selectedVariant = catalog.variants.first()))
+    private val _state = MutableStateFlow(PlanningUiState(selectedVariant = catalog.variants.first(), bikes = catalog.bikes))
     val state: StateFlow<PlanningUiState> = _state.asStateFlow()
 
     private var searchJob: Job? = null
@@ -123,21 +137,28 @@ class PlanningViewModel @Inject constructor(
         viewModelScope.launch {
             settings.consents.collect { c -> _state.update { it.copy(geocodingAllowed = c.geocoding) } }
         }
-        // Recalcul dès que les points du trajet, le consentement ou le serveur changent ; un nouveau
+        // Vélo mémorisé, ou vélo par défaut s'il n'y en a pas (ou s'il a disparu du catalogue).
+        viewModelScope.launch {
+            bikeStore.bikeId.collect { id ->
+                _state.update { it.copy(bike = catalog.bikes.find { b -> b.id == id } ?: catalog.defaultBike) }
+            }
+        }
+        // Recalcul dès que les points du trajet, le vélo, le consentement ou le serveur changent ; un nouveau
         // calcul annule le précédent.
         viewModelScope.launch {
             combine(
                 _state.map { it.stops.waypoints() }.distinctUntilChanged(),
                 settings.consents.map { it.routing }.distinctUntilChanged(),
                 servers.routingServer.distinctUntilChanged(),
+                _state.map { it.bike }.filterNotNull().distinctUntilChanged(),
                 retries,
-            ) { waypoints, allowed, server, _ -> Triple(waypoints, allowed, server.isConfigured) }
-                .collectLatest { (waypoints, allowed, configured) ->
+            ) { waypoints, allowed, server, bike, _ -> RouteInputs(waypoints, allowed, server.isConfigured, bike) }
+                .collectLatest { (waypoints, allowed, configured, bike) ->
                     when {
                         waypoints == null -> showRoute(RouteState.Idle)
                         !allowed -> showRoute(RouteState.NeedsConsent)
                         !configured -> showRoute(RouteState.NeedsServer)
-                        else -> computeVariants(waypoints)
+                        else -> computeVariants(waypoints, bike)
                     }
                 }
         }
@@ -146,11 +167,11 @@ class PlanningViewModel @Inject constructor(
     private fun showRoute(route: RouteState) = _state.update { it.copy(route = route) }
 
     /** Calcule toutes les variantes en parallèle ; chacune s'affiche dès qu'elle est prête. */
-    private suspend fun computeVariants(waypoints: List<LatLon>) = coroutineScope {
+    private suspend fun computeVariants(waypoints: List<LatLon>, bike: BikeType) = coroutineScope {
         showRoute(RouteState.Variants(catalog.variants.map { VariantRoute(it, VariantState.Loading) }))
         catalog.variants.forEach { variant ->
             launch {
-                val result = compute(waypoints, variant)
+                val result = compute(waypoints, bike, variant)
                 _state.update { s ->
                     val current = s.route as? RouteState.Variants ?: return@update s
                     s.copy(route = RouteState.Variants(current.items.map { if (it.variant == variant) it.copy(state = result) else it }))
@@ -159,9 +180,7 @@ class PlanningViewModel @Inject constructor(
         }
     }
 
-    // Vélo par défaut du catalogue, en attendant le choix du type de vélo (tâche 2.2).
-    private suspend fun compute(waypoints: List<LatLon>, variant: RouteVariant): VariantState = try {
-        val bike = catalog.defaultBike
+    private suspend fun compute(waypoints: List<LatLon>, bike: BikeType, variant: RouteVariant): VariantState = try {
         val profile = catalog.resolve(variant, bike)
         val track = engine.route(RouteRequest(waypoints, profile.name, profile.overrides))
         VariantState.Ready(track, analyzer.analyze(track, catalog.speeds(bike)))
@@ -182,6 +201,10 @@ class PlanningViewModel @Inject constructor(
     }
 
     fun setColoring(coloring: RouteColoring) = _state.update { it.copy(coloring = coloring) }
+
+    fun selectBike(bike: BikeType) {
+        viewModelScope.launch { bikeStore.saveBike(bike.id) }
+    }
 
     fun retryRoute() = retries.update { it + 1 }
 

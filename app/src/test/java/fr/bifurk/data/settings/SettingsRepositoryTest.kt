@@ -40,4 +40,13 @@ class SettingsRepositoryTest {
             repo.consents.first(),
         )
     }
+
+    @Test
+    fun `le vélo choisi est relu, sans toucher aux consentements`() = testScope.runTest {
+        val repo = repository()
+        assertEquals(null, repo.bikeId.first())
+        repo.saveBike("GRAVEL")
+        assertEquals("GRAVEL", repo.bikeId.first())
+        assertEquals(NetworkConsents(), repo.consents.first())
+    }
 }

@@ -70,13 +70,14 @@ standard ne suffit pas.
 - « Ajouter une étape », ou appui long sur la carte. Dix points au plus.
 - Avec au moins une étape : croix pour retirer un point, poignée pour changer l'ordre.
 - Glisser un marqueur sur la carte pour le déplacer.
+- Type de vélo (ville, route, gravel/VTT, électrique) : mémorisé, il change le tracé (revêtement, pavés,
+  montées) et la durée.
 
 « Ma position » demande l'autorisation de localisation d'Android. La position n'est envoyée qu'à votre
 serveur de routage, comme point du trajet.
 
 ## Limites connues
 
-- Les trois variantes sont calculées pour un vélo de ville (choix du vélo : tâche 2.2).
 - En thème sombre, le fond de carte reste clair (style OpenFreeMap « liberty ») : les tracés, prévus
   pour un fond sombre, y sont moins contrastés.
 - La durée est estimée d'après la pente et des vitesses moyennes (`profiles/bikes.json`), sans les

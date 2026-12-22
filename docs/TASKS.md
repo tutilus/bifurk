@@ -34,7 +34,7 @@ d'API peut l'utiliser (voir ARCHITECTURE §4, « Accès au serveur »).
 
 ## Jalon 2 : compléter la planification
 - 2.1 ✅ Étapes intermédiaires (ajout, suppression, réordonnancement), appui sur la carte et glisser-déposer, position actuelle.
-- 2.2 Choix du type de vélo (ville, route, gravel/VTT, électrique), mémorisé.
+- 2.2 ✅ Choix du type de vélo (ville, route, gravel/VTT, électrique), mémorisé.
 - 2.3 Profil altimétrique interactif, synchronisé avec la carte, et coloration selon la pente.
 - 2.4 Sauvegarde des trajets dans Room, liste des trajets, cache des résultats.
 

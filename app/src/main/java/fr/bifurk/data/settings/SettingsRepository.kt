@@ -14,7 +14,7 @@ import javax.inject.Singleton
 @Singleton
 class SettingsRepository @Inject constructor(
     private val dataStore: DataStore<Preferences>,
-) : ConsentStore, RoutingServerStore {
+) : ConsentStore, RoutingServerStore, BikeStore {
     override val consents: Flow<NetworkConsents> = dataStore.data.map { p ->
         NetworkConsents(
             mapTiles = p[MAP_TILES] ?: false,
@@ -44,12 +44,19 @@ class SettingsRepository @Inject constructor(
         }
     }
 
+    override val bikeId: Flow<String?> = dataStore.data.map { it[BIKE] }
+
+    override suspend fun saveBike(id: String) {
+        dataStore.edit { it[BIKE] = id }
+    }
+
     private companion object {
         val MAP_TILES = booleanPreferencesKey("consent_map_tiles")
         val GEOCODING = booleanPreferencesKey("consent_geocoding")
         val ROUTING = booleanPreferencesKey("consent_routing")
         val ANSWERED = booleanPreferencesKey("consent_answered")
         val SERVER_URL = stringPreferencesKey("routing_server_url")
+        val BIKE = stringPreferencesKey("bike_type")
         val SERVER_KEY = stringPreferencesKey("routing_server_key")
     }
 }

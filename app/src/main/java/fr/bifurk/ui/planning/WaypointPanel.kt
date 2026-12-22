@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import fr.bifurk.model.BikeType
 import fr.bifurk.ui.theme.BifurkIcons
 import fr.bifurk.ui.theme.BifurkTheme
 import fr.bifurk.ui.theme.BifurkType
@@ -65,6 +66,9 @@ internal fun Stops.label(id: Long): String = when (role(id)) {
 @Composable
 fun WaypointPanel(
     stops: Stops,
+    bikes: List<BikeType>,
+    bike: BikeType?,
+    onBike: (BikeType) -> Unit,
     onEdit: (Long) -> Unit,
     onAddStep: () -> Unit,
     onRemove: (Long) -> Unit,
@@ -92,10 +96,16 @@ fun WaypointPanel(
                 }
             }
         }
-        if (stops.waypoints() != null && stops.canAdd) {
-            TextButton(onClick = onAddStep, modifier = Modifier.heightIn(min = 48.dp)) {
-                Icon(BifurkIcons.Add, contentDescription = null, modifier = Modifier.size(20.dp))
-                Text("Ajouter une étape", style = BifurkType.label, modifier = Modifier.padding(start = 8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            if (bike != null) BikePicker(bikes, bike, onBike, Modifier.weight(1f, fill = false))
+            if (stops.waypoints() != null && stops.canAdd) {
+                TextButton(
+                    onClick = onAddStep,
+                    modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Ajouter une étape" },
+                ) {
+                    Icon(BifurkIcons.Add, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Text("Étape", style = BifurkType.label, modifier = Modifier.padding(start = 8.dp))
+                }
             }
         }
     }

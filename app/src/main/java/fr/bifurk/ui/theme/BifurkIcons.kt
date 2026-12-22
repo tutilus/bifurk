@@ -38,5 +38,7 @@ object BifurkIcons {
     val ChevronUp = icon("chevron-up", "M6 15l6-6 6 6")
     val MyLocation = icon("my-location", "M12 6a6 6 0 1 0 0 12a6 6 0 1 0 0-12z", "M12 2v4", "M12 18v4", "M2 12h4", "M18 12h4")
     val Pin = icon("pin", "M12 21c-4-4.5-6-7.5-6-11a6 6 0 0 1 12 0c0 3.500-2 6.500-6 11z", "M12 9.500v1")
+    val Bike = icon("bike", "M6 13a3.500 3.500 0 1 0 0 7a3.500 3.500 0 1 0 0-7z", "M18 13a3.500 3.500 0 1 0 0 7a3.500 3.500 0 1 0 0-7z", "M6 16.500l3.500-7.500h6l2.500 7.500", "M9.500 9l3 7.500l3-7.500", "M8 6.500h3", "M15.500 9l-1-3.500h2.500")
+    val Check = icon("check", "M5 12.500l4.500 4.500L19 7.500")
     val Search = icon("search", "M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14z", "M20 20l-4-4")
 }
