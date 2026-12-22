@@ -29,7 +29,8 @@ d'API peut l'utiliser (voir ARCHITECTURE §4, « Accès au serveur »).
 - 1.5 ✅ **Profils** : `profiles/catalog.json`, `bikes.json`, `safe.brf`, `short.brf`, `touristic.brf` (vélo de ville par défaut). Calcul des 3 variantes en parallèle.
 - 1.6 ✅ **Classification** : correspondances avec les tags OSM, `segment-classification.json` et `SegmentClassifier` (axe aménagement et axe surface), le % sécurisé, et le tracé coloré par aménagement.
 - 1.7 ✅ **Statistiques** : `ElevationAnalyzer` (D+ et D− lissés), `DurationModel`, `RouteStats`.
-- 1.8 **Écran de comparaison** : les 3 tracés sur la carte, celui sélectionné mis en avant ; une carte par variante (durée, km, D+/D−, % sécurisé, mini barre de répartition) ; légende, bascule de la coloration entre aménagement cyclable et type de voie.
+- 1.7 bis ✅ **Variante « Voies lentes »** : `slow.brf` (demandée le 2026-12-22).
+- 1.8 **Écran de comparaison** : les 4 tracés sur la carte, celui sélectionné mis en avant ; une carte par variante (durée, km, D+/D−, % sécurisé, mini barre de répartition) ; légende, bascule de la coloration entre aménagement cyclable et type de voie.
 - Tests : classification (au moins 30 cas de tags), dénivelé (profils synthétiques), durée, conversion GeoJSON, ViewModel avec un faux moteur.
 
 ## Jalon 2 : compléter la planification

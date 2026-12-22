@@ -145,7 +145,7 @@ dépôt contiendra un dossier `server/` (`docker-compose.yml`, script de téléc
 segments, profils partagés avec l'application via un lien symbolique ou une copie au build).
 
 Le moteur ne connaît que la notion de profil. Les variantes (sécurisé, court, touristique) et
-les types de vélo sont traduits en profils par le `ProfileCatalog`. Les 3 variantes sont calculées
+les types de vélo sont traduits en profils par le `ProfileCatalog`. Les 4 variantes sont calculées
 **en parallèle** (une coroutine par variante) et s'affichent au fur et
 à mesure qu'elles arrivent.
 
@@ -178,6 +178,7 @@ profiles/
   catalog.json            # variantes (ordre, libellé, fichier .brf) et réglages de coût par vélo
   bikes.json              # types de vélo, vélo par défaut, vitesses et effet de la pente (durée)
   safe.brf                # un profil BRouter par variante, paramétré par des variables
+  slow.brf
   short.brf
   touristic.brf
 ```
@@ -194,6 +195,9 @@ Contenu des profils (tâche 1.5), dont les règles d'accès viennent de `trekkin
   rencontre, puis rues lentes sans aménagement ;
   forte pénalité sur `primary`/`secondary` sans aménagement et sur le trafic estimé ;
   `trunk` sans piste et `motorway` interdits.
+- **slow** (« Voies lentes », demandée le 2026-12-22) : rues à 50 km/h ou moins, avec ou sans
+  aménagement, même définition que la catégorie « voie lente » (§5) ; routes rapides ou de vitesse
+  inconnue pénalisées.
 - **short** : coût proche de la distance ; les accès interdits et les contresens restent exclus ou
   très pénalisés.
 - **touristic** : itinéraires balisés (`route_bicycle_icn/ncn/rcn`), voies vertes, proximité de l'eau
@@ -243,6 +247,8 @@ Correspondance avec les tags OSM (catégories validées le 2026-12-18, « voie l
 - Décidé le 2026-12-22 : une rue en **zone 30** sans aménagement ne compte pas dans le « % sécurisé ».
   Avec toutes les routes sans aménagement à 50 km/h ou moins, elle forme la catégorie « voie lente »,
   affichée à part et avec sa propre couleur.
+- Décidé le 2026-12-22 : une **bande cyclable** compte comme sécurisée, quelle que soit la vitesse de la
+  route.
 - Une `secondary`, `tertiary` ou `unclassified` sans `maxspeed` reste en « autres voies » : hors
   agglomération, elle est le plus souvent à 80 km/h.
 - Le **niveau de trafic** (type de route, trafic estimé) ne sert pas à cet axe. Il reste un

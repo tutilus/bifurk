@@ -1,7 +1,7 @@
 # Bifurk
 
-Application Android de planification d'itinéraires à vélo : plusieurs variantes (sécurisée, courte,
-touristique) comparées par durée, distance, dénivelé et part de voies cyclables, avec export GPX.
+Application Android de planification d'itinéraires à vélo : plusieurs variantes (sécurisée,
+voies lentes, courte, touristique) comparées par durée, distance, dénivelé et part de voies cyclables, avec export GPX.
 
 Documentation : [architecture](docs/ARCHITECTURE.md) · [ADR routage](docs/adr/0001-routing.md) ·
 [tâches](docs/TASKS.md) · [charte graphique](docs/design/README.md).
@@ -66,7 +66,7 @@ standard ne suffit pas.
 
 ## Limites connues
 
-- Tâche 1.5 : les trois variantes sont calculées pour un vélo de ville (choix du vélo : tâche 2.2).
+- Tâche 1.5 : les quatre variantes sont calculées pour un vélo de ville (choix du vélo : tâche 2.2).
   L'écran de comparaison complet (légende, répartition) arrive à la tâche 1.8.
 - La durée est estimée d'après la pente et des vitesses moyennes (`profiles/bikes.json`), sans les
   arrêts aux feux. Le dénivelé vient d'altitudes SRTM lissées : comptez une marge de quelques

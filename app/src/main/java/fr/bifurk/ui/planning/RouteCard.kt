@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import fr.bifurk.model.CyclingClass
@@ -110,26 +111,29 @@ private fun VariantRow(item: VariantRoute, selected: Boolean, onSelect: () -> Un
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(item.variant.label, style = BifurkType.label, color = c.ink)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(item.variant.label, style = BifurkType.label, color = c.ink)
+            val classes = (item.state as? VariantState.Ready)?.stats?.classes
+            classes?.safeRatio?.let { safe ->
+                Text(
+                    "${formatPercent(safe)} sécurisé, ${formatPercent(classes.share(CyclingClass.SLOW))} lent",
+                    style = BifurkType.bodySm,
+                    color = c.inkMuted,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
         when (val state = item.state) {
             VariantState.Loading -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CircularProgressIndicator(Modifier.size(16.dp), color = c.sapin, strokeWidth = 2.dp)
                 Text("Calcul en cours…", style = BifurkType.bodySm, color = c.inkMuted)
             }
             is VariantState.Failed -> Text(state.message, style = BifurkType.bodySm, color = c.brique)
-            is VariantState.Ready -> {
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text(formatDuration(state.stats.durationS), style = BifurkType.stat, color = c.ink)
-                    Stat(formatDistance(state.stats.distanceM))
-                    state.stats.elevation?.let { Stat("D+ " + formatElevation(it.ascentM)) }
-                }
-                state.stats.classes.safeRatio?.let { safe ->
-                    Text(
-                        "${formatPercent(safe)} sécurisé, ${formatPercent(state.stats.classes.share(CyclingClass.SLOW))} sur voies lentes",
-                        style = BifurkType.bodySm,
-                        color = c.inkMuted,
-                    )
-                }
+            is VariantState.Ready -> Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text(formatDuration(state.stats.durationS), style = BifurkType.stat, color = c.ink)
+                Stat(formatDistance(state.stats.distanceM))
+                state.stats.elevation?.let { Stat("D+ " + formatElevation(it.ascentM)) }
             }
         }
     }
