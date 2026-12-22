@@ -324,6 +324,13 @@ avec le profil « court ». Le résultat est approximatif (voir les limites).
   glisser-déposer et supprime par glissement. Bouton « Choisir sur la carte », qui passe la carte
   dans un mode visible (bandeau et réticule central, puis validation). Appui long pour ajouter une
   étape. Les marqueurs se déplacent par glisser-déposer, ce qui relance le calcul après 500 ms.
+- **Saisie, telle que réalisée** (tâche 2.1) : `Stops` (immuable, 10 points au plus) porte l'ordre et les
+  rôles. Une étape s'ajoute par le bouton ou par un appui long (insérée là où elle allonge le moins),
+  se retire par une croix et se déplace par sa poignée. Les marqueurs se glissent (`MarkerDrag`) et
+  le calcul repart au lâcher. Un point pris sur la carte est nommé par ses coordonnées : pas de
+  géocodage inverse, le consentement ne couvrant que le texte saisi.
+- **Position actuelle** : `SystemLocationSource`, une demande ponctuelle à `LocationManager`, avec
+  l'autorisation Android demandée à l'appui sur « Ma position ».
 - **Géocodage** (tâche 1.3) : il n'existe pas de géocodage hors-ligne léger. `PhotonGeocoder`
   interroge Photon (komoot, données OSM) **en ligne, après consentement**, derrière l'interface
   `Geocoder`. L'URL est dans `BuildConfig.PHOTON_URL` (instance publique pendant le développement,

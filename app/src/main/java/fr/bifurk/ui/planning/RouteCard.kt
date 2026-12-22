@@ -15,10 +15,16 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,6 +40,7 @@ import fr.bifurk.ui.format.formatDistance
 import fr.bifurk.ui.format.formatDuration
 import fr.bifurk.ui.format.formatElevation
 import fr.bifurk.ui.format.formatPercent
+import fr.bifurk.ui.theme.BifurkIcons
 import fr.bifurk.ui.theme.BifurkTheme
 import fr.bifurk.ui.theme.BifurkType
 
@@ -51,6 +58,7 @@ fun RouteCard(
     modifier: Modifier = Modifier,
 ) {
     if (route == RouteState.Idle) return
+    var collapsed by rememberSaveable { mutableStateOf(false) }
     val c = BifurkTheme.colors
     Column(
         modifier
@@ -77,18 +85,30 @@ fun RouteCard(
             }
             is RouteState.Variants -> {
                 val common = route.commonFailure
+                val items = if (collapsed) route.items.filter { it.variant == selected } else route.items
                 if (common != null) {
                     Text(common.message, style = BifurkType.body, color = c.brique)
                 } else {
                     Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        route.items.forEach { VariantRow(it, coloring, selected = it.variant == selected, onSelect = { onSelect(it.variant) }) }
+                        items.forEach { VariantRow(it, coloring, selected = it.variant == selected, onSelect = { onSelect(it.variant) }) }
                     }
                 }
                 val shown = route.items.find { it.variant == selected }?.state as? VariantState.Ready
-                if (shown != null && shown.stats.classes.spans.isNotEmpty()) {
+                if (!collapsed && shown != null && shown.stats.classes.spans.isNotEmpty()) {
                     ShareLegend(coloring.shares(shown.stats.classes, c), Modifier.padding(horizontal = 12.dp))
                 }
-                if (route.items.any { it.state is VariantState.Ready }) ColoringSwitch(coloring, onColoring)
+                if (common == null) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ColoringSwitch(coloring, onColoring, Modifier.weight(1f))
+                        IconButton(onClick = { collapsed = !collapsed }, modifier = Modifier.size(48.dp)) {
+                            Icon(
+                                if (collapsed) BifurkIcons.ChevronUp else BifurkIcons.ChevronDown,
+                                contentDescription = if (collapsed) "Afficher toutes les variantes" else "Réduire la fiche",
+                                tint = c.inkMuted,
+                            )
+                        }
+                    }
+                }
                 val failures = route.items.mapNotNull { it.state as? VariantState.Failed }
                 if (failures.isNotEmpty()) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

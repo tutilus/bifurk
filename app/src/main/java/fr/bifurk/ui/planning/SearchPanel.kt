@@ -31,6 +31,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -42,10 +44,13 @@ import fr.bifurk.ui.theme.BifurkIcons
 import fr.bifurk.ui.theme.BifurkTheme
 import fr.bifurk.ui.theme.BifurkType
 
-/** Panneau déplié : champ de recherche du départ ou de l'arrivée, avec les propositions. */
+/** Panneau déplié : recherche d'un point du trajet, ma position, ou choix sur la carte. */
 @Composable
 fun SearchPanel(
-    endpoint: Endpoint,
+    label: String,
+    role: StopRole,
+    number: Int,
+    location: LocationState,
     query: String,
     search: SearchState,
     geocodingAllowed: Boolean,
@@ -54,11 +59,13 @@ fun SearchPanel(
     onSelect: (Place) -> Unit,
     onBack: () -> Unit,
     onEnableGeocoding: () -> Unit,
+    onMyLocation: () -> Unit,
+    onPickOnMap: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = BifurkTheme.colors
     val focus = remember { FocusRequester() }
-    LaunchedEffect(endpoint) { focus.requestFocus() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
 
     Column(
         modifier
@@ -72,7 +79,6 @@ fun SearchPanel(
             IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
                 Icon(BifurkIcons.Back, contentDescription = "Retour", tint = c.ink)
             }
-            val label = if (endpoint == Endpoint.START) "Départ" else "Arrivée"
             BasicTextField(
                 value = query,
                 onValueChange = onQueryChange,
@@ -97,7 +103,7 @@ fun SearchPanel(
                             .padding(start = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        EndpointMark(endpoint)
+                        StopMark(role, number)
                         Box(Modifier.weight(1f).padding(horizontal = 8.dp)) {
                             if (query.isEmpty()) {
                                 Text("$label : adresse ou lieu", style = BifurkType.body, color = c.inkMuted)
@@ -113,10 +119,37 @@ fun SearchPanel(
                 },
             )
         }
+        if (query.isEmpty()) {
+            Shortcut(BifurkIcons.MyLocation, "Ma position", onMyLocation, busy = location == LocationState.Locating)
+            if (location is LocationState.Failed) Hint(location.message, color = c.brique)
+            Shortcut(BifurkIcons.Pin, "Choisir sur la carte", onPickOnMap)
+            HorizontalDivider(color = c.line)
+        }
         when {
             !geocodingAllowed -> GeocodingDisabled(onEnableGeocoding)
             else -> SearchResults(search, onSelect)
         }
+    }
+}
+
+@Composable
+private fun Shortcut(icon: ImageVector, text: String, onClick: () -> Unit, busy: Boolean = false) {
+    val c = BifurkTheme.colors
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(enabled = !busy, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (busy) {
+            CircularProgressIndicator(Modifier.size(24.dp), color = c.riviere, strokeWidth = 2.dp)
+        } else {
+            Icon(icon, contentDescription = null, tint = c.riviere)
+        }
+        Text(if (busy) "Recherche de votre position…" else text, style = BifurkType.body, color = c.ink)
     }
 }
 

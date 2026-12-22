@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import fr.bifurk.analysis.RouteAnalyzer
 import fr.bifurk.data.geocoding.Geocoder
+import fr.bifurk.data.location.LocationException
+import fr.bifurk.data.location.LocationSource
 import fr.bifurk.data.routing.ProfileCatalog
 import fr.bifurk.data.routing.RoutingEngine
 import fr.bifurk.data.routing.RoutingException
@@ -16,6 +18,7 @@ import fr.bifurk.model.RouteVariant
 import fr.bifurk.model.RoutedTrack
 import fr.bifurk.model.LatLon
 import fr.bifurk.model.Place
+import fr.bifurk.ui.format.formatPosition
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
@@ -32,9 +35,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.IOException
 import javax.inject.Inject
-
-/** Extrémité du trajet en cours de saisie. Les étapes intermédiaires viendront au jalon 2. */
-enum class Endpoint { START, END }
 
 sealed interface SearchState {
     /** Moins de [PlanningViewModel.MIN_QUERY_LENGTH] caractères : rien n'est envoyé. */
@@ -68,10 +68,12 @@ sealed interface VariantState {
 }
 
 data class PlanningUiState(
-    val start: Place? = null,
-    val end: Place? = null,
-    /** Champ en cours d'édition ; `null` quand le panneau est replié. */
-    val editing: Endpoint? = null,
+    val stops: Stops = Stops(),
+    /** Point en cours de recherche ; `null` quand le panneau est replié. */
+    val editing: Long? = null,
+    /** Point en cours de placement au centre de la carte. */
+    val picking: Long? = null,
+    val location: LocationState = LocationState.Idle,
     val query: String = "",
     val search: SearchState = SearchState.TooShort,
     val geocodingAllowed: Boolean = false,
@@ -89,8 +91,13 @@ data class PlanningUiState(
     val readyRoutes: List<Pair<RouteVariant, VariantState.Ready>>
         get() = (route as? RouteState.Variants)?.items.orEmpty()
             .mapNotNull { item -> (item.state as? VariantState.Ready)?.let { item.variant to it } }
+}
 
-    fun placeOf(endpoint: Endpoint) = if (endpoint == Endpoint.START) start else end
+/** Demande de position actuelle, depuis le panneau de recherche. */
+sealed interface LocationState {
+    data object Idle : LocationState
+    data object Locating : LocationState
+    data class Failed(val message: String) : LocationState
 }
 
 @HiltViewModel
@@ -101,12 +108,14 @@ class PlanningViewModel @Inject constructor(
     private val engine: RoutingEngine,
     private val catalog: ProfileCatalog,
     private val analyzer: RouteAnalyzer,
+    private val locations: LocationSource,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(PlanningUiState(selectedVariant = catalog.variants.first()))
     val state: StateFlow<PlanningUiState> = _state.asStateFlow()
 
     private var searchJob: Job? = null
+    private var locationJob: Job? = null
     private var mapCenter: LatLon? = null
     private val retries = MutableStateFlow(0)
 
@@ -114,22 +123,21 @@ class PlanningViewModel @Inject constructor(
         viewModelScope.launch {
             settings.consents.collect { c -> _state.update { it.copy(geocodingAllowed = c.geocoding) } }
         }
-        // Recalcul dès que le départ, l'arrivée, le consentement ou le serveur changent ; un nouveau
+        // Recalcul dès que les points du trajet, le consentement ou le serveur changent ; un nouveau
         // calcul annule le précédent.
         viewModelScope.launch {
             combine(
-                _state.map { it.start?.position to it.end?.position }.distinctUntilChanged(),
+                _state.map { it.stops.waypoints() }.distinctUntilChanged(),
                 settings.consents.map { it.routing }.distinctUntilChanged(),
                 servers.routingServer.distinctUntilChanged(),
                 retries,
-            ) { ends, allowed, server, _ -> Triple(ends, allowed, server.isConfigured) }
-                .collectLatest { (ends, allowed, configured) ->
-                    val (from, to) = ends
+            ) { waypoints, allowed, server, _ -> Triple(waypoints, allowed, server.isConfigured) }
+                .collectLatest { (waypoints, allowed, configured) ->
                     when {
-                        from == null || to == null -> showRoute(RouteState.Idle)
+                        waypoints == null -> showRoute(RouteState.Idle)
                         !allowed -> showRoute(RouteState.NeedsConsent)
                         !configured -> showRoute(RouteState.NeedsServer)
-                        else -> computeVariants(from, to)
+                        else -> computeVariants(waypoints)
                     }
                 }
         }
@@ -138,11 +146,11 @@ class PlanningViewModel @Inject constructor(
     private fun showRoute(route: RouteState) = _state.update { it.copy(route = route) }
 
     /** Calcule toutes les variantes en parallèle ; chacune s'affiche dès qu'elle est prête. */
-    private suspend fun computeVariants(from: LatLon, to: LatLon) = coroutineScope {
+    private suspend fun computeVariants(waypoints: List<LatLon>) = coroutineScope {
         showRoute(RouteState.Variants(catalog.variants.map { VariantRoute(it, VariantState.Loading) }))
         catalog.variants.forEach { variant ->
             launch {
-                val result = compute(from, to, variant)
+                val result = compute(waypoints, variant)
                 _state.update { s ->
                     val current = s.route as? RouteState.Variants ?: return@update s
                     s.copy(route = RouteState.Variants(current.items.map { if (it.variant == variant) it.copy(state = result) else it }))
@@ -152,10 +160,10 @@ class PlanningViewModel @Inject constructor(
     }
 
     // Vélo par défaut du catalogue, en attendant le choix du type de vélo (tâche 2.2).
-    private suspend fun compute(from: LatLon, to: LatLon, variant: RouteVariant): VariantState = try {
+    private suspend fun compute(waypoints: List<LatLon>, variant: RouteVariant): VariantState = try {
         val bike = catalog.defaultBike
         val profile = catalog.resolve(variant, bike)
-        val track = engine.route(RouteRequest(listOf(from, to), profile.name, profile.overrides))
+        val track = engine.route(RouteRequest(waypoints, profile.name, profile.overrides))
         VariantState.Ready(track, analyzer.analyze(track, catalog.speeds(bike)))
     } catch (e: CancellationException) {
         throw e
@@ -181,15 +189,25 @@ class PlanningViewModel @Inject constructor(
         viewModelScope.launch { settings.saveConsents(settings.consents.first().copy(routing = true)) }
     }
 
-    fun edit(endpoint: Endpoint) {
-        searchJob?.cancel()
-        _state.update { it.copy(editing = endpoint, query = "", search = SearchState.TooShort) }
+    fun edit(id: Long) {
+        stopSearching()
+        _state.update { it.copy(editing = id) }
     }
 
+    /** Referme la recherche ; une étape ajoutée mais jamais remplie disparaît. */
     fun cancelEdit() {
-        searchJob?.cancel()
-        _state.update { it.copy(editing = null, query = "", search = SearchState.TooShort) }
+        stopSearching()
+        _state.update { it.copy(editing = null, stops = it.stops.withoutEmpty(it.editing)) }
     }
+
+    private fun stopSearching() {
+        searchJob?.cancel()
+        locationJob?.cancel()
+        _state.update { it.copy(query = "", search = SearchState.TooShort, location = LocationState.Idle) }
+    }
+
+    private fun Stops.withoutEmpty(id: Long?): Stops =
+        if (id != null && role(id) == StopRole.STEP && this[id]?.place == null) remove(id) else this
 
     /** Autocomplétion : la recherche part [DEBOUNCE_MS] après la dernière frappe. */
     fun onQueryChange(query: String) {
@@ -201,21 +219,60 @@ class PlanningViewModel @Inject constructor(
     fun searchNow() = launchSearch(_state.value.query, 0)
 
     fun select(place: Place) {
-        searchJob?.cancel()
-        _state.update { s ->
-            when (s.editing) {
-                Endpoint.START -> s.copy(start = place)
-                Endpoint.END -> s.copy(end = place)
-                null -> s
-            }.copy(editing = null, query = "", search = SearchState.TooShort)
+        val id = _state.value.editing ?: return
+        stopSearching()
+        _state.update { it.copy(stops = it.stops.set(id, place), editing = null) }
+    }
+
+    /** Ajoute une étape avant l'arrivée et ouvre sa recherche. */
+    fun addStep() {
+        if (!_state.value.stops.canAdd) return
+        _state.update { it.copy(stops = it.stops.addStep()) }
+        edit(_state.value.stops.items.let { it[it.lastIndex - 1].id })
+    }
+
+    fun removeStop(id: Long) = _state.update { it.copy(stops = it.stops.remove(id)) }
+
+    fun moveStop(from: Int, to: Int) = _state.update { it.copy(stops = it.stops.move(from, to)) }
+
+    fun reverse() = _state.update { it.copy(stops = it.stops.reversed()) }
+
+    /** Appui long sur la carte. */
+    fun addFromMap(position: LatLon) = _state.update { it.copy(stops = it.stops.addFromMap(mapPlace(position))) }
+
+    /** Marqueur déposé ailleurs sur la carte. */
+    fun moveMarker(id: Long, position: LatLon) = _state.update { it.copy(stops = it.stops.set(id, mapPlace(position))) }
+
+    /** Passe de la recherche au placement du point au centre de la carte. */
+    fun startPicking() {
+        val id = _state.value.editing ?: return
+        stopSearching()
+        _state.update { it.copy(editing = null, picking = id) }
+    }
+
+    fun confirmPicking() {
+        val center = mapCenter ?: return
+        _state.update { s -> s.picking?.let { s.copy(stops = s.stops.set(it, mapPlace(center)), picking = null) } ?: s }
+    }
+
+    fun cancelPicking() = _state.update { it.copy(picking = null, stops = it.stops.withoutEmpty(it.picking)) }
+
+    /** À appeler une fois l'autorisation Android demandée ; un refus donne un message. */
+    fun useMyLocation() {
+        locationJob?.cancel()
+        locationJob = viewModelScope.launch {
+            _state.update { it.copy(location = LocationState.Locating) }
+            try {
+                select(Place("Ma position", "", locations.current()))
+            } catch (e: LocationException) {
+                _state.update { it.copy(location = LocationState.Failed(e.message.orEmpty())) }
+            }
         }
     }
 
-    fun clear(endpoint: Endpoint) = _state.update {
-        if (endpoint == Endpoint.START) it.copy(start = null) else it.copy(end = null)
-    }
-
-    fun swap() = _state.update { it.copy(start = it.end, end = it.start) }
+    // Pas de recherche d'adresse inverse : le consentement ne couvre que le texte saisi.
+    // Les coordonnées distinguent plusieurs points dans la liste.
+    private fun mapPlace(position: LatLon) = Place("Point ${formatPosition(position)}", "", position)
 
     fun onMapMoved(center: LatLon) {
         mapCenter = center

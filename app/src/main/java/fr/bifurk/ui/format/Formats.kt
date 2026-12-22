@@ -1,5 +1,6 @@
 package fr.bifurk.ui.format
 
+import fr.bifurk.model.LatLon
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -24,6 +25,9 @@ fun formatPercent(ratio: Double): String = "${(ratio * 100).roundToInt()}${NBSP}
 
 /** Part d'une répartition : « 12 % », ou « < 1 % » plutôt que « 0 % » pour une catégorie présente. */
 fun formatShare(ratio: Double): String = if (ratio > 0 && ratio < 0.005) "<${NBSP}1${NBSP}%" else formatPercent(ratio)
+
+/** « 48.8443, 2.3733 » (environ 10 m) : point décimal, car la virgule sépare les deux valeurs. */
+fun formatPosition(p: LatLon): String = String.format(Locale.ROOT, "%.4f, %.4f", p.lat, p.lon)
 
 /** « 84 m ». */
 fun formatElevation(meters: Int): String = "$meters${NBSP}m"

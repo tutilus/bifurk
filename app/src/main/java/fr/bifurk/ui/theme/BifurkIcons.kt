@@ -31,5 +31,12 @@ object BifurkIcons {
     val Clear = icon("clear", "M6 6l12 12", "M18 6L6 18")
     /** Réglages : trois curseurs (plus lisible à 24 dp qu'un engrenage au trait). */
     val Settings = icon("settings", "M4 7h10", "M18 7h2", "M16 5v4", "M4 17h4", "M12 17h8", "M10 15v4", "M4 12h2", "M10 12h10", "M8 10v4")
+    val Add = icon("add", "M12 5v14", "M5 12h14")
+    /** Poignée de réordonnancement. */
+    val Drag = icon("drag", "M5 9h14", "M5 15h14")
+    val ChevronDown = icon("chevron-down", "M6 9l6 6 6-6")
+    val ChevronUp = icon("chevron-up", "M6 15l6-6 6 6")
+    val MyLocation = icon("my-location", "M12 6a6 6 0 1 0 0 12a6 6 0 1 0 0-12z", "M12 2v4", "M12 18v4", "M2 12h4", "M18 12h4")
+    val Pin = icon("pin", "M12 21c-4-4.5-6-7.5-6-11a6 6 0 0 1 12 0c0 3.500-2 6.500-6 11z", "M12 9.500v1")
     val Search = icon("search", "M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14z", "M20 20l-4-4")
 }

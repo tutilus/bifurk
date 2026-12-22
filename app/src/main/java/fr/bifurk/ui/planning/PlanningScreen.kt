@@ -1,6 +1,9 @@
 package fr.bifurk.ui.planning
 
+import android.Manifest
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -29,7 +32,7 @@ import fr.bifurk.ui.map.OtherRoute
 import fr.bifurk.ui.map.MarkerKind
 import fr.bifurk.ui.theme.BifurkTheme
 
-/** Écran principal du jalon 1 : la carte, avec la saisie du départ et de l'arrivée par-dessus. */
+/** Écran principal du jalon 1 : la carte, avec la saisie des points et la comparaison par-dessus. */
 @Composable
 fun PlanningScreen(
     tilesAllowed: Boolean,
@@ -44,11 +47,18 @@ fun PlanningScreen(
     var cardHeight by remember { mutableStateOf(0.dp) }
 
     BackHandler(enabled = state.editing != null) { viewModel.cancelEdit() }
+    BackHandler(enabled = state.picking != null) { viewModel.cancelPicking() }
 
-    val markers = listOfNotNull(
-        state.start?.let { MapMarker(it.position, MarkerKind.START) },
-        state.end?.let { MapMarker(it.position, MarkerKind.END) },
-    )
+    // Refusée ou acceptée, on continue : la source de position explique un refus.
+    val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        viewModel.useMyLocation()
+    }
+
+    val markers = remember(state.stops) {
+        state.stops.items.mapNotNull { stop ->
+            stop.place?.let { MapMarker(stop.id, it.position, state.stops.role(stop.id).marker, state.stops.number(stop.id)) }
+        }
+    }
 
     val route = remember(state.selectedRoute, state.coloring, colors) {
         state.selectedRoute?.let { state.coloring.lines(it.track, it.stats.classes, colors) }.orEmpty()
@@ -68,13 +78,16 @@ fun PlanningScreen(
             onRouteTap = viewModel::selectVariant,
             topInset = panelHeight,
             bottomInset = cardHeight,
-            onCameraIdle = viewModel::onMapMoved,
+            onCenterChange = viewModel::onMapMoved,
+            onLongPress = { if (state.picking == null) viewModel.addFromMap(it) },
+            onMarkerMoved = viewModel::moveMarker,
             modifier = Modifier.fillMaxSize(),
         )
         val panelModifier = Modifier
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
             .padding(16.dp)
-        if (state.editing == null) {
+        if (state.picking != null) Reticle(Modifier.align(Alignment.Center))
+        if (state.editing == null && state.picking == null) {
             RouteCard(
                 route = state.route,
                 selected = state.selectedVariant,
@@ -92,17 +105,20 @@ fun PlanningScreen(
                     .onSizeChanged { cardHeight = with(density) { it.height.toDp() } },
             )
         }
-        when (val editing = state.editing) {
-            null -> WaypointPanel(
-                start = state.start,
-                end = state.end,
-                onEdit = viewModel::edit,
-                onSwap = viewModel::swap,
-                onOpenSettings = onOpenSettings,
-                modifier = panelModifier.onSizeChanged { panelHeight = with(density) { it.height.toDp() } },
+        val editing = state.editing
+        val picking = state.picking
+        when {
+            picking != null -> PickBanner(
+                label = state.stops.label(picking),
+                onConfirm = viewModel::confirmPicking,
+                onCancel = viewModel::cancelPicking,
+                modifier = panelModifier,
             )
-            else -> SearchPanel(
-                endpoint = editing,
+            editing != null -> SearchPanel(
+                label = state.stops.label(editing),
+                role = state.stops.role(editing),
+                number = state.stops.number(editing),
+                location = state.location,
                 query = state.query,
                 search = state.search,
                 geocodingAllowed = state.geocodingAllowed,
@@ -111,8 +127,29 @@ fun PlanningScreen(
                 onSelect = viewModel::select,
                 onBack = viewModel::cancelEdit,
                 onEnableGeocoding = viewModel::enableGeocoding,
+                onMyLocation = {
+                    askLocation.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                },
+                onPickOnMap = viewModel::startPicking,
                 modifier = panelModifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)),
+            )
+            else -> WaypointPanel(
+                stops = state.stops,
+                onEdit = viewModel::edit,
+                onAddStep = viewModel::addStep,
+                onRemove = viewModel::removeStop,
+                onMove = viewModel::moveStop,
+                onReverse = viewModel::reverse,
+                onOpenSettings = onOpenSettings,
+                modifier = panelModifier.onSizeChanged { panelHeight = with(density) { it.height.toDp() } },
             )
         }
     }
 }
+
+private val StopRole.marker
+    get() = when (this) {
+        StopRole.START -> MarkerKind.START
+        StopRole.STEP -> MarkerKind.STEP
+        StopRole.END -> MarkerKind.END
+    }

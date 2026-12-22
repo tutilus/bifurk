@@ -4,6 +4,8 @@ import fr.bifurk.analysis.RouteAnalyzer
 import fr.bifurk.analysis.SegmentClassifier
 import fr.bifurk.data.geocoding.Geocoder
 import fr.bifurk.data.geocoding.GeocodingException
+import fr.bifurk.data.location.LocationException
+import fr.bifurk.data.location.LocationSource
 import fr.bifurk.data.settings.NetworkConsents
 import fr.bifurk.data.net.NetworkModule
 import fr.bifurk.data.routing.ProfileCatalog
@@ -99,6 +101,13 @@ class PlanningViewModelTest {
     private val sure = RouteVariant("A", "Sûre")
     private val breve = RouteVariant("B", "Brève")
 
+    private var locate: () -> LatLon = { throw LocationException("désactivée") }
+    private val locations = object : LocationSource {
+        override suspend fun current() = locate()
+    }
+    private val PlanningViewModel.first get() = state.value.stops.start.id
+    private val PlanningViewModel.last get() = state.value.stops.end.id
+
     private fun PlanningViewModel.states() =
         (state.value.route as RouteState.Variants).items.associate { it.variant to it.state }
     private fun PlanningViewModel.allReady() = states().values.all { it is VariantState.Ready }
@@ -111,22 +120,22 @@ class PlanningViewModelTest {
 
     private suspend fun viewModel(geocoding: Boolean = true, routing: Boolean = true): PlanningViewModel {
         settings.saveConsents(NetworkConsents(geocoding = geocoding, routing = routing, answered = true))
-        return PlanningViewModel(geocoder, settings, servers, engine, catalog, analyzer)
+        return PlanningViewModel(geocoder, settings, servers, engine, catalog, analyzer, locations)
     }
 
     private fun PlanningViewModel.choose(start: Place, end: Place) {
-        edit(Endpoint.START); select(start)
-        edit(Endpoint.END); select(end)
+        edit(first); select(start)
+        edit(last); select(end)
     }
 
     @Test
     fun `le calcul part quand départ et arrivée sont connus`() = scope.runTest {
         val vm = viewModel()
         advanceUntilIdle()
-        vm.edit(Endpoint.START); vm.select(gare)
+        vm.edit(vm.first); vm.select(gare)
         advanceUntilIdle()
         assertEquals(RouteState.Idle, vm.state.value.route)
-        vm.edit(Endpoint.END); vm.select(cloud)
+        vm.edit(vm.last); vm.select(cloud)
         advanceUntilIdle()
         val ends = listOf(gare.position, cloud.position)
         assertEquals(
@@ -168,7 +177,7 @@ class PlanningViewModelTest {
         vm.selectVariant("Z")
         assertEquals(breve, vm.state.value.selectedVariant)
         vm.setColoring(RouteColoring.SURFACE)
-        vm.swap()
+        vm.reverse()
         advanceUntilIdle()
         assertEquals("conservé au recalcul", RouteColoring.SURFACE, vm.state.value.coloring)
     }
@@ -197,7 +206,7 @@ class PlanningViewModelTest {
         vm.selectVariant(breve)
         advanceUntilIdle()
         engine.answer = ok
-        vm.swap()
+        vm.reverse()
         advanceUntilIdle()
         assertEquals(breve, vm.state.value.selectedVariant)
         assertEquals(cloud.position.lat, vm.state.value.selectedRoute!!.track.points.first().lat, 0.0)
@@ -209,7 +218,7 @@ class PlanningViewModelTest {
         advanceUntilIdle()
         vm.choose(gare, cloud)
         advanceUntilIdle()
-        vm.swap()
+        vm.reverse()
         advanceUntilIdle()
         assertEquals(listOf(cloud.position, gare.position), engine.requests.last().waypoints)
     }
@@ -255,7 +264,7 @@ class PlanningViewModelTest {
         val vm = viewModel()
         geocoder.answer = { listOf(gare) }
         advanceUntilIdle()
-        vm.edit(Endpoint.START)
+        vm.edit(vm.first)
         vm.onQueryChange("gar")
         advanceTimeBy(100)
         vm.onQueryChange("gare de")
@@ -270,7 +279,7 @@ class PlanningViewModelTest {
     fun `moins de trois caractères, rien n'est envoyé`() = scope.runTest {
         val vm = viewModel()
         advanceUntilIdle()
-        vm.edit(Endpoint.START)
+        vm.edit(vm.first)
         vm.onQueryChange("ga ")
         advanceUntilIdle()
         assertTrue(geocoder.queries.isEmpty())
@@ -281,7 +290,7 @@ class PlanningViewModelTest {
     fun `sans consentement rien n'est envoyé, et l'activer relance la recherche`() = scope.runTest {
         val vm = viewModel(geocoding = false)
         advanceUntilIdle()
-        vm.edit(Endpoint.END)
+        vm.edit(vm.last)
         vm.onQueryChange("saint-cloud")
         advanceUntilIdle()
         assertTrue(geocoder.queries.isEmpty())
@@ -299,7 +308,7 @@ class PlanningViewModelTest {
         val vm = viewModel()
         advanceUntilIdle()
         vm.onMapMoved(LatLon(45.76, 4.84))
-        vm.edit(Endpoint.START)
+        vm.edit(vm.first)
         vm.onQueryChange("bellecour")
         advanceUntilIdle()
         assertEquals(LatLon(45.76, 4.84), geocoder.near)
@@ -309,11 +318,11 @@ class PlanningViewModelTest {
     fun `choisir un lieu remplit le champ édité et replie le panneau`() = scope.runTest {
         val vm = viewModel()
         advanceUntilIdle()
-        vm.edit(Endpoint.END)
+        vm.edit(vm.last)
         vm.select(cloud)
         val s = vm.state.value
-        assertEquals(cloud, s.end)
-        assertNull(s.start)
+        assertEquals(cloud, s.stops.end.place)
+        assertNull(s.stops.start.place)
         assertNull(s.editing)
         assertEquals("", s.query)
     }
@@ -322,11 +331,11 @@ class PlanningViewModelTest {
     fun `inverser échange départ et arrivée`() = scope.runTest {
         val vm = viewModel()
         advanceUntilIdle()
-        vm.edit(Endpoint.START); vm.select(gare)
-        vm.edit(Endpoint.END); vm.select(cloud)
-        vm.swap()
-        assertEquals(cloud, vm.state.value.start)
-        assertEquals(gare, vm.state.value.end)
+        vm.edit(vm.first); vm.select(gare)
+        vm.edit(vm.last); vm.select(cloud)
+        vm.reverse()
+        assertEquals(cloud, vm.state.value.stops.start.place)
+        assertEquals(gare, vm.state.value.stops.end.place)
     }
 
     @Test
@@ -334,7 +343,7 @@ class PlanningViewModelTest {
         val vm = viewModel()
         geocoder.answer = { throw GeocodingException("503") }
         advanceUntilIdle()
-        vm.edit(Endpoint.START)
+        vm.edit(vm.first)
         vm.onQueryChange("rivoli")
         advanceUntilIdle()
         assertTrue(vm.state.value.search is SearchState.Failed)
@@ -344,9 +353,79 @@ class PlanningViewModelTest {
     fun `aucun résultat`() = scope.runTest {
         val vm = viewModel()
         advanceUntilIdle()
-        vm.edit(Endpoint.START)
+        vm.edit(vm.first)
         vm.onQueryChange("zzzzzz")
         advanceUntilIdle()
         assertEquals(SearchState.NoResult, vm.state.value.search)
+    }
+
+    @Test
+    fun `une étape ajoutée entre dans le calcul, abandonnée elle disparaît`() = scope.runTest {
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.choose(gare, cloud)
+        advanceUntilIdle()
+        val before = engine.requests.size
+        vm.addStep()
+        vm.cancelEdit()
+        advanceUntilIdle()
+        assertEquals(2, vm.state.value.stops.items.size)
+        assertEquals("une étape vide ne relance pas le calcul", before, engine.requests.size)
+
+        val tour = Place("Tour Eiffel", "", LatLon(48.8584, 2.2945))
+        vm.addStep()
+        vm.select(tour)
+        advanceUntilIdle()
+        assertEquals(listOf(gare, tour, cloud).map { it.position }, engine.requests.last().waypoints)
+        vm.moveStop(1, 0)
+        advanceUntilIdle()
+        assertEquals(listOf(tour, gare, cloud).map { it.position }, engine.requests.last().waypoints)
+    }
+
+    @Test
+    fun `placer un point au centre de la carte, sans l'envoyer au géocodeur`() = scope.runTest {
+        val vm = viewModel()
+        advanceUntilIdle()
+        val center = LatLon(48.85, 2.30)
+        vm.onMapMoved(center)
+        vm.edit(vm.first)
+        vm.startPicking()
+        assertNull(vm.state.value.editing)
+        assertEquals(vm.first, vm.state.value.picking)
+        vm.confirmPicking()
+        advanceUntilIdle()
+        assertNull(vm.state.value.picking)
+        assertEquals(center, vm.state.value.stops.start.place?.position)
+        assertTrue(geocoder.queries.isEmpty())
+    }
+
+    @Test
+    fun `déplacer un marqueur relance le calcul`() = scope.runTest {
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.choose(gare, cloud)
+        advanceUntilIdle()
+        val moved = LatLon(48.86, 2.21)
+        vm.moveMarker(vm.last, moved)
+        advanceUntilIdle()
+        assertEquals(listOf(gare.position, moved), engine.requests.last().waypoints)
+    }
+
+    @Test
+    fun `ma position remplit le champ, ou explique l'échec`() = scope.runTest {
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.edit(vm.first)
+        vm.useMyLocation()
+        advanceUntilIdle()
+        assertEquals(LocationState.Failed("désactivée"), vm.state.value.location)
+        assertEquals("le panneau reste ouvert", vm.first, vm.state.value.editing)
+
+        locate = { gare.position }
+        vm.useMyLocation()
+        advanceUntilIdle()
+        assertEquals(gare.position, vm.state.value.stops.start.place?.position)
+        assertNull(vm.state.value.editing)
+        assertEquals(LocationState.Idle, vm.state.value.location)
     }
 }

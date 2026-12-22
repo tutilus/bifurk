@@ -3,97 +3,245 @@ package fr.bifurk.ui.planning
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import fr.bifurk.model.Place
+import androidx.compose.ui.zIndex
 import fr.bifurk.ui.theme.BifurkIcons
 import fr.bifurk.ui.theme.BifurkTheme
 import fr.bifurk.ui.theme.BifurkType
+import kotlin.math.roundToInt
 
-/** Panneau replié : départ et arrivée, chacun ouvrable pour la recherche, et bouton « Inverser ». */
+private val RowHeight = 48.dp
+private val RowGap = 8.dp
+
+/** « Départ », « Étape 2 » ou « Arrivée ». */
+internal fun Stops.label(id: Long): String = when (role(id)) {
+    StopRole.START -> "Départ"
+    StopRole.STEP -> "Étape ${number(id)}"
+    StopRole.END -> "Arrivée"
+}
+
+/**
+ * Panneau replié : les points du trajet, chacun ouvrable pour la recherche. Dès qu'il y a une étape,
+ * chaque ligne se retire ou se déplace par sa poignée.
+ */
 @Composable
 fun WaypointPanel(
-    start: Place?,
-    end: Place?,
-    onEdit: (Endpoint) -> Unit,
-    onSwap: () -> Unit,
+    stops: Stops,
+    onEdit: (Long) -> Unit,
+    onAddStep: () -> Unit,
+    onRemove: (Long) -> Unit,
+    onMove: (Int, Int) -> Unit,
+    onReverse: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = BifurkTheme.colors
-    Row(
+    Column(
         modifier
             .fillMaxWidth()
             .background(c.surfaceRaised, MaterialTheme.shapes.large)
             .border(1.dp, c.line, MaterialTheme.shapes.large)
             .padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            WaypointRow(Endpoint.START, start, "Départ : adresse ou lieu") { onEdit(Endpoint.START) }
-            WaypointRow(Endpoint.END, end, "Arrivée : adresse ou lieu") { onEdit(Endpoint.END) }
-        }
-        Column {
-            IconButton(onClick = onOpenSettings, modifier = Modifier.size(48.dp)) {
-                Icon(BifurkIcons.Settings, contentDescription = "Réglages", tint = c.inkMuted)
+        Row {
+            StopList(stops, onEdit, onRemove, onMove, Modifier.weight(1f))
+            Column(verticalArrangement = Arrangement.spacedBy(RowGap)) {
+                IconButton(onClick = onOpenSettings, modifier = Modifier.size(48.dp)) {
+                    Icon(BifurkIcons.Settings, contentDescription = "Réglages", tint = c.inkMuted)
+                }
+                IconButton(onClick = onReverse, enabled = stops.items.any { it.place != null }, modifier = Modifier.size(48.dp)) {
+                    Icon(BifurkIcons.Swap, contentDescription = "Inverser le trajet", tint = c.inkMuted)
+                }
             }
-            IconButton(onClick = onSwap, enabled = start != null || end != null, modifier = Modifier.size(48.dp)) {
-                Icon(BifurkIcons.Swap, contentDescription = "Inverser départ et arrivée", tint = c.inkMuted)
+        }
+        if (stops.waypoints() != null && stops.canAdd) {
+            TextButton(onClick = onAddStep, modifier = Modifier.heightIn(min = 48.dp)) {
+                Icon(BifurkIcons.Add, contentDescription = null, modifier = Modifier.size(20.dp))
+                Text("Ajouter une étape", style = BifurkType.label, modifier = Modifier.padding(start = 8.dp))
             }
         }
     }
 }
 
 @Composable
-private fun WaypointRow(endpoint: Endpoint, place: Place?, hint: String, onClick: () -> Unit) {
+private fun StopList(
+    stops: Stops,
+    onEdit: (Long) -> Unit,
+    onRemove: (Long) -> Unit,
+    onMove: (Int, Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val pitch = with(LocalDensity.current) { (RowHeight + RowGap).toPx() }
+    val lastIndex = stops.items.lastIndex
+    var dragged by remember { mutableStateOf<Int?>(null) }
+    var offset by remember { mutableFloatStateOf(0f) }
+    val target = dragged?.let { (it + (offset / pitch).roundToInt()).coerceIn(0, lastIndex) }
+
+    // Trois lignes et demie visibles au plus : la demi-ligne montre que la liste défile.
+    Column(modifier.heightIn(max = (RowHeight + RowGap) * 3.5f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(RowGap)) {
+        stops.items.forEachIndexed { index, stop ->
+            key(stop.id) {
+                val from = dragged
+                // Les lignes traversées s'écartent pour montrer où la ligne tenue va se poser.
+                val shift = when {
+                    from == null || target == null -> 0f
+                    index == from -> offset
+                    index in (from + 1)..target -> -pitch
+                    index in target until from -> pitch
+                    else -> 0f
+                }
+                StopRow(
+                    stops = stops,
+                    index = index,
+                    onEdit = { onEdit(stop.id) },
+                    onRemove = { onRemove(stop.id) },
+                    onMove = onMove,
+                    onDragStart = { dragged = index; offset = 0f },
+                    onDrag = { offset += it },
+                    onDragEnd = { commit ->
+                        val start = dragged
+                        if (commit && start != null) onMove(start, (start + (offset / pitch).roundToInt()).coerceIn(0, lastIndex))
+                        dragged = null
+                        offset = 0f
+                    },
+                    modifier = Modifier.zIndex(if (index == from) 1f else 0f).graphicsLayer { translationY = shift },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StopRow(
+    stops: Stops,
+    index: Int,
+    onEdit: () -> Unit,
+    onRemove: () -> Unit,
+    onMove: (Int, Int) -> Unit,
+    onDragStart: () -> Unit,
+    onDrag: (Float) -> Unit,
+    onDragEnd: (commit: Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val c = BifurkTheme.colors
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        EndpointMark(endpoint, Modifier.padding(horizontal = 5.dp))
-        Box(
+    val stop = stops.items[index]
+    val label = stops.label(stop.id)
+    val editable = stops.items.size > 2
+    Row(modifier.height(RowHeight), verticalAlignment = Alignment.CenterVertically) {
+        StopMark(stops.role(stop.id), index)
+        Row(
             Modifier
                 .weight(1f)
-                .heightIn(min = 48.dp)
-                .background(c.surfaceSunken, MaterialTheme.shapes.medium)
-                .clickable(role = Role.Button, onClickLabel = "Modifier", onClick = onClick)
-                .padding(horizontal = 12.dp),
-            contentAlignment = Alignment.CenterStart,
+                .padding(start = 8.dp)
+                .height(RowHeight)
+                .background(c.surfaceSunken, MaterialTheme.shapes.medium),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = place?.title ?: hint,
-                style = BifurkType.body,
-                color = if (place != null) c.ink else c.inkMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height(RowHeight)
+                    .clickable(role = Role.Button, onClickLabel = "Modifier", onClick = onEdit)
+                    .semantics { contentDescription = "$label : ${stop.place?.title ?: "à choisir"}" }
+                    .padding(horizontal = 12.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Text(
+                    text = stop.place?.title ?: "$label : adresse ou lieu",
+                    style = BifurkType.body,
+                    color = if (stop.place != null) c.ink else c.inkMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (editable) {
+                IconButton(onClick = onRemove, modifier = Modifier.size(40.dp, 48.dp)) {
+                    Icon(BifurkIcons.Clear, contentDescription = "Retirer : $label", tint = c.inkMuted, modifier = Modifier.size(20.dp))
+                }
+            }
+        }
+        if (editable) {
+            val start by rememberUpdatedState(onDragStart)
+            val drag by rememberUpdatedState(onDrag)
+            val end by rememberUpdatedState(onDragEnd)
+            Box(
+                Modifier
+                    .size(40.dp, 48.dp)
+                    .pointerInput(stop.id) {
+                        detectVerticalDragGestures(
+                            onDragStart = { start() },
+                            onDragEnd = { end(true) },
+                            onDragCancel = { end(false) },
+                        ) { change, amount ->
+                            change.consume()
+                            drag(amount)
+                        }
+                    }
+                    // Même action sans glisser, pour les lecteurs d'écran.
+                    .semantics {
+                        contentDescription = "Déplacer : $label"
+                        customActions = listOfNotNull(
+                            CustomAccessibilityAction("Monter") { onMove(index, index - 1); true }.takeIf { index > 0 },
+                            CustomAccessibilityAction("Descendre") { onMove(index, index + 1); true }.takeIf { index < stops.items.lastIndex },
+                        )
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(BifurkIcons.Drag, contentDescription = null, tint = c.inkMuted)
+            }
         }
     }
 }
 
-/** Repère de la charte : disque `sapin` pour le départ, carré `brique` pour l'arrivée. */
+/** Repère de la charte : disque `sapin` (départ), disque `ink` numéroté (étape), carré `brique` (arrivée). */
 @Composable
-fun EndpointMark(endpoint: Endpoint, modifier: Modifier = Modifier) {
+fun StopMark(role: StopRole, number: Int, modifier: Modifier = Modifier) {
     val c = BifurkTheme.colors
-    val (color, shape) = when (endpoint) {
-        Endpoint.START -> c.sapin to CircleShape
-        Endpoint.END -> c.brique to RoundedCornerShape(3.dp)
+    Box(modifier.size(20.dp), contentAlignment = Alignment.Center) {
+        when (role) {
+            StopRole.START -> Box(Modifier.size(14.dp).background(c.sapin, CircleShape))
+            StopRole.END -> Box(Modifier.size(14.dp).background(c.brique, RoundedCornerShape(3.dp)))
+            StopRole.STEP -> Box(Modifier.size(20.dp).background(c.ink, CircleShape), contentAlignment = Alignment.Center) {
+                Text("$number", style = BifurkType.caption, color = c.surfaceRaised)
+            }
+        }
     }
-    Box(modifier.size(14.dp).background(color, shape))
 }

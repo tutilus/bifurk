@@ -64,6 +64,16 @@ tester ». Pour le serveur Docker local depuis l'émulateur : bouton « Serveur 
 Le serveur doit avoir les profils de Bifurk ([`profiles/`](profiles/README.md)) : un serveur BRouter
 standard ne suffit pas.
 
+## Saisir un trajet
+
+- Toucher le départ ou l'arrivée : recherche d'adresse, « Ma position » ou « Choisir sur la carte ».
+- « Ajouter une étape », ou appui long sur la carte. Dix points au plus.
+- Avec au moins une étape : croix pour retirer un point, poignée pour changer l'ordre.
+- Glisser un marqueur sur la carte pour le déplacer.
+
+« Ma position » demande l'autorisation de localisation d'Android. La position n'est envoyée qu'à votre
+serveur de routage, comme point du trajet.
+
 ## Limites connues
 
 - Les trois variantes sont calculées pour un vélo de ville (choix du vélo : tâche 2.2).

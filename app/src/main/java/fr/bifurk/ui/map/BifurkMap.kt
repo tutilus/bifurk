@@ -1,5 +1,6 @@
 package fr.bifurk.ui.map
 
+import android.view.ViewConfiguration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -57,6 +58,7 @@ private fun corners(points: List<LatLon>): List<LatLon> = if (points.isEmpty()) 
 }
 
 private fun LatLon.toLatLng() = LatLng(lat, lon)
+private fun LatLng.toLatLon() = LatLon(latitude, longitude)
 
 /**
  * Carte MapLibre intégrée à Compose. Le cycle de vie de la MapView suit celui de l'écran.
@@ -66,7 +68,9 @@ private fun LatLon.toLatLng() = LatLng(lat, lon)
  * @param route tracé calculé, par portions de couleur (vide s'il n'y en a pas) ; la caméra se cadre sur l'ensemble des tracés ;
  * @param otherRoutes variantes non sélectionnées, en gris ; [onRouteTap] reçoit l'identifiant de celle touchée ;
  * @param topInset hauteur masquée par le panneau du haut, évitée lors du cadrage ;
- * @param onCameraIdle centre de la carte après chaque déplacement (oriente la recherche d'adresse).
+ * @param onCenterChange centre de la carte à chaque déplacement (recherche d'adresse, choix d'un point) ;
+ * @param onLongPress appui long sur la carte ;
+ * @param onMarkerMoved marqueur déposé ailleurs, après un glisser-déposer.
  */
 @Composable
 fun BifurkMap(
@@ -78,7 +82,9 @@ fun BifurkMap(
     onRouteTap: (String) -> Unit = {},
     topInset: Dp = 0.dp,
     bottomInset: Dp = 0.dp,
-    onCameraIdle: (LatLon) -> Unit = {},
+    onCenterChange: (LatLon) -> Unit = {},
+    onLongPress: (LatLon) -> Unit = {},
+    onMarkerMoved: (Long, LatLon) -> Unit = { _, _ -> },
     initialCenter: LatLng = LatLng(48.8566, 2.3522),
     initialZoom: Double = 11.0,
 ) {
@@ -86,7 +92,10 @@ fun BifurkMap(
     val density = LocalDensity.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val colors = BifurkTheme.colors
-    val currentOnCameraIdle by rememberUpdatedState(onCameraIdle)
+    val currentOnCenterChange by rememberUpdatedState(onCenterChange)
+    val currentOnLongPress by rememberUpdatedState(onLongPress)
+    val currentOnMarkerMoved by rememberUpdatedState(onMarkerMoved)
+    val currentMarkers by rememberUpdatedState(markers)
     val currentOnRouteTap by rememberUpdatedState(onRouteTap)
     val currentTopInset by rememberUpdatedState(topInset)
     val currentBottomInset by rememberUpdatedState(bottomInset)
@@ -105,9 +114,22 @@ fun BifurkMap(
                     id?.let(currentOnRouteTap)
                     id != null
                 }
-                map.addOnCameraIdleListener {
-                    map.cameraPosition.target?.let { currentOnCameraIdle(LatLon(it.latitude, it.longitude)) }
+                map.addOnMapLongClickListener { position ->
+                    currentOnLongPress(position.toLatLon())
+                    true
                 }
+                map.addOnCameraMoveListener { map.cameraPosition.target?.let { currentOnCenterChange(it.toLatLon()) } }
+                map.addOnCameraIdleListener { map.cameraPosition.target?.let { currentOnCenterChange(it.toLatLon()) } }
+                setOnTouchListener(
+                    MarkerDrag(
+                        map = map,
+                        radius = 24 * density.density,
+                        slop = ViewConfiguration.get(context).scaledTouchSlop,
+                        markers = { currentMarkers },
+                        onPreview = { style?.showMarkers(it) },
+                        onDrop = { id, position -> currentOnMarkerMoved(id, position) },
+                    ),
+                )
             }
         }
     }

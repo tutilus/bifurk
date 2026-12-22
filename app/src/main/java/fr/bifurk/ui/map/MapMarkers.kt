@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.Typeface
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import fr.bifurk.model.LatLon
@@ -21,10 +22,16 @@ import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
+import kotlin.math.hypot
 
-enum class MarkerKind(val image: String) { START("marker-start"), END("marker-end") }
+enum class MarkerKind { START, STEP, END }
 
-data class MapMarker(val position: LatLon, val kind: MarkerKind)
+/** @property number numéro affiché sur une étape ([MarkerKind.STEP]), de 1 à [MAX_STEP_NUMBER]. */
+data class MapMarker(val id: Long, val position: LatLon, val kind: MarkerKind, val number: Int = 0) {
+    internal val image get() = if (kind == MarkerKind.STEP) "marker-step-$number" else "marker-${kind.name.lowercase()}"
+}
+
+internal const val MAX_STEP_NUMBER = 8
 
 /** Portion de tracé d'une seule couleur. */
 data class RouteLine(val points: List<LatLon>, val color: Color)
@@ -104,8 +111,10 @@ private fun List<LatLon>.toLineString() = LineString.fromLngLats(map { Point.fro
 
 /** Ajoute au style les images, la source et la couche des marqueurs (à refaire à chaque style). */
 internal fun Style.installMarkers(colors: BifurkColors, density: Float) {
-    addImage(MarkerKind.START.image, markerBitmap(colors, density, round = true))
-    addImage(MarkerKind.END.image, markerBitmap(colors, density, round = false))
+    val origin = LatLon(0.0, 0.0)
+    val markers = listOf(MapMarker(0, origin, MarkerKind.START), MapMarker(0, origin, MarkerKind.END)) +
+        (1..MAX_STEP_NUMBER).map { MapMarker(0, origin, MarkerKind.STEP, it) }
+    markers.forEach { addImage(it.image, markerBitmap(colors, density, it)) }
     addSource(GeoJsonSource(SOURCE))
     addLayer(
         SymbolLayer(LAYER, SOURCE).withProperties(
@@ -119,29 +128,47 @@ internal fun Style.installMarkers(colors: BifurkColors, density: Float) {
 internal fun Style.showMarkers(markers: List<MapMarker>) {
     val features = markers.map { m ->
         Feature.fromGeometry(Point.fromLngLat(m.position.lon, m.position.lat)).apply {
-            addStringProperty(KIND, m.kind.image)
+            addStringProperty(KIND, m.image)
         }
     }
     getSourceAs<GeoJsonSource>(SOURCE)?.setGeoJson(FeatureCollection.fromFeatures(features))
 }
 
+/** Marqueur dont le centre est à moins de [radius] pixels du point ([x], [y]) de l'écran. */
+internal fun MapLibreMap.markerAt(markers: List<MapMarker>, x: Float, y: Float, radius: Float): MapMarker? = markers
+    .map { it to projection.toScreenLocation(LatLng(it.position.lat, it.position.lon)) }
+    .map { (m, p) -> m to hypot(p.x - x, p.y - y) }
+    .filter { it.second <= radius }
+    .minByOrNull { it.second }?.first
+
 /**
- * Marqueurs de la charte : disque `sapin` (départ) ou carré arrondi `brique` (arrivée),
- * entourés d'un liseré `route-casing` de 3 dp.
+ * Marqueurs de la charte, entourés d'un liseré `route-casing` de 3 dp : disque `sapin` (départ),
+ * disque `ink` numéroté (étape), carré arrondi `brique` (arrivée).
  */
-private fun markerBitmap(colors: BifurkColors, density: Float, round: Boolean): Bitmap {
+private fun markerBitmap(colors: BifurkColors, density: Float, marker: MapMarker): Bitmap {
     val size = (26 * density).toInt()
     val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    val outer = RectF(0f, 0f, size.toFloat(), size.toFloat())
     val casing = 3 * density
-    val inner = RectF(casing, casing, size - casing, size - casing)
-    fun draw(rect: RectF, color: Int, radius: Float) {
+    fun draw(inset: Float, color: Int, radius: Float) {
         paint.color = color
-        if (round) canvas.drawOval(rect, paint) else canvas.drawRoundRect(rect, radius, radius, paint)
+        val rect = RectF(inset, inset, size - inset, size - inset)
+        if (marker.kind == MarkerKind.END) canvas.drawRoundRect(rect, radius, radius, paint) else canvas.drawOval(rect, paint)
     }
-    draw(outer, colors.routeCasing.toArgb(), 8 * density)
-    draw(inner, (if (round) colors.sapin else colors.brique).toArgb(), 6 * density)
+    val fill = when (marker.kind) {
+        MarkerKind.START -> colors.sapin
+        MarkerKind.STEP -> colors.ink
+        MarkerKind.END -> colors.brique
+    }
+    draw(0f, colors.routeCasing.toArgb(), 8 * density)
+    draw(casing, fill.toArgb(), 6 * density)
+    if (marker.kind == MarkerKind.STEP) {
+        paint.color = colors.surfaceRaised.toArgb()
+        paint.textSize = 13 * density
+        paint.typeface = Typeface.DEFAULT_BOLD
+        paint.textAlign = Paint.Align.CENTER
+        canvas.drawText("${marker.number}", size / 2f, size / 2f - (paint.ascent() + paint.descent()) / 2, paint)
+    }
     return bitmap
 }

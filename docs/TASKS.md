@@ -33,7 +33,7 @@ d'API peut l'utiliser (voir ARCHITECTURE §4, « Accès au serveur »).
 - Tests : classification (au moins 30 cas de tags), dénivelé (profils synthétiques), durée, conversion GeoJSON, ViewModel avec un faux moteur.
 
 ## Jalon 2 : compléter la planification
-- 2.1 Étapes intermédiaires (ajout, suppression, réordonnancement), appui sur la carte et glisser-déposer, position actuelle.
+- 2.1 ✅ Étapes intermédiaires (ajout, suppression, réordonnancement), appui sur la carte et glisser-déposer, position actuelle.
 - 2.2 Choix du type de vélo (ville, route, gravel/VTT, électrique), mémorisé.
 - 2.3 Profil altimétrique interactif, synchronisé avec la carte, et coloration selon la pente.
 - 2.4 Sauvegarde des trajets dans Room, liste des trajets, cache des résultats.
@@ -46,7 +46,7 @@ d'API peut l'utiliser (voir ARCHITECTURE §4, « Accès au serveur »).
 - 4.1 Intégration de BRouter embarqué, `SegmentStore`, écran Régions (téléchargement d'une ou deux tuiles).
 - 4.2 `RoutingEngineSelector` (serveur, ou embarqué en secours).
 
-## Jalon 5 : déploiement sur le VPS
+## Jalon 5 : déploiement sur le VPS (après l'application mobile, décidé le 2026-12-22)
 - 5.1 Labels Traefik : HTTPS, **toute requête sans clé valide refusée** (y compris `/brouter/profile`), limite de débit, aucun port publié ; cron hebdomadaire, `server/README.md` (générer et changer la clé).
   (Ce jalon peut être avancé dès que le jalon 1 fonctionne en local.)
 

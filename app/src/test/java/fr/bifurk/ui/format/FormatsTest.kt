@@ -24,6 +24,9 @@ class FormatsTest {
     }
 
     @Test
+    fun position() = assertEquals("48.8443, -2.3733", formatPosition(fr.bifurk.model.LatLon(48.84431, -2.37329)))
+
+    @Test
     fun durées() {
         assertEquals("1${nb}min", formatDuration(10))
         assertEquals("4${nb}min", formatDuration(269))
