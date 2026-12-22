@@ -178,8 +178,9 @@ profiles/
   catalog.json            # variantes (ordre, libellé, fichier .brf) et réglages de coût par vélo
   bikes.json              # types de vélo, vélo par défaut, vitesses et effet de la pente (durée)
   safe.brf                # un profil BRouter par variante, paramétré par des variables
+  balanced.brf
   short.brf
-  touristic.brf
+  touristic.brf           # hors catalogue pour l'instant
 ```
 
 Chaque `.brf` déclare ses variables avec `assign … # %var% | description` ; `ProfileCatalog` réunit
@@ -196,7 +197,10 @@ Contenu des profils (tâche 1.5), dont les règles d'accès viennent de `trekkin
   `trunk` sans piste et `motorway` interdits.
 - **short** : coût proche de la distance ; les accès interdits et les contresens restent exclus ou
   très pénalisés.
-- **touristic** : itinéraires balisés (`route_bicycle_icn/ncn/rcn`), voies vertes, proximité de l'eau
+- **balanced** (« Optimisée », 2026-12-22) : équilibre entre les deux ; accepte rues et petites routes
+  sans aménagement si le trajet raccourcit, évite le trafic et les routes à plus de 50 km/h.
+- **touristic** (hors catalogue depuis le 2026-12-22, gardé pour plus tard : sécurité et agrément
+  maximaux, au détriment de la distance) : itinéraires balisés (`route_bicycle_icn/ncn/rcn`), voies vertes, proximité de l'eau
   ou de la forêt (`estimated_river_class`, `estimated_forest_class`, présents dans les segments
   de brouter.de), et pénalité sur le trafic.
 - Les bandes et pistes sont lues **dans le sens de parcours** (`cycleway:left/right`).
@@ -240,13 +244,15 @@ embarqué et remplaçable. Elles sont **ordonnées et la première qui correspon
 |---|---|---|
 | **Voies cyclables** | Voie verte, piste, bande (quelle que soit la vitesse de la route) ou voie partagée | oui |
 | **Hors chaussée** | Chemin ou voie piétonne | oui |
-| **Faible circulation** | Sans aménagement, pas plus de 50 km/h connus, et : `residential`, `service`, `unclassified`, ou trafic estimé de 1 à 3 | non |
+| **Faible circulation** | Sans aménagement, pas plus de 50 km/h connus, et : `residential`, `service`, `unclassified`, ou trafic estimé de 1 à 3 | oui |
 | **Autres voies** | Plus de 50 km/h, ou trafic estimé de 4 à 7 | non |
 
 - Le trafic est `estimated_traffic_class` (1 à 7), calculé par BRouter pour `tertiary`, `secondary` et
   `primary` ; les routes plus petites n'en ont pas. Un boulevard chargé limité à 30 est donc en « autres
   voies », et une petite route de campagne sans limitation indiquée en « faible circulation ».
-- Les catégories comptées dans le « % sécurisé » sont un paramètre (`safeCategories`).
+- Les catégories comptées dans le « % sécurisé » sont un paramètre (`safeCategories`). La faible
+  circulation y est depuis l'essai Cercy-la-Tour – Bourbon-Lancy (2026-12-22) : sur un tracé de même
+  longueur, geovelo.app annonce 80 %, nos voies cyclables et petites routes calmes font 79 %.
 - `safe.brf` fait passer le hors chaussée après tous les aménagements cyclables. Un trottoir interdit
   aux vélos garde la forte pénalité « vélo poussé ».
 - Ces catégories qualifient des tronçons ; ce ne sont pas des variantes d'itinéraire.

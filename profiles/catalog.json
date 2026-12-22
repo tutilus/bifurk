@@ -2,8 +2,8 @@
   "version": 1,
   "variants": [
     { "id": "SAFE", "label": "Sécurisée", "brf": "safe.brf" },
-    { "id": "SHORT", "label": "Courte", "brf": "short.brf" },
-    { "id": "TOURISTIC", "label": "Touristique", "brf": "touristic.brf" }
+    { "id": "BALANCED", "label": "Optimisée", "brf": "balanced.brf" },
+    { "id": "SHORT", "label": "Courte", "brf": "short.brf" }
   ],
   "bikeOverrides": {
     "CLASSIC": {},

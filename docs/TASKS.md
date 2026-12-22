@@ -40,6 +40,9 @@ d'API peut l'utiliser (voir ARCHITECTURE §4, « Accès au serveur »).
 - 2.3 Profil altimétrique interactif, synchronisé avec la carte, et coloration selon la pente.
 - 2.4 Sauvegarde des trajets dans Room, liste des trajets, cache des résultats.
 
+- 2.2 ter ✅ Variante « Optimisée » à la place de « Touristique » ; faible circulation comptée comme sûre.
+- Plus tard : variante « Touristique » (`touristic.brf` est prêt, à remettre dans `catalog.json`).
+
 ## Jalon 3 : export GPX
 - 3.1 `GpxWriter` (trk + wpt, options rte et simplification), export par SAF et partage. Tests XSD.
 - 3.2 **Test sur le Bryton S800** avec vous.

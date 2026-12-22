@@ -20,7 +20,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -43,8 +45,9 @@ fun PlanningScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val density = LocalDensity.current
     val colors = BifurkTheme.colors
-    var panelHeight by remember { mutableStateOf(0.dp) }
-    var cardHeight by remember { mutableStateOf(0.dp) }
+    // Mesurées depuis les bords de la carte, barres système et marges comprises.
+    var topInset by remember { mutableStateOf(0.dp) }
+    var bottomInset by remember { mutableStateOf(0.dp) }
 
     BackHandler(enabled = state.editing != null) { viewModel.cancelEdit() }
     BackHandler(enabled = state.picking != null) { viewModel.cancelPicking() }
@@ -76,8 +79,8 @@ fun PlanningScreen(
             route = route,
             otherRoutes = others,
             onRouteTap = viewModel::selectVariant,
-            topInset = panelHeight,
-            bottomInset = cardHeight,
+            topInset = topInset,
+            bottomInset = bottomInset,
             onCenterChange = viewModel::onMapMoved,
             onLongPress = { if (state.picking == null) viewModel.addFromMap(it) },
             onMarkerMoved = viewModel::moveMarker,
@@ -102,7 +105,7 @@ fun PlanningScreen(
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
                     .padding(start = 16.dp, end = 16.dp, bottom = 32.dp)
                     .heightIn(max = maxCardHeight)
-                    .onSizeChanged { cardHeight = with(density) { it.height.toDp() } },
+                    .onGloballyPositioned { bottomInset = with(density) { (it.parentHeight() - it.boundsInParent().top).toDp() } },
             )
         }
         val editing = state.editing
@@ -144,11 +147,13 @@ fun PlanningScreen(
                 onMove = viewModel::moveStop,
                 onReverse = viewModel::reverse,
                 onOpenSettings = onOpenSettings,
-                modifier = panelModifier.onSizeChanged { panelHeight = with(density) { it.height.toDp() } },
+                modifier = panelModifier.onGloballyPositioned { topInset = with(density) { it.boundsInParent().bottom.toDp() } },
             )
         }
     }
 }
+
+private fun LayoutCoordinates.parentHeight() = parentLayoutCoordinates?.size?.height ?: 0
 
 private val StopRole.marker
     get() = when (this) {

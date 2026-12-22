@@ -38,7 +38,7 @@
     ]
   },
   "safety": {
-    "safeCategories": ["CYCLING", "OFF_ROAD"],
+    "safeCategories": ["CYCLING", "OFF_ROAD", "QUIET"],
     "default": "OTHER",
     "rules": [
       { "category": "CYCLING", "name": "aménagement cyclable",

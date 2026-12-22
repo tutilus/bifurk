@@ -67,7 +67,7 @@ private fun LatLng.toLatLon() = LatLon(latitude, longitude)
  * @param markers départ et arrivée ; la caméra se cadre dessus quand ils changent ;
  * @param route tracé calculé, par portions de couleur (vide s'il n'y en a pas) ; la caméra se cadre sur l'ensemble des tracés ;
  * @param otherRoutes variantes non sélectionnées, en gris ; [onRouteTap] reçoit l'identifiant de celle touchée ;
- * @param topInset hauteur masquée par le panneau du haut, évitée lors du cadrage ;
+ * @param topInset,bottomInset hauteurs masquées par les panneaux depuis chaque bord, évitées lors du cadrage ;
  * @param onCenterChange centre de la carte à chaque déplacement (recherche d'adresse, choix d'un point) ;
  * @param onLongPress appui long sur la carte ;
  * @param onMarkerMoved marqueur déposé ailleurs, après un glisser-déposer.
@@ -164,7 +164,9 @@ fun BifurkMap(
     val frame = remember(route, otherRoutes, markers) {
         corners(route.flatMap { it.points } + otherRoutes.flatMap { it.points } + markers.map { it.position })
     }
-    LaunchedEffect(frame) {
+    // Refait aussi quand une variante de plus arrive : la fiche grandit, même si les tracés tiennent
+    // dans le même cadre.
+    LaunchedEffect(frame, otherRoutes.size) {
         if (frame.isEmpty()) return@LaunchedEffect
         // Laisse la fiche du bas prendre sa nouvelle hauteur, pour ne pas cadrer dessous.
         delay(150)
@@ -172,7 +174,7 @@ fun BifurkMap(
         mapView.getMapAsync { map ->
             val update = if (frame.size >= 2) {
                 val bounds = LatLngBounds.Builder().apply { frame.forEach { include(it.toLatLng()) } }.build()
-                CameraUpdateFactory.newLatLngBounds(bounds, px(48.dp), px(currentTopInset + 48.dp), px(48.dp), px(currentBottomInset + 64.dp))
+                CameraUpdateFactory.newLatLngBounds(bounds, px(40.dp), px(currentTopInset + 28.dp), px(40.dp), px(currentBottomInset + 28.dp))
             } else {
                 CameraUpdateFactory.newLatLngZoom(frame.first().toLatLng(), 15.0)
             }

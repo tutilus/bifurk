@@ -1,7 +1,7 @@
 # Bifurk
 
-Application Android de planification d'itinéraires à vélo : plusieurs variantes (sécurisée, courte,
-touristique) comparées par durée, distance, dénivelé et part de voies cyclables, avec export GPX.
+Application Android de planification d'itinéraires à vélo : plusieurs variantes (sécurisée,
+optimisée, courte) comparées par durée, distance, dénivelé et part de voies cyclables, avec export GPX.
 
 Documentation : [architecture](docs/ARCHITECTURE.md) · [ADR routage](docs/adr/0001-routing.md) ·
 [tâches](docs/TASKS.md) · [charte graphique](docs/design/README.md).

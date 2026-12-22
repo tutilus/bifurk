@@ -124,12 +124,12 @@ class SegmentClassifierTest {
     }
 
     @Test
-    fun `part sécurisée, aménagements et hors chaussée`() {
+    fun `part sécurisée, tout sauf les autres voies`() {
         fun way(m: Int, tags: String) = WaySpan(0, 1, m, BRouterGeoJson.parseTags(tags), false)
         val c = classifier.classify(
             listOf(way(400, "highway=cycleway"), way(200, "highway=path"), way(300, "highway=residential"), way(100, "highway=secondary")),
         )
-        assertEquals(0.6, c.safeRatio!!, 1e-9)
+        assertEquals(0.9, c.safeRatio!!, 1e-9)
         assertEquals(0.3, c.share(QUIET), 1e-9)
         assertEquals(1.0, SafetyClass.entries.sumOf { c.share(it) }, 1e-9)
         assertEquals(1.0, WayType.entries.sumOf { c.share(it) }, 1e-9)

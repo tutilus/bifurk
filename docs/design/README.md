@@ -19,7 +19,7 @@ Bifurk planifie des trajets à vélo et les compare par sécurité, durée, dist
 - Vouvoiement, phrases courtes, verbe d'action en premier sur les boutons : « Calculer », « Exporter en GPX », « Inverser ».
 - Pas de point d'exclamation, pas d'emoji, pas de superlatif. On informe, on ne vend pas : « 78 % sur voies cyclables », pas « Super sécurisé ».
 - Nombres au format français : virgule décimale et espace insécable avant l'unité et le pourcentage (« 12,4 km », « 78 % », « D+ 84 m »). Durées en « 52 min » puis « 1 h 05 ».
-- Noms des variantes : **Sécurisé**, **Court**, **Touristique**. Sécurité : **Voies cyclables**, **Hors chaussée**, **Faible circulation**, **Autres voies**. Types : **Voie verte**, **Piste cyclable**, **Bande cyclable**, **Voie partagée**, **Route**, **Chemin**, **Voie piétonne**.
+- Noms des variantes : **Sécurisée**, **Optimisée**, **Courte**. Sécurité : **Voies cyclables**, **Hors chaussée**, **Faible circulation**, **Autres voies**. Types : **Voie verte**, **Piste cyclable**, **Bande cyclable**, **Voie partagée**, **Route**, **Chemin**, **Voie piétonne**.
 - Majuscule en début de libellé seulement (« Choisir sur la carte »).
 
 ## Couleurs

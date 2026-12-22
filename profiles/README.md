@@ -8,8 +8,9 @@ et `.brf` copiés dans les assets, sous `profiles/`, au moment du build).
 | `catalog.json` | Variantes proposées (ordre d'affichage, libellé, fichier `.brf`) et réglages par type de vélo |
 | `bikes.json` | Types de vélo, vélo par défaut, vitesses et effet de la pente (durée calculée par l'application) |
 | `safe.brf` | « Sécurisée » : pistes, voies vertes et rues apaisées ; grands axes en dernier recours |
+| `balanced.brf` | « Optimisée » : équilibre entre distance et sécurité |
 | `short.brf` | « Courte » : la distance presque seule |
-| `touristic.brf` | « Touristique » : itinéraires balisés, voies vertes, eau et forêts, peu de trafic |
+| `touristic.brf` | Hors catalogue pour l'instant. « Touristique » : itinéraires balisés, voies vertes, eau et forêts, peu de trafic |
 | `LICENSE-brouter.txt` | Licence MIT de BRouter, dont viennent les règles d'accès |
 
 ## Modifier ou ajouter un profil
@@ -24,5 +25,5 @@ et `.brf` copiés dans les assets, sous `profiles/`, au moment du build).
 Le coût par mètre vaut 1 pour une voie idéale : un facteur 4 veut dire qu'un détour quatre fois plus
 long est accepté pour éviter la voie. Il ne doit jamais être inférieur à 1.
 
-Les blocs « Droit de passage » et « Aménagements cyclables » sont identiques dans les trois fichiers
-(BRouter n'a pas d'inclusion) : toute correction est à reporter dans les trois.
+Les blocs « Droit de passage » et « Aménagements cyclables » sont identiques dans tous les fichiers
+(BRouter n'a pas d'inclusion) : toute correction est à reporter partout.

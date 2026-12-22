@@ -8,7 +8,7 @@ enum class SafetyClass(val label: String) {
     /** Chemin ou trottoir : sans voitures, mais sans aménagement cyclable. Compte comme sécurisé. */
     OFF_ROAD("Hors chaussée"),
 
-    /** Rue ou petite route peu circulée, à 50 km/h ou moins (ou sans limitation indiquée). */
+    /** Rue ou petite route peu circulée, à 50 km/h ou moins (ou sans limitation indiquée). Compte comme sécurisé. */
     QUIET("Faible circulation"),
     OTHER("Autres voies"),
 }

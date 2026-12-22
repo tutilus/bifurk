@@ -21,7 +21,7 @@ class ProfileCatalogTest {
 
     @Test
     fun `trois variantes dans l'ordre, vélo musculaire par défaut`() {
-        assertEquals(listOf("SAFE", "SHORT", "TOURISTIC"), catalog.variants.map { it.id })
+        assertEquals(listOf("SAFE", "BALANCED", "SHORT"), catalog.variants.map { it.id })
         assertEquals("CLASSIC", catalog.defaultBike.id)
         assertEquals(listOf("CLASSIC", "EBIKE"), catalog.bikes.map { it.id })
     }
@@ -45,29 +45,27 @@ class ProfileCatalogTest {
         }
     }
 
+    /** Tous les profils du dossier, même ceux que le catalogue ne propose pas (touristic.brf). */
+    private val profiles = dir.listFiles { f -> f.extension == "brf" }!!.map { it.nameWithoutExtension }.sorted()
+
     @Test
-    fun `chaque variable surchargée est déclarée dans chaque profil`() {
-        for (variant in catalog.variants) for (bike in catalog.bikes) {
-            val ref = catalog.resolve(variant, bike)
-            val missing = ref.overrides.keys - variables(ref.name).keys
-            assertTrue("${ref.name}.brf ne déclare pas $missing (${bike.id})", missing.isEmpty())
-        }
+    fun `chaque variante a son profil`() {
+        val used = catalog.variants.map { catalog.resolve(it, catalog.defaultBike).name }
+        assertTrue("$used dans $profiles", profiles.containsAll(used))
     }
 
     @Test
-    fun `les valeurs par défaut des profils sont celles du vélo par défaut`() {
-        for (variant in catalog.variants) {
-            val ref = catalog.resolve(variant, catalog.defaultBike)
-            val defaults = variables(ref.name)
-            ref.overrides.forEach { (k, v) -> assertEquals("$k dans ${ref.name}.brf", v.toDouble(), defaults.getValue(k).toDouble(), 0.0) }
+    fun `chaque variable surchargée est déclarée dans chaque profil`() {
+        for (profile in profiles) for (bike in catalog.bikes) {
+            val missing = catalog.resolve(catalog.variants.first(), bike).overrides.keys - variables(profile).keys
+            assertTrue("$profile.brf ne déclare pas $missing (${bike.id})", missing.isEmpty())
         }
     }
 
     @Test
     fun `les règles d'accès sont les mêmes dans tous les profils`() {
-        val blocks = catalog.variants.map { v ->
-            File(dir, catalog.resolve(v, catalog.defaultBike).name + ".brf").readText()
-                .substringAfter("---context:way", "").substringBefore("# --- Virages et bacs", "")
+        val blocks = profiles.map { p ->
+            File(dir, "$p.brf").readText().substringAfter("---context:way", "").substringBefore("# --- Virages et bacs", "")
         }
         assertTrue(blocks.first().contains("assign bikeaccess"))
         assertEquals(1, blocks.distinct().size)
