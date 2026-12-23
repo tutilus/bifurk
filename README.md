@@ -1,4 +1,8 @@
-# Bifurk
+<h1 align="center">Bifurk</h1>
+
+<p align="center">
+  <img src="docs/design/logo/bifurk-icon.svg" alt="Logo de Bifurk : un chemin qui bifurque" width="128">
+</p>
 
 Application Android de planification d'itinéraires à vélo : plusieurs variantes (sécurisée,
 optimisée, courte) comparées par durée, distance, dénivelé et part de voies cyclables, avec export GPX.
