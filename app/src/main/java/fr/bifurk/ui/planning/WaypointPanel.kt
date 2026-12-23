@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,7 +22,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -32,11 +32,15 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -60,8 +64,8 @@ internal fun Stops.label(id: Long): String = when (role(id)) {
 }
 
 /**
- * Panneau replié : les points du trajet, chacun ouvrable pour la recherche. Dès qu'il y a une étape,
- * chaque ligne se retire ou se déplace par sa poignée.
+ * Saisie ouverte : les points du trajet, chacun ouvrable pour la recherche, puis les actions en icônes.
+ * Dès qu'il y a une étape, chaque ligne se retire ou se déplace par sa poignée.
  */
 @Composable
 fun WaypointPanel(
@@ -76,6 +80,7 @@ fun WaypointPanel(
     onReverse: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenTrips: () -> Unit,
+    onCollapse: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = BifurkTheme.colors
@@ -84,36 +89,82 @@ fun WaypointPanel(
             .fillMaxWidth()
             .background(c.surfaceRaised, MaterialTheme.shapes.large)
             .border(1.dp, c.line, MaterialTheme.shapes.large)
-            .padding(12.dp),
+            .padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Row {
-            StopList(stops, onEdit, onRemove, onMove, Modifier.weight(1f))
-            Column(verticalArrangement = Arrangement.spacedBy(RowGap)) {
-                IconButton(onClick = onOpenSettings, modifier = Modifier.size(48.dp)) {
-                    Icon(BifurkIcons.Settings, contentDescription = "Réglages", tint = c.inkMuted)
+        StopList(stops, onEdit, onRemove, onMove, Modifier.fillMaxWidth())
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            PanelIcon(BifurkIcons.ChevronLeft, "Réduire la saisie", onCollapse, tint = c.ink)
+            PanelIcon(BifurkIcons.Add, "Ajouter une étape", onAddStep, enabled = stops.waypoints() != null && stops.canAdd)
+            PanelIcon(BifurkIcons.Swap, "Inverser le trajet", onReverse, enabled = stops.items.any { it.place != null })
+            if (bike != null) BikePicker(bikes, bike, onBike)
+            PanelIcon(BifurkIcons.Bookmark, "Mes trajets", onOpenTrips)
+            PanelIcon(BifurkIcons.Settings, "Réglages", onOpenSettings)
+        }
+    }
+}
+
+/** Saisie réduite : une colonne d'icônes au bord de la carte. */
+@Composable
+fun WaypointRail(
+    stops: Stops,
+    bikes: List<BikeType>,
+    bike: BikeType?,
+    onBike: (BikeType) -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenTrips: () -> Unit,
+    onExpand: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val c = BifurkTheme.colors
+    Column(
+        modifier
+            .background(c.surfaceRaised, MaterialTheme.shapes.large)
+            .border(1.dp, c.line, MaterialTheme.shapes.large)
+            .padding(3.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        PanelIcon(BifurkIcons.ChevronRight, "Ouvrir la saisie", onExpand, tint = c.ink)
+        Column(
+            Modifier
+                .width(48.dp)
+                .clip(MaterialTheme.shapes.medium)
+                .clickable(role = Role.Button, onClickLabel = "Modifier", onClick = onExpand)
+                .clearAndSetSemantics {
+                    contentDescription = "Trajet : " + stops.items.joinToString(", ") { it.place?.title ?: "à choisir" }
                 }
-                IconButton(onClick = onReverse, enabled = stops.items.any { it.place != null }, modifier = Modifier.size(48.dp)) {
-                    Icon(BifurkIcons.Swap, contentDescription = "Inverser le trajet", tint = c.inkMuted)
+                .padding(vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            railMarks(stops.items.size).forEach { index ->
+                if (index == null) {
+                    Text("…", style = BifurkType.caption, color = c.inkMuted)
+                } else {
+                    StopMark(stops.role(stops.items[index].id), index)
                 }
             }
         }
-        Row(Modifier.fillMaxWidth()) {
-            Box(Modifier.weight(1f)) {
-                if (bike != null) BikePicker(bikes, bike, onBike)
-            }
-            if (stops.waypoints() != null && stops.canAdd) {
-                TextButton(
-                    onClick = onAddStep,
-                    modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Ajouter une étape" },
-                ) {
-                    Icon(BifurkIcons.Add, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Text("Étape", style = BifurkType.label, modifier = Modifier.padding(start = 8.dp))
-                }
-            }
-            IconButton(onClick = onOpenTrips, modifier = Modifier.size(48.dp)) {
-                Icon(BifurkIcons.Bookmark, contentDescription = "Mes trajets", tint = c.inkMuted)
-            }
-        }
+        if (bike != null) BikePicker(bikes, bike, onBike)
+        PanelIcon(BifurkIcons.Bookmark, "Mes trajets", onOpenTrips)
+        PanelIcon(BifurkIcons.Settings, "Réglages", onOpenSettings)
+    }
+}
+
+/** Points montrés dans la colonne réduite ; au-delà de cinq, `null` remplace ceux du milieu. */
+internal fun railMarks(count: Int): List<Int?> =
+    if (count <= 5) (0 until count).toList() else listOf(0, 1, null, count - 2, count - 1)
+
+@Composable
+private fun PanelIcon(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    tint: Color = BifurkTheme.colors.inkMuted,
+) {
+    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(48.dp)) {
+        Icon(icon, contentDescription = label, tint = if (enabled) tint else BifurkTheme.colors.line)
     }
 }
 

@@ -41,6 +41,10 @@ d'API peut l'utiliser (voir ARCHITECTURE §4, « Accès au serveur »).
 - 2.4 ✅ Sauvegarde des trajets dans Room, liste des trajets, cache des résultats.
 
 - 2.2 ter ✅ Variante « Optimisée » à la place de « Touristique » ; faible circulation comptée comme sûre.
+- 2.5 ✅ Panneaux réductibles (maquette validée le 2026-12-23) : saisie en colonne d'icônes, résultat réduit à
+  l'essentiel, carte cadrée sur l'écran.
+- À étudier : sur Decize – Moulins – Bourbon-Lancy, « Optimisée » est plus sûre (85 %) que « Sécurisée »
+  (79 %) et plus courte de 13 km ; revoir le réglage de `safe.brf`.
 - Plus tard : variante « Touristique » (`touristic.brf` est prêt, à remettre dans `catalog.json`).
 
 ## Jalon 3 : export GPX
@@ -101,6 +105,19 @@ d'API peut l'utiliser (voir ARCHITECTURE §4, « Accès au serveur »).
   pénalité plutôt qu'une interdiction, et signaler sur la fiche ce qui n'a pas pu être évité
   (« 1 pont inévitable au km 12 »).
 - Dépend du type de vélo (2.2) pour l'écran de réglages. Peut être avancé après le jalon 2.
+
+## Jalon 10 : voyages (idée du 2026-12-23, à réfléchir)
+> Regrouper les trajets enregistrés par « Voyage », pour séparer les trajets réguliers (travail, courses)
+> des voyages de plusieurs jours, que l'on archive une fois terminés.
+
+- **Regrouper** : un trajet appartient à un voyage ou à aucun (trajet régulier). Ordre des trajets dans le
+  voyage, par exemple une étape par jour.
+- **Au niveau du voyage** : durée totale (et sans doute distance et dénivelé), télécharger tous les GPX,
+  archiver.
+- **Plus tard** : créer un voyage de bout en bout, définir des balades.
+- À trancher : un trajet peut-il servir dans plusieurs voyages ? Que deviennent ses trajets quand on
+  supprime un voyage ? Une balade est-elle un voyage d'un jour, une boucle, ou autre chose ?
+- Dépend de l'export GPX (jalon 3) pour le téléchargement groupé.
 
 ## Choix par défaut pour le jalon 1 (modifiables)
 - Fond de carte : style vectoriel OpenFreeMap (gratuit, sans clé), configurable.

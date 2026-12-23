@@ -56,7 +56,7 @@ Téléphone : activez le débogage USB, branchez-le, vérifiez avec `adb devices
 
 ## Serveur de routage
 
-L'application n'a aucun serveur par défaut. Dans les réglages (icône en haut à droite de la carte),
+L'application n'a aucun serveur par défaut. Dans les réglages (icône aux trois curseurs),
 saisissez l'adresse de votre serveur BRouter (HTTPS obligatoire) et sa clé, puis « Enregistrer et
 tester ». Pour le serveur Docker local depuis l'émulateur : bouton « Serveur local »
 (`http://10.0.2.2:17777`, sans clé), disponible seulement dans les versions de développement.
@@ -67,7 +67,8 @@ standard ne suffit pas.
 ## Saisir un trajet
 
 - Toucher le départ ou l'arrivée : recherche d'adresse, « Ma position » ou « Choisir sur la carte ».
-- « Ajouter une étape », ou appui long sur la carte. Dix points au plus.
+- Le chevron réduit la saisie en colonne d'icônes ; toucher les points la rouvre.
+- Bouton + pour ajouter une étape, ou appui long sur la carte. Dix points au plus.
 - Avec au moins une étape : croix pour retirer un point, poignée pour changer l'ordre.
 - Glisser un marqueur sur la carte pour le déplacer.
 - Type de vélo (musculaire ou électrique) : mémorisé, il change la durée et l'importance des montées.
@@ -77,7 +78,7 @@ serveur de routage, comme point du trajet.
 
 ## Mes trajets
 
-- Icône marque-page du panneau du haut : enregistrer le trajet en cours, ouvrir, renommer ou supprimer
+- Icône marque-page de la saisie : enregistrer le trajet en cours, ouvrir, renommer ou supprimer
   un trajet enregistré.
 - Le trajet en cours est retrouvé à la réouverture de l'application, même sans l'enregistrer.
 - Un trajet déjà calculé s'affiche sans interroger le serveur pendant 7 jours. Si le serveur est
@@ -86,7 +87,7 @@ serveur de routage, comme point du trajet.
 
 ## Lire le profil altimétrique
 
-- Le profil de la variante sélectionnée est en bas de la fiche (faire défiler, ou réduire la fiche).
+- Le profil est dans le détail de la variante sélectionnée : toucher le chevron du résultat, ou le glisser vers le haut.
 - Toucher le profil ou y glisser le doigt : distance, altitude et pente, avec le repère sur la carte.
 - Toucher le tracé sélectionné sur la carte place le même repère ; toucher ailleurs l'efface.
 - « Pente » colore le tracé par tranches de 3 % en montée ; les descentes comptent comme faciles.

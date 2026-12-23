@@ -332,10 +332,14 @@ avec le profil « court ». Le résultat est approximatif (voir les limites).
   `Geocoder`. L'URL est dans `BuildConfig.PHOTON_URL` (instance publique pendant le développement,
   auto-hébergeable). Autocomplétion à partir de 3 caractères, 300 ms après la dernière frappe,
   résultats orientés par le centre de la carte. Repli prévu : appui sur la carte (jalon 2).
-- **Comparaison** (tâche 1.8) : les trois tracés sur la carte, les non sélectionnés en gris, à toucher pour
-  les choisir ; une ligne par variante dans la fiche (durée, distance, D+/D−, % sécurisé, barre de
-  répartition), puis la légende de la variante sélectionnée et le choix de coloration
-  (`RouteColoring` : cyclabilité, type de voie ou pente). La carte est cadrée sur l'ensemble des tracés.
+- **Panneaux** (tâche 2.5) : la carte d'abord. Un seul panneau est ouvert à la fois ; la saisie s'ouvre tant
+  que le trajet est incomplet, puis se réduit.
+  - Saisie : `WaypointPanel` ouvert, `WaypointRail` réduit (colonne d'icônes à gauche).
+  - Résultat (`ResultSheet`), réduit : le trajet (« A → B → C », ou « A → … → C » faute de place), puis durée,
+    distance, % sécurisé et répartition de la variante sélectionnée. Ouvert : onglets des variantes,
+    chiffres, coloration en icônes (`RouteColoring`), profil et légende de la variante sélectionnée.
+  - Les autres tracés restent en gris, à toucher pour les choisir. Le cadrage porte sur l'ensemble des
+    tracés et sur l'écran, panneaux réduits : ouvrir un panneau ne rétrécit pas le trajet.
 - **Commandes de la carte** (`MapControls`) : zoom, vue d'ensemble (qui remet le nord en haut) et barre
   d'échelle, dans la partie visible entre les panneaux ; gestes habituels à deux doigts.
 

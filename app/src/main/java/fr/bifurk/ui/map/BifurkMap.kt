@@ -3,10 +3,11 @@ package fr.bifurk.ui.map
 import android.graphics.Point
 import android.graphics.PointF
 import android.graphics.RectF
+import android.view.Gravity
 import android.view.ViewConfiguration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,6 +28,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -94,7 +96,8 @@ private fun LatLng.toLatLon() = LatLon(latitude, longitude)
  * @param cursor repère du profil altimétrique, ramené dans la partie visible s'il en sort ;
  * @param onSelectedRouteTap appui sur le tracé sélectionné ;
  * @param onEmptyTap appui ailleurs que sur un tracé ;
- * @param topInset,bottomInset hauteurs masquées par les panneaux depuis chaque bord, évitées lors du cadrage ;
+ * @param topInset,bottomInset hauteurs masquées en ce moment depuis chaque bord : place des commandes et du repère ;
+ * @param framePadding marges du cadrage sur le trajet, indépendantes des panneaux ouverts ;
  * @param onCenterChange centre de la carte à chaque déplacement (recherche d'adresse, choix d'un point) ;
  * @param onLongPress appui long sur la carte ;
  * @param onMarkerMoved marqueur déposé ailleurs, après un glisser-déposer.
@@ -112,6 +115,7 @@ fun BifurkMap(
     onEmptyTap: () -> Unit = {},
     topInset: Dp = 0.dp,
     bottomInset: Dp = 0.dp,
+    framePadding: PaddingValues = PaddingValues(40.dp),
     onCenterChange: (LatLon) -> Unit = {},
     onLongPress: (LatLon) -> Unit = {},
     onMarkerMoved: (Long, LatLon) -> Unit = { _, _ -> },
@@ -131,6 +135,7 @@ fun BifurkMap(
     val currentOnEmptyTap by rememberUpdatedState(onEmptyTap)
     val currentTopInset by rememberUpdatedState(topInset)
     val currentBottomInset by rememberUpdatedState(bottomInset)
+    val currentFramePadding by rememberUpdatedState(framePadding)
     var style by remember { mutableStateOf<Style?>(null) }
     var metersPerDp by remember { mutableDoubleStateOf(0.0) }
     var mapHeight by remember { mutableStateOf(0.dp) }
@@ -161,6 +166,8 @@ fun BifurkMap(
                 }
                 // La boussole de MapLibre serait cachée sous le panneau ; la vue d'ensemble remet le nord en haut.
                 map.uiSettings.isCompassEnabled = false
+                map.uiSettings.isLogoEnabled = false
+                map.uiSettings.attributionGravity = Gravity.BOTTOM or Gravity.END
                 fun cameraChanged() {
                     map.cameraPosition.target?.let { currentOnCenterChange(it.toLatLon()) }
                     metersPerDp = map.metersPerPixel(width, height) * density.density
@@ -227,7 +234,13 @@ fun BifurkMap(
         mapView.getMapAsync { map ->
             val camera = if (frame.size >= 2) {
                 val bounds = LatLngBounds.Builder().apply { frame.forEach { include(it.toLatLng()) } }.build()
-                val padding = intArrayOf(px(40.dp), px(currentTopInset + 28.dp), px(40.dp), px(currentBottomInset + 28.dp))
+                val f = currentFramePadding
+                val padding = intArrayOf(
+                    px(f.calculateLeftPadding(LayoutDirection.Ltr)),
+                    px(f.calculateTopPadding()),
+                    px(f.calculateRightPadding(LayoutDirection.Ltr)),
+                    px(f.calculateBottomPadding()),
+                )
                 // Remet aussi le nord en haut.
                 map.getCameraForLatLngBounds(bounds, padding, 0.0, 0.0)
             } else {
@@ -243,13 +256,18 @@ fun BifurkMap(
             map.animateCamera(CameraUpdateFactory.zoomBy(amount, Point(mapView.width / 2, visibleCenter)), 250)
         }
     }
-    // Refait aussi quand une variante de plus arrive : la fiche grandit, même si les tracés tiennent
-    // dans le même cadre.
-    LaunchedEffect(frame, otherRoutes.size) {
+    LaunchedEffect(frame) {
         if (frame.isEmpty()) return@LaunchedEffect
-        // Laisse la fiche du bas prendre sa nouvelle hauteur, pour ne pas cadrer dessous.
+        // Laisse le résultat réduit prendre sa hauteur, pour ne pas cadrer dessous.
         delay(150)
         overview()
+    }
+
+    // Le bouton (i) de MapLibre, avec les mentions du fond de carte, reste au-dessus du résultat.
+    LaunchedEffect(bottomInset) {
+        val side = with(density) { 8.dp.roundToPx() }
+        val bottom = with(density) { (bottomInset + 6.dp).roundToPx() }
+        mapView.getMapAsync { it.uiSettings.setAttributionMargins(0, 0, side, bottom) }
     }
 
     DisposableEffect(lifecycle, mapView) {
@@ -278,21 +296,19 @@ fun BifurkMap(
             onZoomIn = { zoom(1.0) },
             onZoomOut = { zoom(-1.0) },
             onOverview = if (frame.isNotEmpty()) ::overview else null,
-            modifier = Modifier.align(Alignment.TopEnd).padding(top = topInset + 12.dp, end = 16.dp),
+            modifier = Modifier.align(Alignment.TopEnd).padding(top = topInset + 8.dp, end = 12.dp),
         )
         mapScale(metersPerDp, maxWidthDp = 80f)?.let {
-            val above = if (bottomInset > 0.dp) Modifier.padding(bottom = bottomInset) else Modifier.navigationBarsPadding()
-            ScaleBar(it, Modifier.align(Alignment.BottomStart).then(above).padding(start = 16.dp, bottom = 8.dp))
+            ScaleBar(it, Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = bottomInset + 8.dp))
         }
         // Attribution ODbL toujours visible, en plus du bouton (i) de MapLibre.
         Text(
-            text = "© les contributeurs d'OpenStreetMap",
+            text = "© OpenStreetMap",
             style = BifurkType.caption,
             color = colors.inkMuted,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .navigationBarsPadding()
-                .padding(8.dp)
+                .padding(end = 40.dp, bottom = bottomInset + 8.dp)
                 .background(colors.surfaceRaised, MaterialTheme.shapes.small)
                 .padding(horizontal = 6.dp, vertical = 2.dp),
         )

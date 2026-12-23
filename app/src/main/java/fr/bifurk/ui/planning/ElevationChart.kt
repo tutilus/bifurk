@@ -5,7 +5,6 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -56,6 +55,11 @@ internal data class ElevationScale(val minM: Double, val maxM: Double) {
     }
 }
 
+/** « À 7,3 km : altitude 74 m, pente +3 % ». [distanceM] : distance annoncée de l'itinéraire. */
+internal fun cursorReading(profile: ElevationProfile, distanceM: Int, cursorM: Double): String =
+    "À ${formatDistance((cursorM / profile.lengthM * distanceM).roundToInt())} : " +
+        "altitude ${formatElevation(profile.elevationAt(cursorM).roundToInt())}, pente ${formatGrade(profile.gradeAt(cursorM))}"
+
 /**
  * Profil altimétrique, aux couleurs du tracé de la carte. Un appui ou un glissement horizontal place
  * le repère.
@@ -76,17 +80,14 @@ internal fun ElevationChart(
     val currentOnCursor by rememberUpdatedState(onCursor)
     val length = profile.lengthM
     val summary = "Altitude de ${formatElevation(profile.elevations.min().roundToInt())} à ${formatElevation(profile.elevations.max().roundToInt())}"
-    val reading = cursorM?.let {
-        "À ${formatDistance((it / length * distanceM).roundToInt())} : altitude ${formatElevation(profile.elevationAt(it).roundToInt())}, " +
-            "pente ${formatGrade(profile.gradeAt(it))}"
-    }
+    val reading = cursorM?.let { cursorReading(profile, distanceM, it) }
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(reading ?: summary, style = BifurkType.bodySm, color = c.ink)
         Spacer(
             Modifier
                 .fillMaxWidth()
-                .height(80.dp)
+                .height(64.dp)
                 .clip(MaterialTheme.shapes.small)
                 .background(c.surfaceSunken)
                 .semantics {
@@ -146,9 +147,5 @@ internal fun ElevationChart(
                     drawCircle(c.routeCasing, 3.dp.toPx(), Offset(x, y))
                 },
         )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Départ", style = BifurkType.caption, color = c.inkMuted)
-            Text(formatDistance(distanceM), style = BifurkType.caption, color = c.inkMuted)
-        }
     }
 }

@@ -5,8 +5,10 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
@@ -14,15 +16,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -47,9 +51,25 @@ fun PlanningScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val density = LocalDensity.current
     val colors = BifurkTheme.colors
-    // Mesurées depuis les bords de la carte, barres système et marges comprises.
-    var topInset by remember { mutableStateOf(0.dp) }
-    var bottomInset by remember { mutableStateOf(0.dp) }
+    val safe = WindowInsets.safeDrawing.asPaddingValues()
+    // Hauteurs mesurées depuis les bords de la carte, barres système et marges comprises.
+    var panelBottom by remember { mutableStateOf(0.dp) }
+    var sheetHeight by remember { mutableStateOf(0.dp) }
+    var foldedSheetHeight by remember { mutableStateOf(160.dp) }
+
+    // Un seul panneau ouvert à la fois. La saisie s'ouvre tant que le trajet est incomplet et se réduit
+    // quand il est prêt, pour laisser la place à la carte.
+    var open by rememberSaveable { mutableStateOf(OpenPanel.STOPS) }
+    val complete = state.stops.waypoints() != null
+    var wasComplete by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(complete) {
+        if (complete != wasComplete) open = if (complete) OpenPanel.NONE else OpenPanel.STOPS
+        wasComplete = complete
+    }
+    val idle = state.editing == null && state.picking == null
+    val sheetShown = idle && state.route != RouteState.Idle
+
+    BackHandler(enabled = idle && complete && open != OpenPanel.NONE) { open = OpenPanel.NONE }
 
     BackHandler(enabled = state.editing != null) { viewModel.cancelEdit() }
     BackHandler(enabled = state.picking != null) { viewModel.cancelPicking() }
@@ -75,8 +95,8 @@ fun PlanningScreen(
     val others = remember(state.route, state.selectedVariant) {
         state.readyRoutes.filter { it.first != state.selectedVariant }.map { (variant, r) -> OtherRoute(variant.id, r.track.positions()) }
     }
-    // La fiche laisse toujours une bonne partie de la carte visible ; au-delà, elle défile.
-    val maxCardHeight = (LocalConfiguration.current.screenHeightDp * 0.5f).dp
+    // Le détail laisse toujours une bonne partie de la carte visible ; au-delà, il défile.
+    val maxSheetHeight = (LocalConfiguration.current.screenHeightDp * 0.6f).dp
 
     Box(modifier.fillMaxSize()) {
         BifurkMap(
@@ -88,9 +108,15 @@ fun PlanningScreen(
             cursor = cursor,
             onSelectedRouteTap = viewModel::setCursor,
             onEmptyTap = viewModel::clearCursor,
-            topInset = topInset,
-            // Sans fiche affichée, sa dernière hauteur ne compte plus.
-            bottomInset = if (state.route == RouteState.Idle || state.editing != null || state.picking != null) 0.dp else bottomInset,
+            topInset = if (idle && open == OpenPanel.STOPS) panelBottom else safe.calculateTopPadding(),
+            bottomInset = if (sheetShown) sheetHeight else safe.calculateBottomPadding(),
+            // Cadrage sur l'écran, panneaux réduits : ouvrir un panneau ne rétrécit pas le trajet.
+            framePadding = PaddingValues(
+                start = 40.dp,
+                end = 40.dp,
+                top = safe.calculateTopPadding() + 32.dp,
+                bottom = foldedSheetHeight + 32.dp,
+            ),
             onCenterChange = viewModel::onMapMoved,
             onLongPress = { if (state.picking == null) viewModel.addFromMap(it) },
             onMarkerMoved = viewModel::moveMarker,
@@ -98,11 +124,14 @@ fun PlanningScreen(
         )
         val panelModifier = Modifier
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-            .padding(16.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
         if (state.picking != null) Reticle(Modifier.align(Alignment.Center))
-        if (state.editing == null && state.picking == null) {
-            RouteCard(
+        if (idle) {
+            ResultSheet(
                 route = state.route,
+                places = state.stops.items.mapNotNull { it.place?.title },
+                expanded = open == OpenPanel.RESULT,
+                onExpanded = { open = if (it) OpenPanel.RESULT else OpenPanel.NONE },
                 selected = state.selectedVariant,
                 onSelect = viewModel::selectVariant,
                 coloring = state.coloring,
@@ -115,10 +144,12 @@ fun PlanningScreen(
                 onRetry = viewModel::retryRoute,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
-                    .padding(start = 16.dp, end = 16.dp, bottom = 32.dp)
-                    .heightIn(max = maxCardHeight)
-                    .onGloballyPositioned { bottomInset = with(density) { (it.parentHeight() - it.boundsInParent().top).toDp() } },
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                    .heightIn(max = maxSheetHeight)
+                    .onSizeChanged {
+                        sheetHeight = with(density) { it.height.toDp() }
+                        if (open != OpenPanel.RESULT) foldedSheetHeight = sheetHeight
+                    },
             )
         }
         val editing = state.editing
@@ -149,6 +180,16 @@ fun PlanningScreen(
                 onPickOnMap = viewModel::startPicking,
                 modifier = panelModifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)),
             )
+            open != OpenPanel.STOPS -> WaypointRail(
+                stops = state.stops,
+                bikes = state.bikes,
+                bike = state.bike,
+                onBike = viewModel::selectBike,
+                onOpenSettings = onOpenSettings,
+                onOpenTrips = onOpenTrips,
+                onExpand = { open = OpenPanel.STOPS },
+                modifier = panelModifier,
+            )
             else -> WaypointPanel(
                 stops = state.stops,
                 bikes = state.bikes,
@@ -161,13 +202,14 @@ fun PlanningScreen(
                 onReverse = viewModel::reverse,
                 onOpenSettings = onOpenSettings,
                 onOpenTrips = onOpenTrips,
-                modifier = panelModifier.onGloballyPositioned { topInset = with(density) { it.boundsInParent().bottom.toDp() } },
+                onCollapse = { open = OpenPanel.NONE },
+                modifier = panelModifier.onGloballyPositioned { panelBottom = with(density) { it.boundsInParent().bottom.toDp() } },
             )
         }
     }
 }
 
-private fun LayoutCoordinates.parentHeight() = parentLayoutCoordinates?.size?.height ?: 0
+private enum class OpenPanel { NONE, STOPS, RESULT }
 
 private val StopRole.marker
     get() = when (this) {

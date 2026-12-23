@@ -43,6 +43,12 @@ object BifurkIcons {
     val Drag = icon("drag", "M5 9h14", "M5 15h14")
     val ChevronDown = icon("chevron-down", "M6 9l6 6 6-6")
     val ChevronUp = icon("chevron-up", "M6 15l6-6 6 6")
+    val ChevronRight = icon("chevron-right", "M9 6l6 6-6 6")
+    val ChevronLeft = icon("chevron-left", "M15 6l-6 6 6 6")
+    /** Colorations du tracé : cyclabilité (bouclier), type de voie (route), pente (montagne). */
+    val Shield = icon("shield", "M12 3l7 3v5c0 5-3 8-7 10c-4-2-7-5-7-10V6z", "M9 12l2 2l4-4")
+    val Road = icon("road", "M8 4L5 20", "M16 4l3 16", "M12 5v2.500", "M12 11v2.500", "M12 17v2.500")
+    val Slope = icon("slope", "M3 19l6-11l4 6l2-3l6 8z")
     val MyLocation = icon("my-location", "M12 6a6 6 0 1 0 0 12a6 6 0 1 0 0-12z", "M12 2v4", "M12 18v4", "M2 12h4", "M18 12h4")
     val Pin = icon("pin", "M12 21c-4-4.5-6-7.5-6-11a6 6 0 0 1 12 0c0 3.500-2 6.500-6 11z", "M12 9.500v1")
     val Bike = icon("bike", "M6 13a3.500 3.500 0 1 0 0 7a3.500 3.500 0 1 0 0-7z", "M18 13a3.500 3.500 0 1 0 0 7a3.500 3.500 0 1 0 0-7z", "M6 16.500l3.500-7.500h6l2.500 7.500", "M9.500 9l3 7.500l3-7.500", "M8 6.500h3", "M15.500 9l-1-3.500h2.500")
