@@ -62,9 +62,9 @@ d'API peut l'utiliser (voir ARCHITECTURE §4, « Accès au serveur »).
 - 4.2 `RoutingEngineSelector` (serveur, ou embarqué en secours).
 
 ## Jalon 5 : déploiement sur le VPS (après l'application mobile, décidé le 2026-12-22)
-- 5.1 ✅ Configuration Traefik : HTTPS, clé exigée, seul `/brouter` exposé, limite de débit, aucun port publié ;
-  création et changement de clé, script de vérification. Essayée en local derrière un Traefik 3.6.
-- 5.2 **Installation sur le VPS** avec vous (domaine, noms utilisés par Traefik, cron), puis mesure des temps de calcul.
+- 5.1 ✅ Image du serveur (BRouter, profils, mise à jour des segments) publiée sur GHCR ; clé exigée, seul `/brouter`
+  exposé, limite de débit ; création de clé et script de vérification.
+- 5.2 **Installation sur le VPS** avec vous : quadlets dans le dépôt de configuration, puis mesure des temps de calcul.
 
 ## Jalon 6 : enregistrement GPS
 - 6.1 `RecordingService` (premier plan), écriture par lots dans Room.
@@ -136,13 +136,13 @@ d'API peut l'utiliser (voir ARCHITECTURE §4, « Accès au serveur »).
 
 - 11.1 **Service** en Kotlin à côté de BRouter, derrière Traefik, avec sa base et ses sauvegardes. Il reprend
   `model`, `analysis` et `gpx`, à sortir dans un module Kotlin/JVM commun.
-- 11.2 **Comptes** : créés par l'administrateur, sans inscription libre. Le service vérifie aussi l'accès à
-  BRouter, à la place de la clé commune ; un accès se retire sans toucher aux autres.
+- 11.2 **Comptes** : ceux d'Authelia et LLDAP, déjà en place sur le VPS (OIDC), plutôt que des comptes propres à
+  Bifurk. Ils remplaceront la clé commune de BRouter ; un accès se retire sans toucher aux autres.
 - 11.3 **Synchronisation** depuis l'application, avec un consentement à part : la copie locale reste utilisable
   sans réseau.
-- 11.4 **Visibilité** : chaque trajet ou voyage est privé par défaut, public sur choix explicite.
-- À trancher : « public » veut-il dire visible des autres comptes, ou de toute personne ayant le lien ? Peut-on
-  copier ou modifier le trajet public d'un autre ? Que faire si deux appareils modifient le même trajet ?
+- 11.4 **Visibilité** : tout est privé dans un premier temps. Plus tard, un trajet ou voyage pourra être public,
+  c'est-à-dire visible des autres comptes (décidé le 2026-12-23).
+- À trancher : peut-on copier ou modifier le trajet public d'un autre ? Que faire si deux appareils modifient le même trajet ?
 - Attention : un trajet public peut révéler un domicile (départ ou arrivée).
 
 ## Jalon 12 : version Web (décidé le 2026-12-23, à préciser)

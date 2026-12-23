@@ -1,0 +1,6 @@
+# L'image du serveur n'a besoin que de ses scripts et des profils.
+*
+!profiles
+!server
+server/segments4
+server/.env*

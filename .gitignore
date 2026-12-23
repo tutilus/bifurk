@@ -20,9 +20,6 @@ result-*
 
 # Serveur : secrets et données
 server/.env
-server/.env.*
-!server/.env.example
-server/segments.log
 server/segments4/
 
 # Divers

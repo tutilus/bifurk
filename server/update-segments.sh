@@ -6,13 +6,12 @@
 #   ./update-segments.sh tiles-france.txt
 #   ./update-segments.sh E0_N45 E5_N45   # tuiles explicites
 #
-# Cron hebdomadaire (VPS), par exemple le lundi à 4 h :
-#   0 4 * * 1  cd /chemin/bifurk/server && ./update-segments.sh tiles-france.txt >> segments.log 2>&1
+# Sur le VPS, il est lancé chaque semaine dans l'image du serveur (voir server/README.md).
 set -euo pipefail
 cd "$(dirname "$0")"
 
 BASE_URL="${BROUTER_SEGMENTS_URL:-https://brouter.de/brouter/segments4}"
-DEST="segments4"
+DEST="${SEGMENTS_DIR:-segments4}"
 mkdir -p "$DEST"
 
 tiles=()

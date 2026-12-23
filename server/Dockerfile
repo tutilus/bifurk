@@ -1,5 +1,7 @@
-# Serveur BRouter pour Bifurk, construit depuis l'archive officielle (licence MIT).
-FROM eclipse-temurin:17-jre-jammy
+# Serveur BRouter pour Bifurk, construit depuis l'archive officielle (licence MIT), avec les profils de
+# Bifurk et la mise à jour des segments. Contexte : la racine du dépôt.
+#   docker build -f server/Dockerfile -t bifurk-brouter .
+FROM docker.io/library/eclipse-temurin:17-jre-jammy
 
 ARG BROUTER_VERSION=1.7.11
 ARG BROUTER_SHA256=d90c0849020d93bec4e0c194f5904b65b768db7a1af72cac3390d9cde7b2693e
@@ -20,10 +22,14 @@ RUN curl -fsSL -o /tmp/brouter.zip \
 RUN groupadd --gid 1000 brouter \
     && useradd --uid 1000 --gid brouter --home-dir /opt/brouter --no-create-home brouter \
     && mkdir -p /segments4 /customprofiles /bifurk-profiles \
-    && chown brouter:brouter /customprofiles
+    && chown brouter:brouter /customprofiles /segments4
 
-COPY entrypoint.sh /opt/brouter/entrypoint.sh
-RUN chmod 755 /opt/brouter/entrypoint.sh
+COPY server/entrypoint.sh /opt/brouter/entrypoint.sh
+COPY profiles/*.brf profiles/LICENSE-brouter.txt /bifurk-profiles/
+# Téléchargement des segments : même image, autre commande (/opt/bifurk/update-segments.sh).
+COPY server/update-segments.sh /opt/bifurk/
+COPY server/tiles-*.txt /opt/bifurk/
+ENV SEGMENTS_DIR=/segments4
 
 USER brouter
 EXPOSE 17777

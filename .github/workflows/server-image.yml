@@ -1,0 +1,59 @@
+name: Image du serveur
+
+# Une étiquette server-v1.2.3 publie ghcr.io/tutilus/bifurk-brouter:1.2.3.
+on:
+  push:
+    tags: ["server-v*.*.*"]
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/bifurk-brouter
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Version
+        id: version
+        run: echo "version=${GITHUB_REF_NAME#server-v}" >> "$GITHUB_OUTPUT"
+
+      - name: Construire
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: server/Dockerfile
+          load: true
+          tags: |
+            ${{ env.IMAGE }}:${{ steps.version.outputs.version }}
+            ${{ env.IMAGE }}:latest
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # Sans segments, BRouter lit le profil puis signale la tuile manquante : le profil est bien là.
+      - name: Essayer
+        run: |
+          docker run -d --name essai --read-only --tmpfs /tmp --cap-drop ALL -p 17777:17777 "$IMAGE:${{ steps.version.outputs.version }}"
+          for _ in $(seq 20); do
+            answer=$(curl -s "http://127.0.0.1:17777/brouter?lonlats=3.4616,46.8284%7C3.45,46.83&profile=safe&alternativeidx=0&format=geojson" || true)
+            case "$answer" in *"E0_N45.rd5 not found"*) exit 0 ;; esac
+            sleep 1
+          done
+          echo "Réponse inattendue : $answer"; docker logs essai; exit 1
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publier
+        run: docker push --all-tags "$IMAGE"

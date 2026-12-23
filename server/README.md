@@ -31,35 +31,21 @@ Prévoir environ 2 Go de disque (données et marge pendant la mise à jour).
 
 ## VPS
 
-Prérequis : Docker avec Compose, un Traefik (v2 ou v3) déjà en place avec un point d'entrée HTTPS et un
-résolveur de certificats, et un nom de domaine qui pointe vers le VPS.
+Le VPS fait tourner des quadlets Podman, versionnés dans le dépôt privé de configuration (`quadlets/bifurk/`).
+Ce dépôt-ci ne fournit que l'image, `ghcr.io/tutilus/bifurk-brouter` : BRouter, profils de Bifurk et script de
+mise à jour des segments.
 
-```sh
-git clone <dépôt> bifurk && cd bifurk/server
-cp .env.example .env               # adapter le domaine et les noms utilisés par Traefik
-./new-key.sh                       # affiche la clé une seule fois : la noter
-./update-segments.sh tiles-france.txt
-docker compose up -d --build       # .env choisit docker-compose.prod.yml
-./check.sh https://routage.exemple.fr
-```
+- **Publier une version** : pousser une étiquette `server-v1.2.3` ; `.github/workflows/server-image.yml` construit,
+  essaie et publie l'image. Un changement de profil demande donc une nouvelle version.
+- **Segments** : la même image, lancée avec `/opt/bifurk/update-segments.sh /opt/bifurk/tiles-france.txt`, les
+  télécharge dans le volume `/segments4`. BRouter lit ce volume, sans redémarrage après une mise à jour.
+- **Accès** (Traefik) : seul `/brouter` est exposé, avec une clé et une limite de débit. L'envoi de profils
+  (`/brouter/profile`) n'est relié à rien.
+- **Créer ou changer la clé** : `./new-key.sh` affiche la clé, à donner aux utilisateurs, et son empreinte, à mettre
+  dans la configuration de Traefik. La clé est commune à tous, jusqu'aux comptes du jalon 11.
+- **Vérifier** : `./check.sh https://bifurk.exemple.fr` (la clé est demandée).
 
-Traefik ne relie BRouter qu'une fois le conteneur déclaré sain, au plus une minute après le démarrage :
-d'ici là, il répond 404. Dans l'application : Réglages, adresse `https://…` et clé, « Enregistrer et tester ».
-
-- **Accès** : seul `/brouter` est exposé, avec la clé. L'envoi de profils (`/brouter/profile`) n'est relié à rien.
-  Aucun port n'est publié.
-- **Limite de débit** : par adresse IP, 2 requêtes par seconde en moyenne et 30 d'affilée, puis réponse 429. Si un
-  autre proxy (Cloudflare…) précède Traefik, tous les utilisateurs partagent la même limite : régler alors
-  `ratelimit.sourcecriterion`.
-- **Changer la clé** : `./new-key.sh`, puis `docker compose up -d`. La clé est commune à tous les utilisateurs :
-  la changer oblige chacun à saisir la nouvelle. Les comptes viendront avec le jalon 11.
-- **Mettre à jour** : `git pull && docker compose up -d --build`, puis `docker compose restart` si un profil a été
-  ajouté.
-- **Segments**, chaque lundi à 4 h (`crontab -e`) :
-
-```cron
-0 4 * * 1  cd /chemin/bifurk/server && ./update-segments.sh tiles-france.txt >> segments.log 2>&1
-```
+Dans l'application : Réglages, adresse `https://…` et clé, « Enregistrer et tester ».
 
 ## Limites connues
 
