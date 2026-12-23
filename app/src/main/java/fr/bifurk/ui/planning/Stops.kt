@@ -71,6 +71,12 @@ data class Stops(val items: List<Stop> = listOf(Stop(0), Stop(1)), private val n
         Stops(items.toMutableList().apply { add(index, Stop(nextId, place)) }, nextId + 1)
 
     companion object {
+        /** Points dans l'ordre, `null` pour un point à choisir ; complété à deux, limité à [MAX]. */
+        fun of(places: List<Place?>): Stops {
+            val all = (places + List((2 - places.size).coerceAtLeast(0)) { null }).take(MAX)
+            return Stops(all.mapIndexed { i, place -> Stop(i.toLong(), place) }, all.size.toLong())
+        }
+
         /** Départ et arrivée compris. */
         const val MAX = 10
 

@@ -37,6 +37,9 @@ class FormatsTest {
     }
 
     @Test
+    fun jour() = assertEquals("23 décembre", formatDay(1_798_041_600_000, java.time.ZoneOffset.UTC))
+
+    @Test
     fun position() = assertEquals("48.8443, -2.3733", formatPosition(fr.bifurk.model.LatLon(48.84431, -2.37329)))
 
     @Test

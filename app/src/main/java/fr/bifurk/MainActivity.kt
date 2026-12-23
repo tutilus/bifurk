@@ -18,6 +18,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import fr.bifurk.ui.consent.ConsentScreen
 import fr.bifurk.ui.planning.PlanningScreen
+import fr.bifurk.ui.planning.TripsScreen
 import fr.bifurk.ui.settings.SettingsScreen
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -37,10 +38,12 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private enum class Screen { MAP, SETTINGS, TRIPS }
+
 @Composable
 private fun BifurkRoot(viewModel: MainViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var showSettings by rememberSaveable { mutableStateOf(false) }
+    var screen by rememberSaveable { mutableStateOf(Screen.MAP) }
     Scaffold(modifier = Modifier.fillMaxSize()) { padding ->
         val content = Modifier.fillMaxSize().padding(padding)
         when (val s = state) {
@@ -49,12 +52,13 @@ private fun BifurkRoot(viewModel: MainViewModel = hiltViewModel()) {
             }
             is MainUiState.AskConsent -> ConsentScreen(s.current, viewModel::saveConsents, content)
             // La carte passe sous les barres système ; le panneau gère lui-même les marges.
-            is MainUiState.Ready -> if (showSettings) {
-                SettingsScreen(onBack = { showSettings = false })
-            } else {
-                PlanningScreen(
+            is MainUiState.Ready -> when (screen) {
+                Screen.SETTINGS -> SettingsScreen(onBack = { screen = Screen.MAP })
+                Screen.TRIPS -> TripsScreen(onBack = { screen = Screen.MAP })
+                Screen.MAP -> PlanningScreen(
                     tilesAllowed = s.consents.mapTiles,
-                    onOpenSettings = { showSettings = true },
+                    onOpenSettings = { screen = Screen.SETTINGS },
+                    onOpenTrips = { screen = Screen.TRIPS },
                     modifier = Modifier.fillMaxSize(),
                 )
             }

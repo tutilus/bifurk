@@ -75,6 +75,7 @@ fun WaypointPanel(
     onMove: (Int, Int) -> Unit,
     onReverse: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenTrips: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = BifurkTheme.colors
@@ -96,8 +97,10 @@ fun WaypointPanel(
                 }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            if (bike != null) BikePicker(bikes, bike, onBike, Modifier.weight(1f, fill = false))
+        Row(Modifier.fillMaxWidth()) {
+            Box(Modifier.weight(1f)) {
+                if (bike != null) BikePicker(bikes, bike, onBike)
+            }
             if (stops.waypoints() != null && stops.canAdd) {
                 TextButton(
                     onClick = onAddStep,
@@ -106,6 +109,9 @@ fun WaypointPanel(
                     Icon(BifurkIcons.Add, contentDescription = null, modifier = Modifier.size(20.dp))
                     Text("Étape", style = BifurkType.label, modifier = Modifier.padding(start = 8.dp))
                 }
+            }
+            IconButton(onClick = onOpenTrips, modifier = Modifier.size(48.dp)) {
+                Icon(BifurkIcons.Bookmark, contentDescription = "Mes trajets", tint = c.inkMuted)
             }
         }
     }

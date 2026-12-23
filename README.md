@@ -75,6 +75,15 @@ standard ne suffit pas.
 « Ma position » demande l'autorisation de localisation d'Android. La position n'est envoyée qu'à votre
 serveur de routage, comme point du trajet.
 
+## Mes trajets
+
+- Icône marque-page du panneau du haut : enregistrer le trajet en cours, ouvrir, renommer ou supprimer
+  un trajet enregistré.
+- Le trajet en cours est retrouvé à la réouverture de l'application, même sans l'enregistrer.
+- Un trajet déjà calculé s'affiche sans interroger le serveur pendant 7 jours. Si le serveur est
+  injoignable, un calcul plus ancien est repris, avec sa date.
+- Tout reste sur le téléphone, hors des sauvegardes Android : désinstaller l'application efface les trajets.
+
 ## Lire le profil altimétrique
 
 - Le profil de la variante sélectionnée est en bas de la fiche (faire défiler, ou réduire la fiche).
@@ -102,6 +111,8 @@ serveur de routage, comme point du trajet.
 
 Police : Atkinson Hyperlegible Next, © The Atkinson Hyperlegible Next Project Authors, sous licence
 SIL Open Font License 1.1 (`app/src/main/assets/licenses/`).
+
+Code sous [licence MIT](LICENSE).
 
 Données cartographiques © les contributeurs d'[OpenStreetMap](https://www.openstreetmap.org/copyright),
 disponibles sous licence ODbL.

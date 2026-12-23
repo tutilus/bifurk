@@ -69,30 +69,23 @@ seulement si le temps de compilation l'exige.
 
 ### Entités Room
 
-```
-trip                        waypoint
-─────────────────────       ───────────────────────────
-id            PK            id           PK
-name                        trip_id      FK → trip (CASCADE)
-bike_type     TEXT          position     INT   (ordre : 0 = départ, n = arrivée)
-created_at, updated_at      lat, lon     REAL
-                            label        TEXT  (adresse ou nom)
-                            source       TEXT  (SEARCH | MAP_TAP | GPS | GPX)
+Réalisé (tâche 2.4) : `trip`, `waypoint` et `cached_route`, base `bifurk.db`. Les autres tables viendront
+avec leurs jalons.
 
-computed_route                          route_class_share
-─────────────────────────────────       ──────────────────────────
-id              PK                      route_id   FK → computed_route (CASCADE)
-trip_id         FK → trip (CASCADE)     axis TEXT (CYCLING|SURFACE), class TEXT
-variant         TEXT (SAFE|SHORT|TOURISTIC|IMPORTED|…)  distance_m REAL
-bike_type       TEXT
-profile_id      TEXT  (ex. "safe/city")
-profile_hash    TEXT  (pour savoir si le résultat est périmé)
-waypoints_hash  TEXT
-segments_version TEXT (date des .rd5 utilisés)
-distance_m, ascent_m, descent_m, duration_s, safe_ratio
-geometry        BLOB  (points lat/lon/ele, encodés : polyline6 + altitudes)
-segments        BLOB  (tronçons : début, fin, catégorie, type de route, surface)
-computed_at
+```
+trip                            waypoint
+─────────────────────────       ───────────────────────────
+id            PK                trip_id      PK, FK → trip (CASCADE)
+name                            position     PK, INT (0 = départ, n = arrivée)
+bike_id       TEXT              title, detail TEXT
+created_at, updated_at          lat, lon     REAL
+variant_id, distance_m, duration_s, ascent_m   (rappel de la variante choisie, ou NULL)
+
+cached_route
+─────────────────────────────────
+key             PK   empreinte SHA-256 : serveur, profil et son contenu, réglages du vélo, points
+track           BLOB (points, altitudes et tags par voie, compressés : `TrackCodec`)
+computed_at, used_at
 
 recording                               recording_point
 ─────────────────────────────           ─────────────────────────────
@@ -107,8 +100,14 @@ tile_name PK (ex. "E0_N45"), file_size, downloaded_at, remote_date, sha/etag
 
 - Les tracés sont stockés en **BLOB compact** plutôt qu'en une ligne par point : un itinéraire
   peut contenir plus de 10 000 points, et on le lit toujours en entier.
-- Un trajet importé depuis un GPX devient un `computed_route` de variante `IMPORTED`, ce qui
-  permet de le comparer aux autres variantes avec le même code.
+- **Le cache est indépendant des trajets** : il sert aussi au trajet jamais enregistré. Il ne garde que
+  la sortie du moteur ; classification, dénivelé et durée sont refaits à la lecture, donc toujours
+  conformes aux règles actuelles. Un trajet GPX importé (jalon 7) aura sa propre table.
+- `CachingRoutingEngine` : un résultat sert 7 jours (les segments changent chaque semaine). Plus ancien,
+  il ne sert que si le serveur est injoignable, et la fiche l'indique avec sa date. Les 150 derniers
+  résultats utilisés sont gardés. Le test du serveur dans les réglages passe outre (`@DirectEngine`).
+- **Trajet en cours** : dans DataStore (`CurrentTripStore`), enregistré ou non, avec ses points vides ;
+  il est repris à l'ouverture de l'application.
 - **Préférences** : le plan prévoit Room. Je propose plutôt **DataStore (Preferences)** pour les
   réglages simples (type de vélo par défaut, consentements, unités), qui est l'outil prévu pour
   ça sur Android, et Room pour les données structurées. **[À VALIDER]**
@@ -344,17 +343,16 @@ avec le profil « court ». Le résultat est approximatif (voir les limites).
 
 ```
 Waypoints + BikeType
-  → TripRepository.save()
+  → CurrentTripStore.save()   (trajet en cours ; TripStore quand l'utilisateur enregistre)
   → PlanRoutesUseCase
       ├─ SegmentStore.missingTiles() ──(manquantes)→ proposer le téléchargement
       └─ pour chaque variante, en parallèle :
            ProfileCatalog.resolve(variant, bike) → ProfileRef + overrides
-           RoutingEngine.route()                 → RoutedTrack (points + tags)
+           CachingRoutingEngine.route()          → RoutedTrack (points + tags), du cache ou du serveur
            SegmentClassifier.classify(ways)      → segments(aménagement, surface)
            ElevationAnalyzer.analyze(points)     → D+, D−, profil lissé
            DurationModel.estimate(points, bike)  → durée
            RouteStats.aggregate()                → % sécurisé, répartition
-           RouteRepository.save(ComputedRoute)   (cache : waypoints_hash + profile_hash)
   → StateFlow<PlannerUiState> → carte, onglets, graphiques
 ```
 

@@ -1,0 +1,73 @@
+package fr.bifurk.data.trips
+
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import fr.bifurk.data.db.SummaryColumns
+import fr.bifurk.data.db.TripDao
+import fr.bifurk.data.db.TripEntity
+import fr.bifurk.data.db.TripWithWaypoints
+import fr.bifurk.data.db.WaypointEntity
+import fr.bifurk.model.LatLon
+import fr.bifurk.model.Place
+import fr.bifurk.model.Trip
+import fr.bifurk.model.TripSummary
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import javax.inject.Inject
+
+/** Trajets enregistrés par l'utilisateur, sur ce téléphone seulement. */
+interface TripStore {
+    /** Le plus récemment enregistré d'abord. */
+    val trips: Flow<List<Trip>>
+
+    /** @return l'identifiant du nouveau trajet. */
+    suspend fun create(name: String, places: List<Place>, bikeId: String, summary: TripSummary?): Long
+    suspend fun replace(id: Long, places: List<Place>, bikeId: String, summary: TripSummary?)
+    suspend fun setSummary(id: Long, summary: TripSummary)
+    suspend fun rename(id: Long, name: String)
+    suspend fun delete(id: Long)
+}
+
+class RoomTripStore @Inject constructor(private val dao: TripDao) : TripStore {
+    override val trips: Flow<List<Trip>> = dao.all().map { list -> list.map { it.toTrip() } }
+
+    override suspend fun create(name: String, places: List<Place>, bikeId: String, summary: TripSummary?): Long {
+        val now = System.currentTimeMillis()
+        return dao.create(TripEntity(0, name, bikeId, now, now, summary?.toColumns()), places.toEntities())
+    }
+
+    override suspend fun replace(id: Long, places: List<Place>, bikeId: String, summary: TripSummary?) =
+        dao.replace(id, bikeId, summary?.toColumns(), places.toEntities(), System.currentTimeMillis())
+
+    override suspend fun setSummary(id: Long, summary: TripSummary) =
+        dao.setSummary(id, summary.variantId, summary.distanceM, summary.durationS, summary.ascentM)
+
+    override suspend fun rename(id: Long, name: String) = dao.rename(id, name)
+
+    override suspend fun delete(id: Long) = dao.delete(id)
+
+    private fun TripWithWaypoints.toTrip() = Trip(
+        id = trip.id,
+        name = trip.name,
+        places = waypoints.sortedBy { it.position }.map { Place(it.title, it.detail, LatLon(it.lat, it.lon)) },
+        bikeId = trip.bikeId,
+        summary = trip.summary?.run { TripSummary(variantId, distanceM, durationS, ascentM) },
+    )
+
+    private fun TripSummary.toColumns() = SummaryColumns(variantId, distanceM, durationS, ascentM)
+
+    private fun List<Place>.toEntities() =
+        mapIndexed { i, p -> WaypointEntity(0, i, p.title, p.detail, p.position.lat, p.position.lon) }
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class TripsModule {
+    @Binds
+    abstract fun bindTripStore(store: RoomTripStore): TripStore
+
+    @Binds
+    abstract fun bindCurrentTripStore(store: DataStoreCurrentTrip): CurrentTripStore
+}

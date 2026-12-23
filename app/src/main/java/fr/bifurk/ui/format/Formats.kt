@@ -1,6 +1,9 @@
 package fr.bifurk.ui.format
 
 import fr.bifurk.model.LatLon
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -39,6 +42,10 @@ fun formatGrade(grade: Double): String {
     val sign = if (rounded > 0) "+" else if (rounded < 0) "−" else ""
     return "$sign${abs(rounded)}${NBSP}%"
 }
+
+/** « 12 décembre », dans le fuseau du téléphone. */
+fun formatDay(epochMs: Long, zone: ZoneId = ZoneId.systemDefault()): String =
+    DateTimeFormatter.ofPattern("d MMMM", FR).format(Instant.ofEpochMilli(epochMs).atZone(zone))
 
 /** « 84 m ». */
 fun formatElevation(meters: Int): String = "$meters${NBSP}m"

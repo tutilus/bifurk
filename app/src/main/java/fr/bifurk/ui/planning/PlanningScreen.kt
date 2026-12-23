@@ -40,6 +40,7 @@ import fr.bifurk.ui.theme.BifurkTheme
 fun PlanningScreen(
     tilesAllowed: Boolean,
     onOpenSettings: () -> Unit,
+    onOpenTrips: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: PlanningViewModel = hiltViewModel(),
 ) {
@@ -159,6 +160,7 @@ fun PlanningScreen(
                 onMove = viewModel::moveStop,
                 onReverse = viewModel::reverse,
                 onOpenSettings = onOpenSettings,
+                onOpenTrips = onOpenTrips,
                 modifier = panelModifier.onGloballyPositioned { topInset = with(density) { it.boundsInParent().bottom.toDp() } },
             )
         }

@@ -38,7 +38,7 @@ d'API peut l'utiliser (voir ARCHITECTURE §4, « Accès au serveur »).
   gravel/VTT pourront revenir dans `bikes.json` et `catalog.json`).
 - 2.2 bis ✅ Classification refondue après l'essai Cercy-la-Tour – Decize : sécurité et type de voie.
 - 2.3 ✅ Profil altimétrique interactif, synchronisé avec la carte, et coloration selon la pente.
-- 2.4 Sauvegarde des trajets dans Room, liste des trajets, cache des résultats.
+- 2.4 ✅ Sauvegarde des trajets dans Room, liste des trajets, cache des résultats.
 
 - 2.2 ter ✅ Variante « Optimisée » à la place de « Touristique » ; faible circulation comptée comme sûre.
 - Plus tard : variante « Touristique » (`touristic.brf` est prêt, à remettre dans `catalog.json`).

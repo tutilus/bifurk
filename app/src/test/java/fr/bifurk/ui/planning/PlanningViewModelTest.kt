@@ -15,10 +15,15 @@ import fr.bifurk.data.settings.BikeStore
 import fr.bifurk.data.settings.ConsentStore
 import fr.bifurk.data.settings.RoutingServer
 import fr.bifurk.data.settings.RoutingServerStore
+import fr.bifurk.data.trips.CurrentTrip
+import fr.bifurk.data.trips.CurrentTripStore
+import fr.bifurk.data.trips.TripStore
 import fr.bifurk.model.RouteRequest
 import fr.bifurk.model.RouteVariant
 import fr.bifurk.model.RoutedTrack
 import fr.bifurk.model.TrackPoint
+import fr.bifurk.model.Trip
+import fr.bifurk.model.TripSummary
 import kotlinx.coroutines.flow.MutableStateFlow
 import fr.bifurk.model.LatLon
 import fr.bifurk.model.Place
@@ -109,6 +114,32 @@ class PlanningViewModelTest {
             bikeId.value = id
         }
     }
+    private class FakeTrips : TripStore {
+        override val trips = MutableStateFlow<List<Trip>>(emptyList())
+        private var nextId = 1L
+        override suspend fun create(name: String, places: List<Place>, bikeId: String, summary: TripSummary?): Long {
+            trips.value = listOf(Trip(nextId, name, places, bikeId, summary)) + trips.value
+            return nextId++
+        }
+        private fun change(id: Long, f: (Trip) -> Trip) {
+            trips.value = trips.value.map { if (it.id == id) f(it) else it }
+        }
+        override suspend fun replace(id: Long, places: List<Place>, bikeId: String, summary: TripSummary?) =
+            change(id) { it.copy(places = places, bikeId = bikeId, summary = summary) }
+        override suspend fun setSummary(id: Long, summary: TripSummary) = change(id) { it.copy(summary = summary) }
+        override suspend fun rename(id: Long, name: String) = change(id) { it.copy(name = name) }
+        override suspend fun delete(id: Long) {
+            trips.value = trips.value.filter { it.id != id }
+        }
+    }
+    private val trips = FakeTrips()
+    private val current = object : CurrentTripStore {
+        var trip: CurrentTrip? = null
+        override suspend fun load() = trip
+        override suspend fun save(trip: CurrentTrip) {
+            this.trip = trip
+        }
+    }
     private var locate: () -> LatLon = { throw LocationException("désactivée") }
     private val locations = object : LocationSource {
         override suspend fun current() = locate()
@@ -128,7 +159,7 @@ class PlanningViewModelTest {
 
     private suspend fun viewModel(geocoding: Boolean = true, routing: Boolean = true): PlanningViewModel {
         settings.saveConsents(NetworkConsents(geocoding = geocoding, routing = routing, answered = true))
-        return PlanningViewModel(geocoder, settings, servers, engine, catalog, analyzer, locations, bikeStore)
+        return PlanningViewModel(geocoder, settings, servers, engine, catalog, analyzer, locations, bikeStore, trips, current)
     }
 
     private fun PlanningViewModel.choose(start: Place, end: Place) {
@@ -489,5 +520,99 @@ class PlanningViewModelTest {
         assertEquals(gare.position, vm.state.value.stops.start.place?.position)
         assertNull(vm.state.value.editing)
         assertEquals(LocationState.Idle, vm.state.value.location)
+    }
+
+    @Test
+    fun `le trajet en cours est retrouvé au redémarrage`() = scope.runTest {
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.choose(gare, cloud)
+        vm.selectVariant(breve)
+        vm.saveTrip("Travail")
+        advanceUntilIdle()
+
+        val again = viewModel()
+        advanceUntilIdle()
+        val s = again.state.value
+        assertEquals(listOf(gare, cloud), s.stops.items.map { it.place })
+        assertEquals(breve, s.selectedVariant)
+        assertEquals("Travail", s.openedTrip?.name)
+        assertTrue(!s.unsaved && again.allReady())
+    }
+
+    @Test
+    fun `un trajet commencé avant la fin du chargement n'est pas écrasé`() = scope.runTest {
+        current.trip = CurrentTrip(listOf(gare, cloud), null, null)
+        val vm = viewModel()
+        vm.edit(vm.first); vm.select(cloud)
+        advanceUntilIdle()
+        assertEquals(listOf(cloud, null), vm.state.value.stops.items.map { it.place })
+    }
+
+    @Test
+    fun `enregistrer, modifier, mettre à jour, supprimer`() = scope.runTest {
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.saveTrip("Vide")
+        vm.choose(gare, cloud)
+        advanceUntilIdle()
+        assertTrue(vm.state.value.unsaved)
+        vm.saveTrip("  Travail ")
+        advanceUntilIdle()
+        val saved = trips.trips.value.single()
+        assertEquals("Travail", saved.name)
+        assertEquals("A" to 14348, saved.summary?.run { variantId to distanceM })
+        assertTrue(!vm.state.value.unsaved)
+
+        vm.reverse()
+        advanceUntilIdle()
+        assertTrue(vm.state.value.unsaved)
+        vm.updateTrip()
+        advanceUntilIdle()
+        assertEquals(listOf(cloud, gare), trips.trips.value.single().places)
+        assertTrue(!vm.state.value.unsaved)
+
+        vm.deleteTrip(saved.id)
+        advanceUntilIdle()
+        assertTrue("reste affiché, à enregistrer de nouveau", vm.state.value.unsaved)
+        assertNull(vm.state.value.tripId)
+    }
+
+    @Test
+    fun `ouvrir un trajet reprend ses points, son vélo et sa variante en un seul calcul`() = scope.runTest {
+        val id = trips.create("Retour", listOf(cloud, gare), "R", TripSummary("B", 1, 1, null))
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.openTrip(vm.state.value.trips.single())
+        advanceUntilIdle()
+        val s = vm.state.value
+        assertEquals(id, s.tripId)
+        assertEquals("R", s.bike?.id)
+        assertEquals("R", bikeStore.bikeId.value)
+        assertEquals(breve, s.selectedVariant)
+        assertTrue(!s.unsaved)
+        assertEquals("une requête par variante", 2, engine.requests.size)
+
+        vm.newTrip()
+        advanceUntilIdle()
+        assertEquals(RouteState.Idle, vm.state.value.route)
+        assertNull(vm.state.value.tripId)
+        assertEquals(1, trips.trips.value.size)
+    }
+
+    @Test
+    fun `enregistré avant la fin du calcul, un trajet reçoit ses chiffres ensuite`() = scope.runTest {
+        val gate = CompletableDeferred<Unit>()
+        val ok = engine.answer
+        engine.answer = { gate.await(); ok(it) }
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.choose(gare, cloud)
+        vm.saveTrip("Travail")
+        advanceUntilIdle()
+        assertNull(trips.trips.value.single().summary)
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(14348, trips.trips.value.single().summary?.distanceM)
     }
 }

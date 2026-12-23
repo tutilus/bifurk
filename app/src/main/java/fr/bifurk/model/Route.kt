@@ -18,11 +18,17 @@ data class WaySpan(
     val reversed: Boolean,
 )
 
-/** Résultat brut d'un calcul : tracé, voies traversées et longueur. Durée et dénivelé : voir [RouteStats]. */
+/**
+ * Résultat brut d'un calcul : tracé, voies traversées et longueur. Durée et dénivelé : voir [RouteStats].
+ *
+ * @property outdatedSince date (ms) d'un ancien calcul, repris parce que le serveur est injoignable ;
+ *   `null` pour un résultat à jour.
+ */
 data class RoutedTrack(
     val points: List<TrackPoint>,
     val ways: List<WaySpan>,
     val lengthM: Int,
+    val outdatedSince: Long? = null,
 )
 
 /**

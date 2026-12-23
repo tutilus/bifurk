@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import fr.bifurk.model.RouteVariant
+import fr.bifurk.ui.format.formatDay
 import fr.bifurk.ui.format.formatDistance
 import fr.bifurk.ui.format.formatDuration
 import fr.bifurk.ui.format.formatElevation
@@ -187,6 +188,9 @@ private fun VariantRow(item: VariantRoute, coloring: RouteColoring, selected: Bo
                 }
                 val shares = coloring.shares(state.stats, c)
                 if (shares.isNotEmpty()) ShareBar(shares, Modifier.padding(top = 4.dp))
+                state.track.outdatedSince?.let {
+                    Text("Serveur injoignable : calcul du ${formatDay(it)}", style = BifurkType.bodySm, color = c.inkMuted, modifier = Modifier.padding(top = 4.dp))
+                }
                 item.sameAs?.let {
                     Text("Presque le même trajet que « ${it.label} »", style = BifurkType.bodySm, color = c.inkMuted, modifier = Modifier.padding(top = 4.dp))
                 }

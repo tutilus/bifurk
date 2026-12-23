@@ -3,6 +3,7 @@ package fr.bifurk.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import fr.bifurk.data.routing.DirectEngine
 import fr.bifurk.data.routing.RoutingEngine
 import fr.bifurk.data.routing.RoutingException
 import fr.bifurk.data.settings.ConsentStore
@@ -44,7 +45,7 @@ data class SettingsUiState(
 class SettingsViewModel @Inject constructor(
     private val consentStore: ConsentStore,
     private val serverStore: RoutingServerStore,
-    private val engine: RoutingEngine,
+    @DirectEngine private val engine: RoutingEngine,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(SettingsUiState())

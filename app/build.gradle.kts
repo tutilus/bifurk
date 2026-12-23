@@ -40,6 +40,13 @@ android {
         compose = true
         buildConfig = true
     }
+    // Robolectric : tests de la base Room sans émulateur.
+    testOptions.unitTests.isIncludeAndroidResources = true
+}
+
+// Schémas de la base, versionnés : ils serviront à écrire et tester les migrations.
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 // Profils de routage : source unique dans profiles/, copiée dans les assets sous « profiles/ ».
@@ -83,7 +90,12 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
 
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    ksp(libs.androidx.room.compiler)
+
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
 }

@@ -15,11 +15,16 @@ import fr.bifurk.data.routing.RoutingException
 import fr.bifurk.data.settings.BikeStore
 import fr.bifurk.data.settings.ConsentStore
 import fr.bifurk.data.settings.RoutingServerStore
+import fr.bifurk.data.trips.CurrentTrip
+import fr.bifurk.data.trips.CurrentTripStore
+import fr.bifurk.data.trips.TripStore
 import fr.bifurk.model.BikeType
 import fr.bifurk.model.RouteRequest
 import fr.bifurk.model.RouteStats
 import fr.bifurk.model.RouteVariant
 import fr.bifurk.model.RoutedTrack
+import fr.bifurk.model.Trip
+import fr.bifurk.model.TripSummary
 import fr.bifurk.model.LatLon
 import fr.bifurk.model.Place
 import fr.bifurk.ui.format.formatPosition
@@ -100,7 +105,24 @@ data class PlanningUiState(
     val coloring: RouteColoring = RouteColoring.SAFETY,
     /** Point repéré sur le profil et sur la carte : distance (m) depuis le départ de la variante sélectionnée. */
     val cursorM: Double? = null,
+    /** Trajets enregistrés, le plus récent d'abord. */
+    val trips: List<Trip> = emptyList(),
+    /** Trajet enregistré dont vient celui affiché, modifié ou non depuis. */
+    val tripId: Long? = null,
 ) {
+    val openedTrip: Trip? get() = trips.find { it.id == tripId }
+
+    /** Le trajet affiché est complet et diffère de sa version enregistrée, ou n'en a pas. */
+    val unsaved: Boolean
+        get() = stops.waypoints() != null &&
+            openedTrip.let { it == null || it.places != stops.places() || it.bikeId != bike?.id }
+
+    /** Chiffres à enregistrer avec le trajet. */
+    val summary: TripSummary?
+        get() = selectedVariant?.let { variant ->
+            selectedRoute?.stats?.let { TripSummary(variant.id, it.distanceM, it.durationS, it.elevation?.ascentM) }
+        }
+
     /** Résultat de la variante sélectionnée, s'il est déjà calculé. */
     val selectedRoute: VariantState.Ready?
         get() = (route as? RouteState.Variants)?.items?.find { it.variant == selectedVariant }
@@ -111,6 +133,8 @@ data class PlanningUiState(
         get() = (route as? RouteState.Variants)?.items.orEmpty()
             .mapNotNull { item -> (item.state as? VariantState.Ready)?.let { item.variant to it } }
 }
+
+private fun Stops.places(): List<Place> = items.mapNotNull { it.place }
 
 /** Demande de position actuelle, depuis le panneau de recherche. */
 sealed interface LocationState {
@@ -137,6 +161,8 @@ class PlanningViewModel @Inject constructor(
     private val analyzer: RouteAnalyzer,
     private val locations: LocationSource,
     private val bikeStore: BikeStore,
+    private val tripStore: TripStore,
+    private val currentTrip: CurrentTripStore,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(PlanningUiState(selectedVariant = catalog.variants.first(), bikes = catalog.bikes))
@@ -157,6 +183,28 @@ class PlanningViewModel @Inject constructor(
                 _state.update { it.copy(bike = catalog.bikes.find { b -> b.id == id } ?: catalog.defaultBike) }
             }
         }
+        viewModelScope.launch {
+            tripStore.trips.collect { trips -> _state.update { it.copy(trips = trips) } }
+        }
+        // Reprend le trajet affiché la dernière fois, puis mémorise chaque changement.
+        viewModelScope.launch {
+            currentTrip.load()?.let { saved ->
+                _state.update { s ->
+                    // L'utilisateur a pu commencer un autre trajet entre-temps.
+                    if (s.stops != Stops() || s.editing != null) s else s.withTrip(saved.places, saved.tripId, saved.variantId)
+                }
+            }
+            _state.map { s -> CurrentTrip(s.stops.items.map { it.place }, s.tripId, s.selectedVariant?.id) }
+                .distinctUntilChanged()
+                .collect(currentTrip::save)
+        }
+        // Un trajet enregistré avant la fin du calcul reçoit ses chiffres dès qu'ils sont connus.
+        viewModelScope.launch {
+            _state.map { s -> s.openedTrip?.takeIf { it.summary == null && !s.unsaved }?.let { t -> s.summary?.let { t.id to it } } }
+                .filterNotNull()
+                .distinctUntilChanged()
+                .collect { (id, summary) -> tripStore.setSummary(id, summary) }
+        }
         // Recalcul dès que les points du trajet, le vélo, le consentement ou le serveur changent ; un nouveau
         // calcul annule le précédent.
         viewModelScope.launch {
@@ -175,6 +223,62 @@ class PlanningViewModel @Inject constructor(
                         else -> computeVariants(waypoints, bike)
                     }
                 }
+        }
+    }
+
+    private fun PlanningUiState.withTrip(places: List<Place?>, tripId: Long?, variantId: String?) = copy(
+        stops = Stops.of(places),
+        tripId = tripId,
+        selectedVariant = catalog.variants.find { it.id == variantId } ?: selectedVariant,
+        editing = null,
+        picking = null,
+        cursorM = null,
+    )
+
+    /** Affiche un trajet enregistré, avec son vélo et sa variante, à la place du trajet en cours. */
+    fun openTrip(trip: Trip) {
+        stopSearching()
+        val bike = catalog.bikes.find { it.id == trip.bikeId }
+        // Points et vélo ensemble : un seul calcul, et le trajet n'apparaît pas comme modifié.
+        _state.update { it.withTrip(trip.places, trip.id, trip.summary?.variantId).copy(bike = bike ?: it.bike) }
+        bike?.let(::selectBike)
+    }
+
+    fun newTrip() {
+        stopSearching()
+        _state.update { it.withTrip(emptyList(), tripId = null, variantId = null) }
+    }
+
+    /** Enregistre le trajet affiché comme nouveau trajet. */
+    fun saveTrip(name: String) {
+        val s = _state.value
+        val bike = s.bike ?: return
+        if (s.stops.waypoints() == null || name.isBlank()) return
+        viewModelScope.launch {
+            val id = tripStore.create(name.trim(), s.stops.places(), bike.id, s.summary)
+            _state.update { it.copy(tripId = id) }
+        }
+    }
+
+    /** Remplace la version enregistrée par le trajet affiché. */
+    fun updateTrip() {
+        val s = _state.value
+        val bike = s.bike ?: return
+        val trip = s.openedTrip ?: return
+        if (s.stops.waypoints() == null) return
+        viewModelScope.launch { tripStore.replace(trip.id, s.stops.places(), bike.id, s.summary) }
+    }
+
+    fun renameTrip(id: Long, name: String) {
+        if (name.isBlank()) return
+        viewModelScope.launch { tripStore.rename(id, name.trim()) }
+    }
+
+    /** Le trajet affiché reste à l'écran, mais redevient non enregistré si c'est lui. */
+    fun deleteTrip(id: Long) {
+        viewModelScope.launch {
+            tripStore.delete(id)
+            _state.update { if (it.tripId == id) it.copy(tripId = null) else it }
         }
     }
 

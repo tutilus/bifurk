@@ -1,0 +1,101 @@
+package fr.bifurk.data.db
+
+import androidx.room.ColumnInfo
+import androidx.room.Dao
+import androidx.room.Embedded
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Insert
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.Relation
+import androidx.room.Transaction
+import kotlinx.coroutines.flow.Flow
+
+@Entity(tableName = "trip")
+data class TripEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    @ColumnInfo("bike_id") val bikeId: String,
+    @ColumnInfo("created_at") val createdAt: Long,
+    @ColumnInfo("updated_at") val updatedAt: Long,
+    @Embedded val summary: SummaryColumns?,
+)
+
+/** Chiffres de la variante choisie, tous absents tant qu'aucun calcul n'a abouti. */
+data class SummaryColumns(
+    @ColumnInfo("variant_id") val variantId: String,
+    @ColumnInfo("distance_m") val distanceM: Int,
+    @ColumnInfo("duration_s") val durationS: Int,
+    @ColumnInfo("ascent_m") val ascentM: Int?,
+)
+
+/** @property position rang dans le trajet : 0 pour le départ, le plus grand pour l'arrivée. */
+@Entity(
+    tableName = "waypoint",
+    primaryKeys = ["trip_id", "position"],
+    foreignKeys = [ForeignKey(TripEntity::class, ["id"], ["trip_id"], onDelete = ForeignKey.CASCADE)],
+)
+data class WaypointEntity(
+    @ColumnInfo("trip_id") val tripId: Long,
+    val position: Int,
+    val title: String,
+    val detail: String,
+    val lat: Double,
+    val lon: Double,
+)
+
+data class TripWithWaypoints(
+    @Embedded val trip: TripEntity,
+    /** Dans un ordre quelconque : à trier par [WaypointEntity.position]. */
+    @Relation(parentColumn = "id", entityColumn = "trip_id") val waypoints: List<WaypointEntity>,
+)
+
+@Dao
+abstract class TripDao {
+    /** Le plus récemment enregistré d'abord. */
+    @Transaction
+    @Query("SELECT * FROM trip ORDER BY updated_at DESC, id DESC")
+    abstract fun all(): Flow<List<TripWithWaypoints>>
+
+    @Insert
+    protected abstract suspend fun insert(trip: TripEntity): Long
+
+    @Insert
+    protected abstract suspend fun insert(waypoints: List<WaypointEntity>)
+
+    @Query("UPDATE trip SET bike_id = :bikeId, updated_at = :now WHERE id = :id")
+    protected abstract suspend fun touch(id: Long, bikeId: String, now: Long): Int
+
+    @Query("DELETE FROM waypoint WHERE trip_id = :id")
+    protected abstract suspend fun clearWaypoints(id: Long)
+
+    @Query(
+        "UPDATE trip SET variant_id = :variantId, distance_m = :distanceM, duration_s = :durationS, ascent_m = :ascentM " +
+            "WHERE id = :id",
+    )
+    abstract suspend fun setSummary(id: Long, variantId: String?, distanceM: Int?, durationS: Int?, ascentM: Int?)
+
+    @Query("UPDATE trip SET name = :name WHERE id = :id")
+    abstract suspend fun rename(id: Long, name: String)
+
+    @Query("DELETE FROM trip WHERE id = :id")
+    abstract suspend fun delete(id: Long)
+
+    /** @param waypoints leur [WaypointEntity.tripId] est remplacé par l'identifiant créé, renvoyé. */
+    @Transaction
+    open suspend fun create(trip: TripEntity, waypoints: List<WaypointEntity>): Long {
+        val id = insert(trip)
+        insert(waypoints.map { it.copy(tripId = id) })
+        return id
+    }
+
+    /** Remplace les points, le vélo et les chiffres d'un trajet ; sans effet s'il a été supprimé. */
+    @Transaction
+    open suspend fun replace(id: Long, bikeId: String, summary: SummaryColumns?, waypoints: List<WaypointEntity>, now: Long) {
+        if (touch(id, bikeId, now) == 0) return
+        clearWaypoints(id)
+        insert(waypoints.map { it.copy(tripId = id) })
+        setSummary(id, summary?.variantId, summary?.distanceM, summary?.durationS, summary?.ascentM)
+    }
+}
