@@ -7,6 +7,9 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
+// Tenue à jour par release-please.
+val appVersion = "0.1.0" // x-release-please-version
+
 android {
     namespace = "fr.bifurk"
     compileSdk = 35
@@ -16,8 +19,9 @@ android {
         applicationId = "fr.bifurk"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        // 1.2.3 → 10203 : toujours croissant, comme Android l'exige.
+        versionCode = appVersion.split(".").fold(0) { code, part -> code * 100 + part.toInt() }
+        versionName = appVersion
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Fond de carte : style MapLibre (OpenFreeMap, gratuit et sans clé). Modifiable ici.

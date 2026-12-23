@@ -36,7 +36,7 @@
         jdk = pkgs.jdk17;
       in {
         devShells.default = pkgs.mkShell {
-          packages = [ jdk android.androidsdk android.platform-tools pkgs.git ];
+          packages = [ jdk android.androidsdk android.platform-tools pkgs.git pkgs.go-task ];
 
           JAVA_HOME = jdk.home;
           ANDROID_HOME = sdkRoot;
@@ -51,6 +51,7 @@
               fi
             done
             echo "Bifurk dev shell — JDK $(java -version 2>&1 | head -1 | cut -d'"' -f2), SDK: $ANDROID_HOME"
+            echo "Tâches disponibles : task"
           '';
         };
       });

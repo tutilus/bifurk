@@ -1,0 +1,127 @@
+version: "3"
+
+# À lancer depuis `nix develop`. Aide : `task`. Options d'un script après « -- » : `task emulator -- --intel`.
+
+vars:
+  IMAGE: ghcr.io/tutilus/bifurk-brouter
+  # Donnée par release-please en CI, sinon tirée de Git.
+  VERSION:
+    sh: echo "${VERSION:-$(git describe --tags --always --dirty 2>/dev/null || echo dev)}"
+  # docker s'il est installé, sinon podman ; CONTAINER_ENGINE=podman force le choix.
+  CONTAINER_ENGINE:
+    sh: echo "${CONTAINER_ENGINE:-$(command -v docker >/dev/null 2>&1 && echo docker || echo podman)}"
+
+tasks:
+  default:
+    desc: Affiche les tâches disponibles
+    silent: true
+    cmds:
+      - task --list
+
+  # --- Application
+
+  build:
+    desc: Compile l'APK de développement
+    cmds:
+      - ./gradlew assembleDebug {{.CLI_ARGS}}
+
+  test:
+    desc: Lance les tests unitaires (options de Gradle après --)
+    cmds:
+      - ./gradlew testDebugUnitTest {{.CLI_ARGS}}
+
+  test:device:
+    desc: Lance les tests instrumentés sur l'émulateur ou l'appareil
+    cmds:
+      - ./gradlew connectedAndroidTest {{.CLI_ARGS}}
+
+  install:
+    desc: Attend l'appareil, installe Bifurk et le lance
+    cmds:
+      - scripts/install.sh
+
+  emulator:
+    desc: Lance l'émulateur (--intel, --soft… après --)
+    interactive: true
+    cmds:
+      - scripts/emulator.sh {{.CLI_ARGS}}
+
+  emulator:create:
+    desc: Crée ou recrée l'émulateur « bifurk » (efface ses données)
+    prompt: L'émulateur « bifurk » et ses données seront effacés s'il existe. Continuer ?
+    cmds:
+      - scripts/create-avd.sh
+
+  clean:
+    desc: Efface les fichiers compilés
+    cmds:
+      - ./gradlew clean
+
+  # --- Serveur de routage local
+
+  server:segments:
+    desc: Télécharge ou met à jour les segments (tuile de développement, ou celles données après --)
+    cmds:
+      - server/update-segments.sh {{.CLI_ARGS}}
+
+  server:up:
+    desc: Construit et démarre le serveur local (127.0.0.1:17777)
+    dir: server
+    preconditions:
+      - sh: ls segments4/*.rd5
+        msg: "Aucun segment : lancez d'abord « task server:segments »."
+    cmds:
+      - "{{.CONTAINER_ENGINE}} compose up -d --build"
+
+  server:down:
+    desc: Arrête le serveur local
+    dir: server
+    cmds:
+      - "{{.CONTAINER_ENGINE}} compose down"
+
+  server:restart:
+    desc: Redémarre le serveur local (après l'ajout d'un profil)
+    dir: server
+    cmds:
+      - "{{.CONTAINER_ENGINE}} compose restart"
+
+  server:logs:
+    desc: Suit les journaux du serveur local
+    dir: server
+    interactive: true
+    cmds:
+      - "{{.CONTAINER_ENGINE}} compose logs -f"
+
+  # --- Serveur du VPS
+
+  server:image:
+    desc: Construit l'image du serveur et l'essaie
+    cmds:
+      - >
+        {{.CONTAINER_ENGINE}} build -f server/Dockerfile
+        --label org.opencontainers.image.source=https://github.com/tutilus/bifurk
+        --label org.opencontainers.image.version={{.VERSION}}
+        -t {{.IMAGE}}:{{.VERSION}} -t {{.IMAGE}}:latest .
+      - CONTAINER_ENGINE={{.CONTAINER_ENGINE}} server/smoke.sh {{.IMAGE}}:{{.VERSION}}
+
+  server:push:
+    desc: Publie l'image (réservé à la CI, lors d'une version)
+    preconditions:
+      - sh: '[ -n "$CI" ]'
+        msg: "Les images sont publiées par GitHub Actions : voir « Versions » dans README.md."
+    cmds:
+      - "{{.CONTAINER_ENGINE}} push {{.IMAGE}}:{{.VERSION}}"
+      - "{{.CONTAINER_ENGINE}} push {{.IMAGE}}:latest"
+
+  server:key:
+    desc: Crée une clé d'API et son empreinte pour Traefik
+    silent: true
+    cmds:
+      - server/new-key.sh
+
+  server:check:
+    desc: "Vérifie un serveur déployé : task server:check -- https://bifurk.exemple.fr"
+    interactive: true
+    silent: true
+    cmds:
+      - server/check.sh {{.CLI_ARGS}}

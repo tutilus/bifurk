@@ -7,9 +7,8 @@ lecture seule).
 ## Développement local
 
 ```sh
-cd server
-./update-segments.sh              # télécharge la tuile de tiles-dev.txt (E0_N45, environ 125 Mo)
-docker compose up -d --build      # compose.override.yml expose 127.0.0.1:17777
+task server:segments              # télécharge la tuile de tiles-dev.txt (E0_N45, environ 125 Mo)
+task server:up                    # compose.override.yml expose 127.0.0.1:17777
 curl "http://127.0.0.1:17777/brouter?lonlats=2.3499,48.8530|2.1204,48.8049&profile=trekking&format=geojson"
 ```
 
@@ -17,7 +16,7 @@ Depuis l'émulateur Android : `http://10.0.2.2:17777`.
 
 Après avoir modifié un profil de `profiles/`, il n'y a rien à faire : les liens symboliques et la
 relecture par BRouter suffisent. Après avoir **ajouté** un nouveau fichier `.brf`, relancez avec
-`docker compose restart`.
+`task server:restart`.
 
 ## Données (segments .rd5)
 
@@ -35,15 +34,16 @@ Le VPS fait tourner des quadlets Podman, versionnés dans le dépôt privé de c
 Ce dépôt-ci ne fournit que l'image, `ghcr.io/tutilus/bifurk-brouter` : BRouter, profils de Bifurk et script de
 mise à jour des segments.
 
-- **Publier une version** : pousser une étiquette `server-v1.2.3` ; `.github/workflows/server-image.yml` construit,
-  essaie et publie l'image. Un changement de profil demande donc une nouvelle version.
+- **Publier une version** : fusionner la demande préparée par release-please (voir « Versions » dans le README
+  principal) ; l'image est alors construite, essayée et publiée. Un changement de profil n'arrive donc sur le VPS
+  qu'avec une nouvelle version. En local : `task server:image`.
 - **Segments** : la même image, lancée avec `/opt/bifurk/update-segments.sh /opt/bifurk/tiles-france.txt`, les
   télécharge dans le volume `/segments4`. BRouter lit ce volume, sans redémarrage après une mise à jour.
 - **Accès** (Traefik) : seul `/brouter` est exposé, avec une clé et une limite de débit. L'envoi de profils
   (`/brouter/profile`) n'est relié à rien.
-- **Créer ou changer la clé** : `./new-key.sh` affiche la clé, à donner aux utilisateurs, et son empreinte, à mettre
+- **Créer ou changer la clé** : `task server:key` affiche la clé, à donner aux utilisateurs, et son empreinte, à mettre
   dans la configuration de Traefik. La clé est commune à tous, jusqu'aux comptes du jalon 11.
-- **Vérifier** : `./check.sh https://bifurk.exemple.fr` (la clé est demandée).
+- **Vérifier** : `task server:check -- https://bifurk.exemple.fr` (la clé est demandée).
 
 Dans l'application : Réglages, adresse `https://…` et clé, « Enregistrer et tester ».
 

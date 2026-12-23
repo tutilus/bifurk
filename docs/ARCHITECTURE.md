@@ -167,7 +167,7 @@ clé d'API.
   donne un message explicite, distinct d'une erreur réseau.
 - Réalisé (tâche 5.1) : une image autonome (`ghcr.io/tutilus/bifurk-brouter`), lancée sur le VPS par un quadlet
   Podman du dépôt de configuration. Seul le chemin `/brouter` est relié ; la limite de débit passe avant la clé.
-  Publication et vérification (`check.sh`) : `server/README.md`.
+  Publication et vérification : `server/README.md`.
 - Suite (décidé le 2026-12-23) : plusieurs utilisateurs. La clé commune suffit pour le routage, où rien n'est
   stocké ; le service de synchronisation (jalon 11) apportera les comptes.
 - En développement, le serveur local n'écoute que sur `127.0.0.1` et n'exige pas de clé.
@@ -434,7 +434,7 @@ Commandes : `./gradlew test` (JVM), `./gradlew connectedAndroidTest` (émulateur
 - Flake Nix : JDK 17, SDK Android (platform 35, build-tools 35.0.0, emulator), adb, git, déclarés
   via `androidenv.composeAndroidPackages` (`allowUnfree` et l'acceptation de la licence SDK sont
   nécessaires). Le `shellHook` vérifie `JAVA_HOME`, `ANDROID_HOME` et `ANDROID_SDK_ROOT`.
-- Build avec `./gradlew` uniquement. Les versions sont centralisées dans
+- Commandes courantes dans `Taskfile.yml` (go-task, fourni par le flake) ; build avec `./gradlew` uniquement. Les versions sont centralisées dans
   `gradle/libs.versions.toml`.
 - AGP doit lire le SDK en lecture seule depuis le store Nix. Il faudra peut-être définir
   `android.aapt2FromMavenOverride` avec l'`aapt2` du SDK Nix, ce qui est un piège classique sous

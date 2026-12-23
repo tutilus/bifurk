@@ -23,14 +23,15 @@ Documentation : [architecture](docs/ARCHITECTURE.md) · [ADR routage](docs/adr/0
    avertissement s'affiche si l'une de ces variables manque.
 3. Compiler :
    ```sh
-   ./gradlew assembleDebug
+   task build            # « task » seul liste toutes les commandes
    ```
 4. Docker (avec le démon démarré) pour le serveur de routage local, à partir du jalon 1.
 
 Notes :
 - Le SDK est déclaré dans `flake.nix`. N'utilisez pas `sdkmanager`, car le store Nix est en lecture
   seule : modifiez `composeAndroidPackages`, puis lancez `nix flake lock`.
-- Le build passe uniquement par le Gradle Wrapper (`./gradlew`).
+- Les commandes courantes sont dans `Taskfile.yml`, qui appelle les scripts du dépôt et le Gradle Wrapper
+  (`./gradlew`).
 - Les flakes ne voient que les fichiers suivis par git : faites `git add` après avoir créé un fichier Nix.
 - Android Studio : pointez-le vers le SDK de `$ANDROID_HOME` (lancez-le depuis `nix develop`).
 
@@ -38,24 +39,24 @@ Notes :
 
 Émulateur (image AOSP Android 15 sans services Google, plus légère ; GPU de la machine, 4 Go de RAM) :
 ```sh
-scripts/create-avd.sh             # une fois : crée l'AVD « bifurk »
-scripts/emulator.sh &             # GPU NVIDIA si présent (comme prime-run), sinon le GPU intégré
-scripts/install.sh                # attend la fin du démarrage, installe et lance Bifurk
+task emulator:create              # une fois : crée l'AVD « bifurk »
+task emulator                     # dans un autre terminal ; GPU NVIDIA si présent (comme prime-run), sinon le GPU intégré
+task install                      # attend la fin du démarrage, installe et lance Bifurk
 ```
-- `scripts/emulator.sh` indique à l'émulateur de Nix les pilotes graphiques du système : seul, il ne
-  les trouve pas hors de NixOS et retombe sur un rendu logiciel très lent. Options : `--intel` (GPU
+- `task emulator` indique à l'émulateur de Nix les pilotes graphiques du système : seul, il ne
+  les trouve pas hors de NixOS et retombe sur un rendu logiciel très lent. Options, après `--` : `--intel` (GPU
   intégré, moins de chauffe), `--soft` (rendu logiciel, dernier recours).
 - Premier démarrage à froid : environ 1 min 30. Fermez l'émulateur par la croix de sa fenêtre : son
   état est enregistré et les démarrages suivants ne prennent que quelques secondes.
 
 Téléphone : activez le débogage USB, branchez-le, vérifiez avec `adb devices`, puis
-`./gradlew installDebug`. Pour revoir l'écran de premier lancement : `adb shell pm clear fr.bifurk`.
+`task install`. Pour revoir l'écran de premier lancement : `adb shell pm clear fr.bifurk`.
 
 ## Tests
 
 ```sh
-./gradlew test                    # tests unitaires JVM
-./gradlew connectedAndroidTest    # tests instrumentés (émulateur ou appareil)
+task test                         # tests unitaires JVM
+task test:device                  # tests instrumentés (émulateur ou appareil)
 ```
 
 ## Serveur de routage
@@ -120,6 +121,18 @@ serveur de routage, comme point du trajet.
 - Sur l'émulateur avec rendu logiciel (`-gpu swiftshader_indirect`), la carte ne se redessine
   parfois qu'au premier geste : l'animation de cadrage semble ne pas avoir eu lieu. Ce défaut
   vient de l'émulateur, pas de l'application.
+
+## Versions
+
+Une seule version pour l'application et le serveur, gérée par
+[release-please](https://github.com/googleapis/release-please) d'après les commits de `main`. Ils suivent donc
+[Conventional Commits](https://www.conventionalcommits.org/fr/), en français :
+- `feat: …` pour une nouveauté, `fix: …` pour une correction : ils donnent une nouvelle version ;
+- `docs:`, `test:`, `refactor:`, `chore:`, `ci:` : sans effet sur la version ;
+- un changement incompatible se marque d'un `!` (`feat!: …`). Un réglage de profil est un `feat` ou un `fix`.
+
+release-please tient à jour une demande de fusion avec la version et `CHANGELOG.md`, à ne pas modifier à la main.
+La fusionner crée l'étiquette `v1.2.3` et publie l'image du serveur.
 
 ## Attribution
 

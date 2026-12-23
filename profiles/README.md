@@ -19,7 +19,7 @@ et `.brf` copiés dans les assets, sous `profiles/`, au moment du build).
 - **Régler un vélo** : les vitesses dans `bikes.json` ; les coûts dans `catalog.json`
   (`bikeOverrides`), où chaque clé est une variable déclarée dans le bloc `global` de **tous** les `.brf` ; un test le vérifie.
 - **Ajouter une variante** : un `.brf`, une entrée dans `catalog.json`, puis
-  `docker compose restart` côté serveur. Aucun code à changer. Ne pas reprendre le nom d'un profil
+  `task server:restart` côté serveur. Aucun code à changer. Ne pas reprendre le nom d'un profil
   officiel de BRouter (`safety`, `shortest`, `trekking`…).
 
 Le coût par mètre vaut 1 pour une voie idéale : un facteur 4 veut dire qu'un détour quatre fois plus
