@@ -8,7 +8,7 @@ plugins {
 }
 
 // Tenue à jour par release-please.
-val appVersion = "0.1.0" // x-release-please-version
+val appVersion = "0.2.0" // x-release-please-version
 
 android {
     namespace = "fr.bifurk"
