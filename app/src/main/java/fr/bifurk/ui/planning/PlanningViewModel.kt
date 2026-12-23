@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import fr.bifurk.analysis.RouteAnalyzer
 import fr.bifurk.analysis.RouteSimilarity
+import fr.bifurk.analysis.TrackPath
 import fr.bifurk.data.geocoding.Geocoder
 import fr.bifurk.data.location.LocationException
 import fr.bifurk.data.location.LocationSource
@@ -97,6 +98,8 @@ data class PlanningUiState(
     /** Variante mise en avant ; conservée d'un calcul à l'autre. */
     val selectedVariant: RouteVariant? = null,
     val coloring: RouteColoring = RouteColoring.SAFETY,
+    /** Point repéré sur le profil et sur la carte : distance (m) depuis le départ de la variante sélectionnée. */
+    val cursorM: Double? = null,
 ) {
     /** Résultat de la variante sélectionnée, s'il est déjà calculé. */
     val selectedRoute: VariantState.Ready?
@@ -175,7 +178,7 @@ class PlanningViewModel @Inject constructor(
         }
     }
 
-    private fun showRoute(route: RouteState) = _state.update { it.copy(route = route) }
+    private fun showRoute(route: RouteState) = _state.update { it.copy(route = route, cursorM = null) }
 
     /** Calcule toutes les variantes en parallèle ; chacune s'affiche dès qu'elle est prête. */
     private suspend fun computeVariants(waypoints: List<LatLon>, bike: BikeType) = coroutineScope {
@@ -204,12 +207,26 @@ class PlanningViewModel @Inject constructor(
         )
     }
 
-    fun selectVariant(variant: RouteVariant) = _state.update { it.copy(selectedVariant = variant) }
+    /** Le repère disparaît avec la variante : la même distance désignerait un autre endroit. */
+    fun selectVariant(variant: RouteVariant) = _state.update {
+        if (it.selectedVariant == variant) it else it.copy(selectedVariant = variant, cursorM = null)
+    }
 
     /** Appui sur un tracé de la carte. */
     fun selectVariant(id: String) {
         catalog.variants.find { it.id == id }?.let(::selectVariant)
     }
+
+    /** Repère placé depuis le profil, à [distanceM] du départ. */
+    fun setCursor(distanceM: Double) = _state.update { if (it.selectedRoute == null) it else it.copy(cursorM = distanceM) }
+
+    /** Repère placé depuis la carte, au point du tracé sélectionné le plus proche. */
+    fun setCursor(position: LatLon) {
+        val track = _state.value.selectedRoute?.track ?: return
+        TrackPath(track.points).nearest(position)?.let(::setCursor)
+    }
+
+    fun clearCursor() = _state.update { it.copy(cursorM = null) }
 
     fun setColoring(coloring: RouteColoring) = _state.update { it.copy(coloring = coloring) }
 

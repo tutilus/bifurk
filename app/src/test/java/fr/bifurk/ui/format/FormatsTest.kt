@@ -30,6 +30,13 @@ class FormatsTest {
     }
 
     @Test
+    fun pentes() {
+        assertEquals("+4${nb}%", formatGrade(3.6))
+        assertEquals("−2${nb}%", formatGrade(-2.1))
+        assertEquals("0${nb}%", formatGrade(-0.3))
+    }
+
+    @Test
     fun position() = assertEquals("48.8443, -2.3733", formatPosition(fr.bifurk.model.LatLon(48.84431, -2.37329)))
 
     @Test

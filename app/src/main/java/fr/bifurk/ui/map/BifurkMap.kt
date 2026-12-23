@@ -2,6 +2,7 @@ package fr.bifurk.ui.map
 
 import android.graphics.Point
 import android.graphics.PointF
+import android.graphics.RectF
 import android.view.ViewConfiguration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -59,6 +60,17 @@ private fun MapLibreMap.metersPerPixel(width: Int, height: Int): Double {
     return a.distanceTo(b) / 100
 }
 
+/** Déplace la carte juste assez pour que [position] soit dans [visible] (pixels) ; rien si elle y est déjà. */
+private fun MapLibreMap.keepVisible(position: LatLon, visible: RectF) {
+    if (visible.isEmpty) return
+    val p = projection.toScreenLocation(position.toLatLng())
+    val dx = p.x - p.x.coerceIn(visible.left, visible.right)
+    val dy = p.y - p.y.coerceIn(visible.top, visible.bottom)
+    if (dx == 0f && dy == 0f) return
+    val center = projection.toScreenLocation(cameraPosition.target ?: return)
+    moveCamera(CameraUpdateFactory.newLatLng(projection.fromScreenLocation(PointF(center.x + dx, center.y + dy))))
+}
+
 /** Coins sud-ouest et nord-est (un seul point si tout est confondu, rien si la liste est vide). */
 private fun corners(points: List<LatLon>): List<LatLon> = if (points.isEmpty()) {
     emptyList()
@@ -79,6 +91,9 @@ private fun LatLng.toLatLon() = LatLon(latitude, longitude)
  * @param markers départ et arrivée ; la caméra se cadre dessus quand ils changent ;
  * @param route tracé calculé, par portions de couleur (vide s'il n'y en a pas) ; la caméra se cadre sur l'ensemble des tracés ;
  * @param otherRoutes variantes non sélectionnées, en gris ; [onRouteTap] reçoit l'identifiant de celle touchée ;
+ * @param cursor repère du profil altimétrique, ramené dans la partie visible s'il en sort ;
+ * @param onSelectedRouteTap appui sur le tracé sélectionné ;
+ * @param onEmptyTap appui ailleurs que sur un tracé ;
  * @param topInset,bottomInset hauteurs masquées par les panneaux depuis chaque bord, évitées lors du cadrage ;
  * @param onCenterChange centre de la carte à chaque déplacement (recherche d'adresse, choix d'un point) ;
  * @param onLongPress appui long sur la carte ;
@@ -92,6 +107,9 @@ fun BifurkMap(
     route: List<RouteLine> = emptyList(),
     otherRoutes: List<OtherRoute> = emptyList(),
     onRouteTap: (String) -> Unit = {},
+    cursor: LatLon? = null,
+    onSelectedRouteTap: (LatLon) -> Unit = {},
+    onEmptyTap: () -> Unit = {},
     topInset: Dp = 0.dp,
     bottomInset: Dp = 0.dp,
     onCenterChange: (LatLon) -> Unit = {},
@@ -109,6 +127,8 @@ fun BifurkMap(
     val currentOnMarkerMoved by rememberUpdatedState(onMarkerMoved)
     val currentMarkers by rememberUpdatedState(markers)
     val currentOnRouteTap by rememberUpdatedState(onRouteTap)
+    val currentOnSelectedRouteTap by rememberUpdatedState(onSelectedRouteTap)
+    val currentOnEmptyTap by rememberUpdatedState(onEmptyTap)
     val currentTopInset by rememberUpdatedState(topInset)
     val currentBottomInset by rememberUpdatedState(bottomInset)
     var style by remember { mutableStateOf<Style?>(null) }
@@ -124,9 +144,16 @@ fun BifurkMap(
                     .zoom(initialZoom)
                     .build()
                 map.addOnMapClickListener { position ->
-                    val id = map.otherRouteAt(position, radius = 16 * density.density)
-                    id?.let(currentOnRouteTap)
-                    id != null
+                    // Le tracé sélectionné d'abord, mais de près : une variante voisine reste facile à choisir.
+                    val onSelected = map.selectedRouteAt(position, radius = 6 * density.density)
+                    val other = if (onSelected) null else map.otherRouteAt(position, radius = 16 * density.density)
+                    when {
+                        other != null -> currentOnRouteTap(other)
+                        onSelected || map.selectedRouteAt(position, radius = 16 * density.density) ->
+                            currentOnSelectedRouteTap(position.toLatLon())
+                        else -> currentOnEmptyTap()
+                    }
+                    true
                 }
                 map.addOnMapLongClickListener { position ->
                     currentOnLongPress(position.toLatLon())
@@ -178,6 +205,16 @@ fun BifurkMap(
     }
     LaunchedEffect(style, route) {
         style?.showRoute(route)
+    }
+
+    LaunchedEffect(style, cursor) {
+        style?.showCursor(cursor)
+        if (cursor != null) {
+            fun px(v: Dp) = with(density) { v.toPx() }
+            mapView.getMapAsync { map ->
+                map.keepVisible(cursor, RectF(px(32.dp), px(currentTopInset + 32.dp), mapView.width - px(32.dp), mapView.height - px(currentBottomInset + 32.dp)))
+            }
+        }
     }
 
     // Cadrage sur l'ensemble des tracés : il ne bouge pas quand on passe d'une variante à l'autre.

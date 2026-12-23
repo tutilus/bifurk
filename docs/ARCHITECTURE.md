@@ -296,8 +296,12 @@ avec le profil « court ». Le résultat est approximatif (voir les limites).
   (feux, pauses) et le revêtement ne sont pas pris en compte.
   Simple, testable et réglable sans toucher au code.
 - **Graphique** : un composant Compose Canvas dessine le profil (distance en abscisse, altitude en
-  ordonnée, remplissage coloré selon la pente). Un appui ou un glissement sur le graphe envoie un
-  `selectedDistance` au ViewModel, qui place un marqueur sur la carte (et inversement).
+  ordonnée). Il est rempli aux couleurs du tracé de la carte (`RouteSection`), quelle que soit la
+  coloration choisie : la légende vaut pour les deux. Un appui ou un glissement place un repère
+  (`cursorM`, distance depuis le départ) sur le profil et sur la carte ; un appui sur le tracé
+  sélectionné fait l'inverse, un appui ailleurs l'efface. `TrackPath` convertit distance et position.
+- **Pente** : mesurée sur 100 m autour de chaque pas du profil lissé, puis classée par tranches de 3 %
+  (`SlopeClass`). Les descentes sont dans la première tranche : la coloration montre l'effort.
 
 ## 7. Carte et interface
 
@@ -332,7 +336,7 @@ avec le profil « court ». Le résultat est approximatif (voir les limites).
 - **Comparaison** (tâche 1.8) : les trois tracés sur la carte, les non sélectionnés en gris, à toucher pour
   les choisir ; une ligne par variante dans la fiche (durée, distance, D+/D−, % sécurisé, barre de
   répartition), puis la légende de la variante sélectionnée et le choix de coloration
-  (`RouteColoring` : cyclabilité ou type de voie). La carte est cadrée sur l'ensemble des tracés.
+  (`RouteColoring` : cyclabilité, type de voie ou pente). La carte est cadrée sur l'ensemble des tracés.
 - **Commandes de la carte** (`MapControls`) : zoom, vue d'ensemble (qui remet le nord en haut) et barre
   d'échelle, dans la partie visible entre les panneaux ; gestes habituels à deux doigts.
 

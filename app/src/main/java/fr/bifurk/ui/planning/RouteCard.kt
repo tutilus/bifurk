@@ -45,12 +45,15 @@ import fr.bifurk.ui.theme.BifurkType
 
 /** Panneau du bas : état du calcul et premiers chiffres de chaque variante. */
 @Composable
-fun RouteCard(
+internal fun RouteCard(
     route: RouteState,
     selected: RouteVariant?,
     onSelect: (RouteVariant) -> Unit,
     coloring: RouteColoring,
     onColoring: (RouteColoring) -> Unit,
+    sections: List<RouteSection>,
+    cursorM: Double?,
+    onCursor: (Double) -> Unit,
     onEnableRouting: () -> Unit,
     onOpenSettings: () -> Unit,
     onRetry: () -> Unit,
@@ -93,8 +96,9 @@ fun RouteCard(
                     }
                 }
                 val shown = route.items.find { it.variant == selected }?.state as? VariantState.Ready
-                if (!collapsed && shown != null && shown.stats.classes.spans.isNotEmpty()) {
-                    ShareLegend(coloring.shares(shown.stats.classes, c), Modifier.padding(horizontal = 12.dp))
+                if (!collapsed && shown != null) {
+                    val shares = coloring.shares(shown.stats, c)
+                    if (shares.isNotEmpty()) ShareLegend(shares, Modifier.padding(horizontal = 12.dp))
                 }
                 if (common == null) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -106,6 +110,14 @@ fun RouteCard(
                                 tint = c.inkMuted,
                             )
                         }
+                    }
+                }
+                if (shown != null) {
+                    val elevation = shown.stats.elevation
+                    if (elevation != null) {
+                        ElevationChart(elevation, shown.stats.distanceM, sections, cursorM, onCursor)
+                    } else {
+                        Text("Altitude inconnue sur ce trajet : ni profil, ni pente.", style = BifurkType.bodySm, color = c.inkMuted)
                     }
                 }
                 val failures = route.items.mapNotNull { it.state as? VariantState.Failed }
@@ -173,7 +185,7 @@ private fun VariantRow(item: VariantRoute, coloring: RouteColoring, selected: Bo
                         )
                     }
                 }
-                val shares = coloring.shares(state.stats.classes, c)
+                val shares = coloring.shares(state.stats, c)
                 if (shares.isNotEmpty()) ShareBar(shares, Modifier.padding(top = 4.dp))
                 item.sameAs?.let {
                     Text("Presque le même trajet que « ${it.label} »", style = BifurkType.bodySm, color = c.inkMuted, modifier = Modifier.padding(top = 4.dp))

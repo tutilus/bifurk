@@ -36,7 +36,7 @@ Trois familles de jetons : l'interface, le fond de carte et les tracés. Les val
 |---|---|---|
 | Cyclabilité (par défaut) | `safety-cyclable`, `safety-hors-chaussee`, `safety-calme`, `safety-autres` | Du plus sûr au moins sûr : vert profond, brun (jaune pâle en sombre), violet, orange. |
 | Type de voie | `type-voie-verte`, `type-piste`, `type-bande`, `type-partagee`, `type-route`, `type-chemin`, `type-pietonne` | Aménagements en teintes froides (vert, bleu-vert, bleu, violet), puis ardoise, sable et brun. |
-| Pente | `slope-0` à `slope-4` | Rampe du vert à la brique, par tranches de 3 %. |
+| Pente | `slope-0` à `slope-4` | Rampe du vert à la brique, par tranches de 3 % ; les descentes sont dans la première. |
 
 La variante sélectionnée est dessinée avec `route-width` et un liseré `route-casing` de `route-casing-width` de chaque côté. Les autres variantes sont en `route-inactive`, plus fines (`route-width-inactive`), sous la variante active, et restent sélectionnables d'un appui. Tous les tracés font au moins 3:1 sur `map-ground`.
 
@@ -62,7 +62,7 @@ Une seule famille, **Atkinson Hyperlegible Next** (SIL OFL 1.1), dessinée pour 
 
 Proposition à valider : **Material Symbols Rounded** (Apache 2.0), en contour, graisse 400, taille 24 dp, couleur `ink` ou `ink-muted`, `on-sapin` sur un aplat `sapin`. Les terminaisons arrondies s'accordent avec les extrémités arrondies des tracés. Pas d'emoji, pas d'illustration.
 
-Marqueurs de carte : départ = disque `sapin` avec liseré `route-casing` ; étape = disque `ink` numéroté en `surface-raised` ; arrivée = carré `brique` arrondi `radius-sm`. Position actuelle = disque `riviere` avec halo.
+Marqueurs de carte : départ = disque `sapin` avec liseré `route-casing` ; étape = disque `ink` numéroté en `surface-raised` ; arrivée = carré `brique` arrondi `radius-sm`. Repère du profil altimétrique = anneau `ink` à cœur `route-casing`, sur la carte comme sur le profil. Position actuelle = disque `riviere` avec halo.
 
 ## Logo
 

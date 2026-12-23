@@ -193,6 +193,34 @@ class PlanningViewModelTest {
     }
 
     @Test
+    fun `le repère se place depuis le profil ou la carte, et disparaît quand le tracé change`() = scope.runTest {
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.setCursor(100.0)
+        assertNull("aucun tracé", vm.state.value.cursorM)
+        vm.choose(gare, cloud)
+        advanceUntilIdle()
+
+        vm.setCursor(1_200.0)
+        assertEquals(1_200.0, vm.state.value.cursorM!!, 0.0)
+        vm.setColoring(RouteColoring.SLOPE)
+        vm.selectVariant(sure)
+        assertEquals("même variante, même repère", 1_200.0, vm.state.value.cursorM!!, 0.0)
+        vm.setCursor(gare.position)
+        assertEquals(0.0, vm.state.value.cursorM!!, 0.1)
+
+        vm.selectVariant(breve)
+        assertNull(vm.state.value.cursorM)
+        vm.setCursor(500.0)
+        vm.clearCursor()
+        assertNull(vm.state.value.cursorM)
+        vm.setCursor(500.0)
+        vm.reverse()
+        advanceUntilIdle()
+        assertNull("trajet recalculé", vm.state.value.cursorM)
+    }
+
+    @Test
     fun `l'échec d'une variante laisse les autres utilisables`() = scope.runTest {
         val vm = viewModel()
         val ok = engine.answer

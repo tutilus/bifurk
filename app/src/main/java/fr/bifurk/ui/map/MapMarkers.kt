@@ -13,6 +13,7 @@ import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
@@ -49,6 +50,7 @@ internal const val OTHERS_LINE = "bifurk-other-routes-line"
 private const val ROUTE_SOURCE = "bifurk-route"
 private const val ROUTE_CASING = "bifurk-route-casing"
 private const val ROUTE_LINE = "bifurk-route-line"
+private const val CURSOR = "bifurk-cursor"
 
 /**
  * Ajoute au style les autres variantes (gris, plus fines), puis par-dessus le tracé sélectionné
@@ -82,6 +84,21 @@ internal fun Style.installOverlays(colors: BifurkColors) {
             PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
         ),
     )
+    addSource(GeoJsonSource(CURSOR))
+    addLayer(
+        CircleLayer(CURSOR, CURSOR).withProperties(
+            PropertyFactory.circleRadius(6f),
+            PropertyFactory.circleColor(colors.routeCasing.toArgb()),
+            PropertyFactory.circleStrokeWidth(4f),
+            PropertyFactory.circleStrokeColor(colors.ink.toArgb()),
+        ),
+    )
+}
+
+/** Repère du profil altimétrique : anneau `ink` sur le tracé. */
+internal fun Style.showCursor(position: LatLon?) {
+    val features = listOfNotNull(position).map { Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)) }
+    getSourceAs<GeoJsonSource>(CURSOR)?.setGeoJson(FeatureCollection.fromFeatures(features))
 }
 
 internal fun Style.showRoute(route: List<RouteLine>) {
@@ -101,10 +118,16 @@ internal fun Style.showOtherRoutes(routes: List<OtherRoute>) {
 }
 
 /** Variante non sélectionnée dessinée à moins de [radius] pixels du point touché, s'il y en a une. */
-internal fun MapLibreMap.otherRouteAt(position: LatLng, radius: Float): String? {
+internal fun MapLibreMap.otherRouteAt(position: LatLng, radius: Float): String? =
+    queryRenderedFeatures(boxAround(position, radius), OTHERS_LINE).firstOrNull()?.getStringProperty(ID)
+
+/** Vrai si le tracé sélectionné passe à moins de [radius] pixels du point touché. */
+internal fun MapLibreMap.selectedRouteAt(position: LatLng, radius: Float): Boolean =
+    queryRenderedFeatures(boxAround(position, radius), ROUTE_LINE).isNotEmpty()
+
+private fun MapLibreMap.boxAround(position: LatLng, radius: Float): RectF {
     val p = projection.toScreenLocation(position)
-    val box = RectF(p.x - radius, p.y - radius, p.x + radius, p.y + radius)
-    return queryRenderedFeatures(box, OTHERS_LINE).firstOrNull()?.getStringProperty(ID)
+    return RectF(p.x - radius, p.y - radius, p.x + radius, p.y + radius)
 }
 
 private fun List<LatLon>.toLineString() = LineString.fromLngLats(map { Point.fromLngLat(it.lon, it.lat) })

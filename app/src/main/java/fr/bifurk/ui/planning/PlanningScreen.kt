@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import fr.bifurk.analysis.TrackPath
 import fr.bifurk.ui.map.BifurkMap
 import fr.bifurk.ui.map.MapMarker
 import fr.bifurk.ui.map.OtherRoute
@@ -63,9 +64,13 @@ fun PlanningScreen(
         }
     }
 
-    val route = remember(state.selectedRoute, state.coloring, colors) {
-        state.selectedRoute?.let { state.coloring.lines(it.track, it.stats.classes, colors) }.orEmpty()
+    val path = remember(state.selectedRoute) { state.selectedRoute?.let { TrackPath(it.track.points) } }
+    val sections = remember(path, state.coloring, colors) {
+        val stats = state.selectedRoute?.stats
+        if (path == null || stats == null) emptyList() else state.coloring.sections(path, stats, colors)
     }
+    val route = remember(path, sections) { path?.let { sections.lines(it) }.orEmpty() }
+    val cursor = remember(path, state.cursorM) { state.cursorM?.let { path?.positionAt(it) } }
     val others = remember(state.route, state.selectedVariant) {
         state.readyRoutes.filter { it.first != state.selectedVariant }.map { (variant, r) -> OtherRoute(variant.id, r.track.positions()) }
     }
@@ -79,6 +84,9 @@ fun PlanningScreen(
             route = route,
             otherRoutes = others,
             onRouteTap = viewModel::selectVariant,
+            cursor = cursor,
+            onSelectedRouteTap = viewModel::setCursor,
+            onEmptyTap = viewModel::clearCursor,
             topInset = topInset,
             // Sans fiche affichée, sa dernière hauteur ne compte plus.
             bottomInset = if (state.route == RouteState.Idle || state.editing != null || state.picking != null) 0.dp else bottomInset,
@@ -98,6 +106,9 @@ fun PlanningScreen(
                 onSelect = viewModel::selectVariant,
                 coloring = state.coloring,
                 onColoring = viewModel::setColoring,
+                sections = sections,
+                cursorM = state.cursorM,
+                onCursor = viewModel::setCursor,
                 onEnableRouting = viewModel::enableRouting,
                 onOpenSettings = onOpenSettings,
                 onRetry = viewModel::retryRoute,

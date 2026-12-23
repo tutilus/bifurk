@@ -75,6 +75,13 @@ standard ne suffit pas.
 « Ma position » demande l'autorisation de localisation d'Android. La position n'est envoyée qu'à votre
 serveur de routage, comme point du trajet.
 
+## Lire le profil altimétrique
+
+- Le profil de la variante sélectionnée est en bas de la fiche (faire défiler, ou réduire la fiche).
+- Toucher le profil ou y glisser le doigt : distance, altitude et pente, avec le repère sur la carte.
+- Toucher le tracé sélectionné sur la carte place le même repère ; toucher ailleurs l'efface.
+- « Pente » colore le tracé par tranches de 3 % en montée ; les descentes comptent comme faciles.
+
 ## Limites connues
 
 - En thème sombre, le fond de carte reste clair (style OpenFreeMap « liberty ») : les tracés, prévus

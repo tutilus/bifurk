@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import fr.bifurk.ui.format.formatShare
 import fr.bifurk.ui.theme.BifurkTheme
@@ -38,7 +39,7 @@ internal fun ShareBar(shares: List<CategoryShare>, modifier: Modifier = Modifier
             .height(8.dp)
             .clip(MaterialTheme.shapes.small)
             .background(c.surfaceSunken)
-            .clearAndSetSemantics { contentDescription = shares.joinToString { "${it.label} ${formatShare(it.ratio)}" } },
+            .clearAndSetSemantics { contentDescription = shares.joinToString { "${it.label} : ${formatShare(it.ratio)}" } },
     ) {
         shares.forEach { Box(Modifier.weight(it.ratio.toFloat()).fillMaxHeight().background(it.color)) }
     }
@@ -53,7 +54,7 @@ internal fun ShareLegend(shares: List<CategoryShare>, modifier: Modifier = Modif
         shares.forEach {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Box(Modifier.size(12.dp).background(it.color, MaterialTheme.shapes.extraSmall))
-                Text("${it.label} ${formatShare(it.ratio)}", style = BifurkType.bodySm, color = c.ink)
+                Text("${it.label}\u00A0: ${formatShare(it.ratio)}", style = BifurkType.bodySm, color = c.ink)
             }
         }
     }
@@ -83,7 +84,7 @@ internal fun ColoringSwitch(selected: RouteColoring, onSelect: (RouteColoring) -
                     .heightIn(min = 40.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(coloring.label, style = BifurkType.label, color = if (active) c.ink else c.inkMuted)
+                Text(coloring.label, style = BifurkType.label, color = if (active) c.ink else c.inkMuted, textAlign = TextAlign.Center)
             }
         }
     }

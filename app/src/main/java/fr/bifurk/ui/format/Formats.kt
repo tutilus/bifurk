@@ -2,6 +2,7 @@ package fr.bifurk.ui.format
 
 import fr.bifurk.model.LatLon
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private const val NBSP = '\u00A0'
@@ -31,6 +32,13 @@ fun formatPosition(p: LatLon): String = String.format(Locale.ROOT, "%.4f, %.4f",
 
 /** Longueur ronde d'une barre d'échelle : « 500 m », « 2 km ». */
 fun formatScale(meters: Int): String = if (meters < 1_000) "$meters${NBSP}m" else "${meters / 1_000}${NBSP}km"
+
+/** « +4 % » en montée, « −2 % » en descente, « 0 % » sur le plat. */
+fun formatGrade(grade: Double): String {
+    val rounded = grade.roundToInt()
+    val sign = if (rounded > 0) "+" else if (rounded < 0) "−" else ""
+    return "$sign${abs(rounded)}${NBSP}%"
+}
 
 /** « 84 m ». */
 fun formatElevation(meters: Int): String = "$meters${NBSP}m"
