@@ -43,8 +43,8 @@ d'API peut l'utiliser (voir ARCHITECTURE §4, « Accès au serveur »).
 - 2.2 ter ✅ Variante « Optimisée » à la place de « Touristique » ; faible circulation comptée comme sûre.
 - 2.5 ✅ Panneaux réductibles (maquette validée le 2026-12-23) : saisie en colonne d'icônes, résultat réduit à
   l'essentiel, carte cadrée sur l'écran.
-- À étudier : sur Decize – Moulins – Bourbon-Lancy, « Optimisée » est plus sûre (85 %) que « Sécurisée »
-  (79 %) et plus courte de 13 km ; revoir le réglage de `safe.brf`.
+- 2.6 ✅ Réglage de « Sécurisée » : sur Decize – Moulins – Bourbon-Lancy, elle était moins sûre (79 %)
+  qu'« Optimisée » (85 %) ; elle passe à 97 %. Vingt trajets comparés, voir ARCHITECTURE §4.
 - Plus tard : variante « Touristique » (`touristic.brf` est prêt, à remettre dans `catalog.json`).
 
 ## Jalon 3 : export GPX
@@ -115,8 +115,10 @@ d'API peut l'utiliser (voir ARCHITECTURE §4, « Accès au serveur »).
 - **Au niveau du voyage** : durée totale (et sans doute distance et dénivelé), télécharger tous les GPX,
   archiver.
 - **Plus tard** : créer un voyage de bout en bout, définir des balades.
+- **Balade** : une boucle (départ et arrivée au même endroit).
+- **Catalogue** des balades et des voyages, avec leurs métadonnées : description, secteur… (liste à définir).
 - À trancher : un trajet peut-il servir dans plusieurs voyages ? Que deviennent ses trajets quand on
-  supprime un voyage ? Une balade est-elle un voyage d'un jour, une boucle, ou autre chose ?
+  supprime un voyage ? Le catalogue est-il personnel ou partagé ?
 - Dépend de l'export GPX (jalon 3) pour le téléchargement groupé.
 
 ## Choix par défaut pour le jalon 1 (modifiables)

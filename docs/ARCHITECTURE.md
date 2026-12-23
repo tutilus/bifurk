@@ -191,9 +191,13 @@ pourra aussi charger des profils depuis le stockage de l'application.
 
 Contenu des profils (tâche 1.5), dont les règles d'accès viennent de `trekking.brf` :
 - **safe** : pistes et voies vertes au coût idéal, puis bandes cyclables, vélorues et zones de
-  rencontre, puis rues lentes sans aménagement ;
-  forte pénalité sur `primary`/`secondary` sans aménagement et sur le trafic estimé ;
+  rencontre, puis chemins et rues ou petites routes calmes ; forte pénalité sur le trafic estimé (4 et
+  plus), au-delà de 50 km/h et sur `primary`/`secondary` sans aménagement ;
   `trunk` sans piste et `motorway` interdits.
+  Réglage du 2026-12-23 : les petites routes calmes coûtaient presque autant que les routes circulées, et la
+  vitesse n'était pas prise en compte. Sur quatorze trajets (environ 500 km), les « autres voies » passent
+  de 33 à 14 km pour 0,6 % de distance en plus, à part d'aménagements cyclables presque égale (51 % contre
+  53 %) ; six autres trajets, gardés pour vérifier, ne changent pas (98 % sûrs).
 - **short** : coût proche de la distance ; les accès interdits et les contresens restent exclus ou
   très pénalisés.
 - **balanced** (« Optimisée », 2026-12-22) : équilibre entre les deux ; accepte rues et petites routes
