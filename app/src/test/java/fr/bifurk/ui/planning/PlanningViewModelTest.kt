@@ -2,6 +2,7 @@ package fr.bifurk.ui.planning
 
 import fr.bifurk.analysis.RouteAnalyzer
 import fr.bifurk.analysis.SegmentClassifier
+import fr.bifurk.data.export.GpxFiles
 import fr.bifurk.data.geocoding.Geocoder
 import fr.bifurk.data.geocoding.GeocodingException
 import fr.bifurk.data.location.LocationException
@@ -18,6 +19,7 @@ import fr.bifurk.data.settings.RoutingServerStore
 import fr.bifurk.data.trips.CurrentTrip
 import fr.bifurk.data.trips.CurrentTripStore
 import fr.bifurk.data.trips.TripStore
+import fr.bifurk.gpx.GpxOptions
 import fr.bifurk.model.RouteRequest
 import fr.bifurk.model.RouteVariant
 import fr.bifurk.model.RoutedTrack
@@ -45,6 +47,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.File
+import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlanningViewModelTest {
@@ -140,6 +143,18 @@ class PlanningViewModelTest {
             this.trip = trip
         }
     }
+    private val gpxFiles = object : GpxFiles {
+        val written = mutableMapOf<String, String>()
+        var broken = false
+        override suspend fun save(uri: String, content: String) {
+            if (broken) throw IOException("plein")
+            written[uri] = content
+        }
+        override suspend fun share(fileName: String, content: String): String {
+            save(fileName, content)
+            return "content://$fileName"
+        }
+    }
     private var locate: () -> LatLon = { throw LocationException("désactivée") }
     private val locations = object : LocationSource {
         override suspend fun current() = locate()
@@ -159,7 +174,7 @@ class PlanningViewModelTest {
 
     private suspend fun viewModel(geocoding: Boolean = true, routing: Boolean = true): PlanningViewModel {
         settings.saveConsents(NetworkConsents(geocoding = geocoding, routing = routing, answered = true))
-        return PlanningViewModel(geocoder, settings, servers, engine, catalog, analyzer, locations, bikeStore, trips, current)
+        return PlanningViewModel(geocoder, settings, servers, engine, catalog, analyzer, locations, bikeStore, trips, current, gpxFiles)
     }
 
     private fun PlanningViewModel.choose(start: Place, end: Place) {
@@ -614,5 +629,43 @@ class PlanningViewModelTest {
         gate.complete(Unit)
         advanceUntilIdle()
         assertEquals(14348, trips.trips.value.single().summary?.distanceM)
+    }
+
+    /** L'écriture du GPX quitte le répartiteur de test : on attend son résultat. */
+    private suspend fun PlanningViewModel.exportResult() =
+        state.first { it.export != ExportState.Working && it.export != ExportState.Idle }.export
+
+    @Test
+    fun `l'export porte sur la variante sélectionnée et porte son nom`() = scope.runTest {
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.choose(gare, cloud)
+        advanceUntilIdle()
+        vm.selectVariant(breve)
+        vm.shareGpx(GpxOptions())
+        val file = "Gare de Lyon – Saint-Cloud – Brève.gpx"
+        assertEquals(ExportState.ReadyToShare("content://$file"), vm.exportResult())
+        assertTrue("<trkpt" in gpxFiles.written.getValue(file))
+
+        vm.closeExport()
+        vm.saveTrip("Travail")
+        advanceUntilIdle()
+        assertEquals("Travail – Brève", vm.state.value.exportName)
+        vm.saveGpx("content://doc", GpxOptions())
+        assertEquals(ExportState.Saved, vm.exportResult())
+        assertTrue("<name>Travail – Brève</name>" in gpxFiles.written.getValue("content://doc"))
+    }
+
+    @Test
+    fun `un export impossible est signalé`() = scope.runTest {
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.saveGpx("content://doc", GpxOptions())
+        assertTrue("aucun tracé", vm.state.value.export is ExportState.Failed)
+        vm.choose(gare, cloud)
+        advanceUntilIdle()
+        gpxFiles.broken = true
+        vm.saveGpx("content://doc", GpxOptions())
+        assertTrue("écriture refusée", vm.exportResult() is ExportState.Failed)
     }
 }

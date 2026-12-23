@@ -401,6 +401,12 @@ Export : `ComputedRoute` → `GpxWriter` → `ACTION_CREATE_DOCUMENT` (SAF) ou p
   des « routes » GPX ou FIT via Bryton Active. **Quelle structure il préfère (trk ou rte, gestion des
   wpt, nombre maximal de points) reste à tester sur un vrai appareil**. Le writer propose donc des
   options (`trk` seul, `trk+wpt`, `rte`, simplification Douglas-Peucker jusqu'à N points).
+- **Réalisé** (tâche 3.1) : paquet `fr.bifurk.gpx`, sans dépendance à Android. `GpxWriter` écrit une trace ou un
+  itinéraire, avec ou sans `<wpt>`, et l'attribution OSM dans `<copyright>`. `TrackSimplifier` applique
+  Douglas-Peucker jusqu'à un nombre de points donné ; l'option n'est proposée qu'au-delà de 2 000 points, valeur
+  provisoire en attendant l'essai sur le Bryton (3.2). Les altitudes sont celles de BRouter, non lissées : le D+
+  recalculé par un compteur peut différer de celui de l'application.
+  `GpxFiles` enregistre par le sélecteur d'Android, ou partage un fichier temporaire du cache (`FileProvider`).
 - **Tests** : validation contre `gpx.xsd` 1.1 (dans les ressources de test,
   `javax.xml.validation`), aller-retour export → import, caractères spéciaux.
 - **Import** : on lit `trk`/`rte`/`wpt` de façon tolérante (GPX 1.0 et 1.1). Le résultat devient

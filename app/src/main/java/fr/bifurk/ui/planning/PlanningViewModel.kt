@@ -6,6 +6,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import fr.bifurk.analysis.RouteAnalyzer
 import fr.bifurk.analysis.RouteSimilarity
 import fr.bifurk.analysis.TrackPath
+import fr.bifurk.data.export.GpxFiles
 import fr.bifurk.data.geocoding.Geocoder
 import fr.bifurk.data.location.LocationException
 import fr.bifurk.data.location.LocationSource
@@ -18,6 +19,9 @@ import fr.bifurk.data.settings.RoutingServerStore
 import fr.bifurk.data.trips.CurrentTrip
 import fr.bifurk.data.trips.CurrentTripStore
 import fr.bifurk.data.trips.TripStore
+import fr.bifurk.gpx.GpxOptions
+import fr.bifurk.gpx.GpxWriter
+import fr.bifurk.gpx.gpxFileName
 import fr.bifurk.model.BikeType
 import fr.bifurk.model.RouteRequest
 import fr.bifurk.model.RouteStats
@@ -29,6 +33,7 @@ import fr.bifurk.model.LatLon
 import fr.bifurk.model.Place
 import fr.bifurk.ui.format.formatPosition
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -43,6 +48,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.IOException
 import javax.inject.Inject
 
@@ -109,6 +115,7 @@ data class PlanningUiState(
     val trips: List<Trip> = emptyList(),
     /** Trajet enregistré dont vient celui affiché, modifié ou non depuis. */
     val tripId: Long? = null,
+    val export: ExportState = ExportState.Idle,
 ) {
     val openedTrip: Trip? get() = trips.find { it.id == tripId }
 
@@ -116,6 +123,16 @@ data class PlanningUiState(
     val unsaved: Boolean
         get() = stops.waypoints() != null &&
             openedTrip.let { it == null || it.places != stops.places() || it.bikeId != bike?.id }
+
+    /** « Travail – Sécurisée » : nom du trajet enregistré, ou ses extrémités, et variante sélectionnée. */
+    val exportName: String?
+        get() {
+            val places = stops.places()
+            val variant = selectedVariant ?: return null
+            if (places.size < 2) return null
+            val trip = openedTrip?.takeIf { !unsaved }?.name ?: "${places.first().title} – ${places.last().title}"
+            return "$trip – ${variant.label}"
+        }
 
     /** Chiffres à enregistrer avec le trajet. */
     val summary: TripSummary?
@@ -135,6 +152,17 @@ data class PlanningUiState(
 }
 
 private fun Stops.places(): List<Place> = items.mapNotNull { it.place }
+
+/** Export GPX de la variante sélectionnée. */
+sealed interface ExportState {
+    data object Idle : ExportState
+    data object Working : ExportState
+    data object Saved : ExportState
+
+    /** @property uri fichier temporaire à transmettre à l'application choisie. */
+    data class ReadyToShare(val uri: String) : ExportState
+    data class Failed(val message: String) : ExportState
+}
 
 /** Demande de position actuelle, depuis le panneau de recherche. */
 sealed interface LocationState {
@@ -163,6 +191,7 @@ class PlanningViewModel @Inject constructor(
     private val bikeStore: BikeStore,
     private val tripStore: TripStore,
     private val currentTrip: CurrentTripStore,
+    private val gpxFiles: GpxFiles,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(PlanningUiState(selectedVariant = catalog.variants.first(), bikes = catalog.bikes))
@@ -170,6 +199,7 @@ class PlanningViewModel @Inject constructor(
 
     private var searchJob: Job? = null
     private var locationJob: Job? = null
+    private var exportJob: Job? = null
     private var mapCenter: LatLon? = null
     private val retries = MutableStateFlow(0)
 
@@ -279,6 +309,45 @@ class PlanningViewModel @Inject constructor(
         viewModelScope.launch {
             tripStore.delete(id)
             _state.update { if (it.tripId == id) it.copy(tripId = null) else it }
+        }
+    }
+
+    /** Écrit la variante sélectionnée dans le document [uri], créé par l'utilisateur. */
+    fun saveGpx(uri: String, options: GpxOptions) = export(options) { _, content ->
+        gpxFiles.save(uri, content)
+        ExportState.Saved
+    }
+
+    /** Prépare le fichier à partager ; l'écran ouvre ensuite le sélecteur d'Android. */
+    fun shareGpx(options: GpxOptions) = export(options) { name, content ->
+        ExportState.ReadyToShare(gpxFiles.share(gpxFileName(name), content))
+    }
+
+    fun shareFailed() = _state.update { it.copy(export = ExportState.Failed("Aucune application ne peut recevoir ce fichier.")) }
+
+    fun closeExport() {
+        exportJob?.cancel()
+        _state.update { it.copy(export = ExportState.Idle) }
+    }
+
+    private fun export(options: GpxOptions, write: suspend (name: String, content: String) -> ExportState) {
+        val s = _state.value
+        val name = s.exportName
+        val points = s.selectedRoute?.track?.points.orEmpty()
+        if (name == null || points.isEmpty()) {
+            _state.update { it.copy(export = ExportState.Failed("Le tracé n'est plus disponible. Attendez la fin du calcul, puis réessayez.")) }
+            return
+        }
+        exportJob?.cancel()
+        _state.update { it.copy(export = ExportState.Working) }
+        exportJob = viewModelScope.launch {
+            val result = try {
+                val content = withContext(Dispatchers.Default) { GpxWriter.write(name, points, s.stops.places(), options) }
+                write(name, content)
+            } catch (e: IOException) {
+                ExportState.Failed("Impossible d'écrire le fichier. Vérifiez l'espace libre ou choisissez un autre dossier.")
+            }
+            _state.update { it.copy(export = result) }
         }
     }
 

@@ -66,6 +66,8 @@ fun PlanningScreen(
         if (complete != wasComplete) open = if (complete) OpenPanel.NONE else OpenPanel.STOPS
         wasComplete = complete
     }
+    // Conservé pendant que le sélecteur de fichiers d'Android est à l'écran.
+    var exporting by rememberSaveable { mutableStateOf(false) }
     val idle = state.editing == null && state.picking == null
     val sheetShown = idle && state.route != RouteState.Idle
 
@@ -97,6 +99,23 @@ fun PlanningScreen(
     }
     // Le détail laisse toujours une bonne partie de la carte visible ; au-delà, il défile.
     val maxSheetHeight = (LocalConfiguration.current.screenHeightDp * 0.6f).dp
+
+    val exported = state.selectedRoute
+    val exportName = state.exportName
+    if (exporting && exported != null && exportName != null) {
+        ExportDialog(
+            name = exportName,
+            pointCount = exported.track.points.size,
+            export = state.export,
+            onSave = viewModel::saveGpx,
+            onShare = viewModel::shareGpx,
+            onShareFailed = viewModel::shareFailed,
+            onClose = {
+                exporting = false
+                viewModel.closeExport()
+            },
+        )
+    }
 
     Box(modifier.fillMaxSize()) {
         BifurkMap(
@@ -142,6 +161,7 @@ fun PlanningScreen(
                 onEnableRouting = viewModel::enableRouting,
                 onOpenSettings = onOpenSettings,
                 onRetry = viewModel::retryRoute,
+                onExport = { exporting = true },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))

@@ -81,6 +81,7 @@ internal fun ResultSheet(
     onEnableRouting: () -> Unit,
     onOpenSettings: () -> Unit,
     onRetry: () -> Unit,
+    onExport: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (route == RouteState.Idle) return
@@ -124,7 +125,7 @@ internal fun ResultSheet(
                         item == null -> Unit
                         expanded -> {
                             VariantTabs(route.items, item.variant, onSelect)
-                            Detail(item, coloring, onColoring, sections, cursorM, onCursor)
+                            Detail(item, coloring, onColoring, sections, cursorM, onCursor, onExport)
                             FailureActions(route, onRetry, onOpenSettings)
                         }
                         else -> Summary(item, coloring, cursorM)
@@ -272,6 +273,7 @@ private fun Detail(
     sections: List<RouteSection>,
     cursorM: Double?,
     onCursor: (Double) -> Unit,
+    onExport: () -> Unit,
 ) {
     val c = BifurkTheme.colors
     val ready = item.state as? VariantState.Ready
@@ -303,6 +305,10 @@ private fun Detail(
         Text("Presque le même trajet que « ${it.label} »", style = BifurkType.bodySm, color = c.inkMuted)
     }
     Outdated(ready)
+    OutlinedButton(onClick = onExport, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        Icon(BifurkIcons.Export, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
+        Text("Exporter en GPX", style = BifurkType.label)
+    }
 }
 
 @Composable

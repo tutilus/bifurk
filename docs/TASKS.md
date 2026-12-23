@@ -48,7 +48,7 @@ d'API peut l'utiliser (voir ARCHITECTURE §4, « Accès au serveur »).
 - Plus tard : variante « Touristique » (`touristic.brf` est prêt, à remettre dans `catalog.json`).
 
 ## Jalon 3 : export GPX
-- 3.1 `GpxWriter` (trk + wpt, options rte et simplification), export par SAF et partage. Tests XSD.
+- 3.1 ✅ `GpxWriter` (trk + wpt, options rte et simplification), export par SAF et partage. Tests XSD.
 - 3.2 **Test sur le Bryton S800** avec vous.
 
 ## Jalon 4 : hors-ligne de secours

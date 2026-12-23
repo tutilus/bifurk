@@ -96,6 +96,15 @@ serveur de routage, comme point du trajet.
 - Toucher le tracé sélectionné sur la carte place le même repère ; toucher ailleurs l'efface.
 - « Pente » colore le tracé par tranches de 3 % en montée ; les descentes comptent comme faciles.
 
+## Exporter en GPX
+
+- Bouton « Exporter en GPX », en bas du détail de la variante sélectionnée : enregistrer dans un dossier au
+  choix, ou partager avec une autre application.
+- « Trace » par défaut ; « Itinéraire » si le compteur ne lit pas la trace. Le départ, les étapes et l'arrivée sont
+  ajoutés comme points de repère, sauf si vous décochez la case.
+- Au-delà de 2 000 points, l'export propose d'alléger le tracé.
+- Les fichiers suivent le schéma GPX 1.1. La lecture par le Bryton S800 reste à vérifier.
+
 ## Limites connues
 
 - En thème sombre, le fond de carte reste clair (style OpenFreeMap « liberty ») : les tracés, prévus
