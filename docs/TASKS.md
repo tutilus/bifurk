@@ -7,6 +7,10 @@ Décisions prises le 2026-12-18 : un seul dépôt ; BRouter sur le VPS (Docker d
 Docker en local pour le développement ; mise à jour hebdomadaire des segments par cron ;
 classification en deux axes sur le modèle de Géovélo.
 
+Décisions prises le 2026-12-23 : un service privé sur le VPS, à côté de BRouter, synchronisera les trajets entre
+téléphone et version Web ; **plusieurs utilisateurs**, trajets **publics ou privés**. Le téléphone reste autonome.
+Ordre : jalon 5, puis 10, 11 et 12 ; le hors-ligne (jalon 4) passe après.
+
 Décisions prises le 2026-12-21 : pas d'API Geovelo (accès sous contrat, réponse sans tags par
 tronçon) ; le serveur de routage est **privé** : seul celui qui connaît son adresse **et** sa clé
 d'API peut l'utiliser (voir ARCHITECTURE §4, « Accès au serveur »).
@@ -50,14 +54,17 @@ d'API peut l'utiliser (voir ARCHITECTURE §4, « Accès au serveur »).
 ## Jalon 3 : export GPX
 - 3.1 ✅ `GpxWriter` (trk + wpt, options rte et simplification), export par SAF et partage. Tests XSD.
 - 3.2 **Test sur le Bryton S800** avec vous.
+- 3.3 « Ouvrir avec… » dans l'export, pour passer le fichier directement à Bryton Active. Pas de connexion directe :
+  aucune API publique trouvée chez Bryton (2026-12-23).
 
 ## Jalon 4 : hors-ligne de secours
 - 4.1 Intégration de BRouter embarqué, `SegmentStore`, écran Régions (téléchargement d'une ou deux tuiles).
 - 4.2 `RoutingEngineSelector` (serveur, ou embarqué en secours).
 
 ## Jalon 5 : déploiement sur le VPS (après l'application mobile, décidé le 2026-12-22)
-- 5.1 Labels Traefik : HTTPS, **toute requête sans clé valide refusée** (y compris `/brouter/profile`), limite de débit, aucun port publié ; cron hebdomadaire, `server/README.md` (générer et changer la clé).
-  (Ce jalon peut être avancé dès que le jalon 1 fonctionne en local.)
+- 5.1 ✅ Configuration Traefik : HTTPS, clé exigée, seul `/brouter` exposé, limite de débit, aucun port publié ;
+  création et changement de clé, script de vérification. Essayée en local derrière un Traefik 3.6.
+- 5.2 **Installation sur le VPS** avec vous (domaine, noms utilisés par Traefik, cron), puis mesure des temps de calcul.
 
 ## Jalon 6 : enregistrement GPS
 - 6.1 `RecordingService` (premier plan), écriture par lots dans Room.
@@ -120,6 +127,31 @@ d'API peut l'utiliser (voir ARCHITECTURE §4, « Accès au serveur »).
 - À trancher : un trajet peut-il servir dans plusieurs voyages ? Que deviennent ses trajets quand on
   supprime un voyage ? Le catalogue est-il personnel ou partagé ?
 - Dépend de l'export GPX (jalon 3) pour le téléchargement groupé.
+
+- À faire avec ce jalon, pour préparer le 11 : identifiants uniques (UUID) des trajets et voyages à la place des
+  numéros locaux, date de modification et trace des suppressions, avec une migration Room testée.
+
+## Jalon 11 : comptes et synchronisation (décidé le 2026-12-23, à préciser)
+> Retrouver ses trajets et voyages sur tous ses appareils, et ne plus les perdre avec le téléphone.
+
+- 11.1 **Service** en Kotlin à côté de BRouter, derrière Traefik, avec sa base et ses sauvegardes. Il reprend
+  `model`, `analysis` et `gpx`, à sortir dans un module Kotlin/JVM commun.
+- 11.2 **Comptes** : créés par l'administrateur, sans inscription libre. Le service vérifie aussi l'accès à
+  BRouter, à la place de la clé commune ; un accès se retire sans toucher aux autres.
+- 11.3 **Synchronisation** depuis l'application, avec un consentement à part : la copie locale reste utilisable
+  sans réseau.
+- 11.4 **Visibilité** : chaque trajet ou voyage est privé par défaut, public sur choix explicite.
+- À trancher : « public » veut-il dire visible des autres comptes, ou de toute personne ayant le lien ? Peut-on
+  copier ou modifier le trajet public d'un autre ? Que faire si deux appareils modifient le même trajet ?
+- Attention : un trajet public peut révéler un domicile (départ ou arrivée).
+
+## Jalon 12 : version Web (décidé le 2026-12-23, à préciser)
+> Préparer ses voyages sur grand écran et tenir le catalogue à jour.
+
+- 12.1 Connexion, liste des trajets et voyages, carte (MapLibre GL JS).
+- 12.2 Création et organisation des voyages, catalogue de balades.
+- 12.3 Planification complète, avec les mêmes variantes et les mêmes chiffres que sur le téléphone.
+- Dépend des jalons 10 et 11.
 
 ## Choix par défaut pour le jalon 1 (modifiables)
 - Fond de carte : style vectoriel OpenFreeMap (gratuit, sans clé), configurable.

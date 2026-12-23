@@ -29,14 +29,33 @@ relecture par BRouter suffisent. Après avoir **ajouté** un nouveau fichier `.b
 `update-segments.sh` ne retélécharge une tuile que si brouter.de en publie une plus récente.
 Prévoir environ 2 Go de disque (données et marge pendant la mise à jour).
 
-## VPS (jalon 5)
+## VPS
 
-À venir : `docker-compose.prod.yml` (labels Traefik, HTTPS, limite de débit, pas de port exposé)
-et un cron hebdomadaire. Le serveur est **privé** : toute requête sans clé d'API valide est
-rejetée, sur toutes les routes. La clé se trouve dans un fichier `.env` non versionné et se
-transmet à la main aux utilisateurs, avec l'adresse du serveur.
+Prérequis : Docker avec Compose, un Traefik (v2 ou v3) déjà en place avec un point d'entrée HTTPS et un
+résolveur de certificats, et un nom de domaine qui pointe vers le VPS.
 
-Cron de mise à jour des segments :
+```sh
+git clone <dépôt> bifurk && cd bifurk/server
+cp .env.example .env               # adapter le domaine et les noms utilisés par Traefik
+./new-key.sh                       # affiche la clé une seule fois : la noter
+./update-segments.sh tiles-france.txt
+docker compose up -d --build       # .env choisit docker-compose.prod.yml
+./check.sh https://routage.exemple.fr
+```
+
+Traefik ne relie BRouter qu'une fois le conteneur déclaré sain, au plus une minute après le démarrage :
+d'ici là, il répond 404. Dans l'application : Réglages, adresse `https://…` et clé, « Enregistrer et tester ».
+
+- **Accès** : seul `/brouter` est exposé, avec la clé. L'envoi de profils (`/brouter/profile`) n'est relié à rien.
+  Aucun port n'est publié.
+- **Limite de débit** : par adresse IP, 2 requêtes par seconde en moyenne et 30 d'affilée, puis réponse 429. Si un
+  autre proxy (Cloudflare…) précède Traefik, tous les utilisateurs partagent la même limite : régler alors
+  `ratelimit.sourcecriterion`.
+- **Changer la clé** : `./new-key.sh`, puis `docker compose up -d`. La clé est commune à tous les utilisateurs :
+  la changer oblige chacun à saisir la nouvelle. Les comptes viendront avec le jalon 11.
+- **Mettre à jour** : `git pull && docker compose up -d --build`, puis `docker compose restart` si un profil a été
+  ajouté.
+- **Segments**, chaque lundi à 4 h (`crontab -e`) :
 
 ```cron
 0 4 * * 1  cd /chemin/bifurk/server && ./update-segments.sh tiles-france.txt >> segments.log 2>&1

@@ -165,6 +165,10 @@ clé d'API.
   en-tête, jamais dans l'URL, et n'apparaît pas dans les journaux. Le HTTP en clair n'est accepté
   que pour le serveur de développement (`10.0.2.2`, `127.0.0.1`). Une clé refusée (401/403)
   donne un message explicite, distinct d'une erreur réseau.
+- Réalisé (tâche 5.1) : `server/docker-compose.prod.yml`. Seul le chemin `/brouter` est relié ; la limite de débit
+  passe avant la clé. Installation et vérification (`check.sh`) : `server/README.md`.
+- Suite (décidé le 2026-12-23) : plusieurs utilisateurs. La clé commune suffit pour le routage, où rien n'est
+  stocké ; le service de synchronisation (jalon 11) apportera les comptes.
 - En développement, le serveur local n'écoute que sur `127.0.0.1` et n'exige pas de clé.
 
 ### Profils configurables
