@@ -20,7 +20,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -39,7 +38,6 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import fr.bifurk.BuildConfig
 import fr.bifurk.ui.theme.BifurkIcons
 import fr.bifurk.ui.theme.BifurkTheme
 import fr.bifurk.ui.theme.BifurkType
@@ -145,15 +143,8 @@ private fun ServerSection(state: SettingsUiState, viewModel: SettingsViewModel) 
             textStyle = BifurkType.body,
             modifier = Modifier.fillMaxWidth(),
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Button(onClick = viewModel::saveAndTest, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text("Enregistrer et tester", style = BifurkType.label)
-            }
-            if (BuildConfig.DEBUG) {
-                OutlinedButton(onClick = viewModel::useDevServer, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text("Serveur local", style = BifurkType.label)
-                }
-            }
+        Button(onClick = viewModel::saveAndTest, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text("Enregistrer et tester", style = BifurkType.label)
         }
         when (val t = state.test) {
             ServerTest.Idle -> Unit

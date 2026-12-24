@@ -160,8 +160,8 @@ clé d'API.
   La clé vient d'un fichier `.env` non versionné.
 - Côté application : aucune adresse de serveur ni clé par défaut. L'utilisateur saisit l'URL et la
   clé dans les réglages (DataStore, exclu des sauvegardes et transferts Android :
-  `data_extraction_rules.xml`). Bouton « Enregistrer et tester » ; en version de développement,
-  un bouton remplit l'adresse du serveur local (`http://10.0.2.2:17777`). La clé est envoyée dans un
+  `data_extraction_rules.xml`). Bouton « Enregistrer et tester ». Sur
+  l'émulateur, l'adresse locale (`http://10.0.2.2:17777`) est proposée si aucun serveur n'est réglé. La clé est envoyée dans un
   en-tête, jamais dans l'URL, et n'apparaît pas dans les journaux. Le HTTP en clair n'est accepté
   que pour le serveur de développement (`10.0.2.2`, `127.0.0.1`). Une clé refusée (401/403)
   donne un message explicite, distinct d'une erreur réseau.
