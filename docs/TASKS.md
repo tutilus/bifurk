@@ -65,6 +65,14 @@ d'API peut l'utiliser (voir ARCHITECTURE §4, « Accès au serveur »).
 - 5.1 ✅ Image du serveur (BRouter, profils, mise à jour des segments) publiée sur GHCR ; clé exigée, seul `/brouter`
   exposé, limite de débit ; création de clé et script de vérification.
 - 5.2 **Installation sur le VPS** avec vous : quadlets dans le dépôt de configuration, puis mesure des temps de calcul.
+- 5.3 **APK optimisé et signé** (demandé le 2026-12-24) : l'APK de développement pèse 63 Mo, dont 37 Mo de
+  bibliothèques natives inutiles à un téléphone `arm64-v8a`.
+  - Version release limitée à `arm64-v8a` (environ 26 Mo) ; `x86_64` reste dans la version de développement, pour l'émulateur.
+  - Réduction du code et des ressources (`isMinifyEnabled`, `isShrinkResources`), règles ProGuard au besoin, et
+    essai complet sur le téléphone : ce type d'erreur n'apparaît qu'à l'exécution.
+  - Clé de signature hors de Git, avec une sauvegarde ; APK joint à chaque version par la CI.
+  - Attention : passer de la version de développement à la version signée oblige à désinstaller l'application, ce
+    qui efface les trajets. À faire avant d'en enregistrer beaucoup.
 
 ## Jalon 6 : enregistrement GPS
 - 6.1 `RecordingService` (premier plan), écriture par lots dans Room.
