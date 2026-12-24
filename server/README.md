@@ -53,5 +53,11 @@ Dans l'application : Réglages, adresse `https://…` et clé, « Enregistrer et
   dans Paris prend environ 11 s avec `trekking` ou `safety` (3 s avec `shortest`). Le serveur
   public brouter.de répond en 2 s, avec un résultat identique. Les trois variantes de Bifurk, calculées
   en parallèle, prennent environ 10 s pour 15 km dans Paris et 1 s pour 45 km en zone peu dense. Ni la mémoire, ni le disque, ni la
-  version de Java n'expliquent l'écart. Il faudra mesurer sur le VPS.
+  version de Java n'expliquent l'écart.
+- **Sur le VPS** (0.2.0, mesuré le 2026-12-24 depuis un téléphone), les trois variantes prennent 0,4 à 0,6 s sur des
+  trajets courants, 2,5 s pour une traversée de Paris et 6,7 s de Cercy-la-Tour à Paris. Rien à optimiser pour l'instant.
+  Pour relire ces durées sans afficher les coordonnées des trajets, avec l'utilisateur des conteneurs :
+  ```sh
+  podman logs --tail 60 bifurk-brouter 2>&1 | sed -nE 's/^([^ ]+) .*ms=([0-9]+) .*[?&]profile=([a-z]+).*/\1  \3  \2 ms/p'
+  ```
 - Si Docker n'a pas BuildKit, le Dockerfile reste compatible avec le constructeur classique.
