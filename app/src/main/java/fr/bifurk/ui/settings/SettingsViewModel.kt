@@ -1,8 +1,10 @@
 package fr.bifurk.ui.settings
 
+import android.os.Build
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import fr.bifurk.BuildConfig
 import fr.bifurk.data.routing.DirectEngine
 import fr.bifurk.data.routing.RoutingEngine
 import fr.bifurk.data.routing.RoutingException
@@ -55,7 +57,7 @@ class SettingsViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             val server = serverStore.routingServer.first()
-            _state.update { it.copy(url = server.url, apiKey = server.apiKey) }
+            _state.update { it.copy(url = server.url.ifBlank { suggestedUrl() }, apiKey = server.apiKey) }
         }
         viewModelScope.launch {
             consentStore.consents.collect { c -> _state.update { it.copy(consents = c) } }
@@ -118,11 +120,14 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun useDevServer() = onUrlChange(DEV_SERVER_URL)
+    /** Sur l'émulateur, propose le serveur du poste de développement ; rien n'est enregistré sans l'utilisateur. */
+    private fun suggestedUrl() =
+        if (BuildConfig.DEBUG && Build.HARDWARE in EMULATOR_HARDWARE) DEV_SERVER_URL else ""
 
     companion object {
         /** Serveur Docker du poste de développement, vu depuis l'émulateur. */
         const val DEV_SERVER_URL = "http://10.0.2.2:17777"
+        private val EMULATOR_HARDWARE = setOf("ranchu", "goldfish")
         /** Profil de Bifurk (pas de BRouter) : le test échoue si le serveur ne les a pas. */
         const val TEST_PROFILE = "short"
         private val TEST_FROM = LatLon(48.85660, 2.35220)

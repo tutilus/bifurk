@@ -63,8 +63,8 @@ task test:device                  # tests instrumentés (émulateur ou appareil)
 
 L'application n'a aucun serveur par défaut. Dans les réglages (icône aux trois curseurs),
 saisissez l'adresse de votre serveur BRouter (HTTPS obligatoire) et sa clé, puis « Enregistrer et
-tester ». Pour le serveur Docker local depuis l'émulateur : bouton « Serveur local »
-(`http://10.0.2.2:17777`, sans clé), disponible seulement dans les versions de développement.
+tester ». Sur l'émulateur, l'adresse du serveur Docker local (`http://10.0.2.2:17777`, sans clé) est déjà
+remplie tant qu'aucun serveur n'est enregistré ; un téléphone ne la propose jamais.
 
 Le serveur doit avoir les profils de Bifurk ([`profiles/`](profiles/README.md)) : un serveur BRouter
 standard ne suffit pas.
