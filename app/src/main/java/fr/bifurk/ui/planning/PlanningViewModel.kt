@@ -465,17 +465,29 @@ class PlanningViewModel @Inject constructor(
     fun addFromMap(position: LatLon) = _state.update { it.copy(stops = it.stops.addFromMap(mapPlace(position))) }
 
     /**
-     * Tracé sélectionné tiré de [from] à [to] : nouvelle étape, entre les deux points du trajet qui encadrent
-     * [from] le long du tracé. Relâchée sur place, elle se pose sur le tracé.
+     * Point du trajet qui suit [position] le long du tracé sélectionné ; `null` sans tracé.
      */
-    fun pullRoute(from: LatLon, to: LatLon) = _state.update { s ->
-        val path = s.selectedRoute?.let { TrackPath(it.track.points) } ?: return@update s
-        val pulled = path.nearest(from) ?: return@update s
+    fun stopAfter(position: LatLon): Long? {
+        val s = _state.value
+        val path = s.selectedRoute?.let { TrackPath(it.track.points) } ?: return null
+        val pulled = path.nearest(position) ?: return null
         val known = s.stops.items.filter { it.place != null }
         val distances = path.distancesOf(known.mapNotNull { it.place?.position })
         val next = (1 until known.lastIndex).firstOrNull { distances[it] > pulled } ?: known.lastIndex
-        val position = if (to == from) path.positionAt(pulled) ?: to else to
-        s.copy(stops = s.stops.insertBefore(known[next].id, mapPlace(position)))
+        return known[next].id
+    }
+
+    /**
+     * Tracé sélectionné tiré de [from] à [to] : nouvelle étape, entre les deux points du trajet qui encadrent
+     * [from] le long du tracé. Relâchée sur place, elle se pose sur le tracé.
+     */
+    fun pullRoute(from: LatLon, to: LatLon) {
+        val next = stopAfter(from) ?: return
+        _state.update { s ->
+            val path = s.selectedRoute?.takeIf { to == from }?.let { TrackPath(it.track.points) }
+            val position = path?.nearest(from)?.let(path::positionAt) ?: to
+            s.copy(stops = s.stops.insertBefore(next, mapPlace(position)))
+        }
     }
 
     /** Marqueur déposé ailleurs sur la carte. */

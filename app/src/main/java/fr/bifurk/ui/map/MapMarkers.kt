@@ -51,6 +51,7 @@ private const val ROUTE_SOURCE = "bifurk-route"
 private const val ROUTE_CASING = "bifurk-route-casing"
 private const val ROUTE_LINE = "bifurk-route-line"
 private const val CURSOR = "bifurk-cursor"
+private const val LINKS = "bifurk-links"
 
 /**
  * Ajoute au style les autres variantes (gris, plus fines), puis par-dessus le tracé sélectionné
@@ -84,6 +85,15 @@ internal fun Style.installOverlays(colors: BifurkColors) {
             PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
         ),
     )
+    addSource(GeoJsonSource(LINKS))
+    addLayer(
+        LineLayer(LINKS, LINKS).withProperties(
+            PropertyFactory.lineColor(colors.ink.toArgb()),
+            PropertyFactory.lineWidth(3f),
+            PropertyFactory.lineDasharray(arrayOf(2f, 1.5f)),
+            PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+        ),
+    )
     addSource(GeoJsonSource(CURSOR))
     addLayer(
         CircleLayer(CURSOR, CURSOR).withProperties(
@@ -99,6 +109,12 @@ internal fun Style.installOverlays(colors: BifurkColors) {
 internal fun Style.showCursor(position: LatLon?) {
     val features = listOfNotNull(position).map { Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)) }
     getSourceAs<GeoJsonSource>(CURSOR)?.setGeoJson(FeatureCollection.fromFeatures(features))
+}
+
+/** Trait pointillé entre le point déplacé et ses voisins ; liste vide pour l'effacer. */
+internal fun Style.showLinks(points: List<LatLon>) {
+    val features = if (points.size >= 2) listOf(Feature.fromGeometry(points.toLineString())) else emptyList()
+    getSourceAs<GeoJsonSource>(LINKS)?.setGeoJson(FeatureCollection.fromFeatures(features))
 }
 
 internal fun Style.showRoute(route: List<RouteLine>) {
@@ -155,6 +171,13 @@ internal fun Style.showMarkers(markers: List<MapMarker>) {
         }
     }
     getSourceAs<GeoJsonSource>(SOURCE)?.setGeoJson(FeatureCollection.fromFeatures(features))
+}
+
+/** Le point précédent, celui déplacé ([id]) et le suivant ; les marqueurs sont dans l'ordre du trajet. */
+internal fun linksOf(markers: List<MapMarker>, id: Long): List<LatLon> {
+    val i = markers.indexOfFirst { it.id == id }
+    if (i < 0) return emptyList()
+    return markers.subList((i - 1).coerceAtLeast(0), (i + 2).coerceAtMost(markers.size)).map { it.position }
 }
 
 /** Marqueur dont le centre est à moins de [radius] pixels du point ([x], [y]) de l'écran. */

@@ -149,6 +149,7 @@ fun PlanningScreen(
                 }
             },
             onRoutePull = if (state.picking == null && state.stops.canAdd) viewModel::pullRoute else null,
+            markerAfter = viewModel::stopAfter,
             onMarkerMoved = viewModel::moveMarker,
             modifier = Modifier.fillMaxSize(),
         )

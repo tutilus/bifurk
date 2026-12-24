@@ -63,6 +63,7 @@ d'API peut l'utiliser (voir ARCHITECTURE §4, « Accès au serveur »).
     comme `Stops.addFromMap` : sur une boucle, l'ordre serait faux.
   - Décidé le 2026-12-24 : **appui long** sur le tracé sélectionné, puis glissement ; recalcul au relâchement, message
     une fois les dix points atteints.
+  - Pendant le geste, un pointillé relie le point à ses deux voisins ; de même en déplaçant un marqueur.
 - Plus tard : variante « Touristique » (`touristic.brf` est prêt, à remettre dans `catalog.json`).
 
 ## Jalon 3 : export GPX
@@ -117,11 +118,17 @@ d'API peut l'utiliser (voir ARCHITECTURE §4, « Accès au serveur »).
   l'arrivée »), puis, en phase 2, critère de coût (favoriser les trajets avec de l'eau
   régulièrement). À étudier : BRouter ne connaît pas les POI, il faudra soit insérer des étapes,
   soit comparer les variantes après calcul.
-- 8.6 **Jusqu'au Bryton** (à discuter) : exporter les POI choisis en `<wpt>`, comme les étapes. À vérifier d'abord, avec
-  un fichier d'essai : Bryton Active les garde-t-il, avec leur nom et leur type, et le S800 les affiche-t-il ?
-- Priorité (2026-12-24) : **points d'eau** et **restaurants** (`amenity=restaurant`, à ajouter au catalogue 8.1), visibles
-  sur la carte. À trancher : autour du trajet seulement ou partout, distance du couloir, cafés, boulangeries et
-  commerces, horaires d'ouverture, fiabilité des points d'eau dans OSM.
+- 8.6 **Jusqu'au Bryton** (à discuter) : exporter les POI choisis en `<wpt>`, comme les étapes. Essai du 2026-12-24 : la
+  trace s'importe très bien, mais le menu POI de Bryton Active reste **vide**, alors que l'export y met par défaut le
+  départ, les étapes et l'arrivée (`<wpt>` avec un nom seulement). À essayer : `<type>` et `<sym>`, puis un fichier FIT
+  (points de parcours).
+- **Décidé le 2026-12-24** :
+  - POI situés autour du trajet calculé : 1 km par défaut, distance réglable en mètres dans les réglages.
+  - Zoom large : regroupés en zones avec leur nombre ; zoom proche : affichés un par un.
+  - Un bouton pour les afficher ou les masquer.
+  - Toucher un POI ouvre une petite fiche (nom, distance depuis le départ, détour) avec « Ajouter comme étape ».
+  - D'abord les **points d'eau** et les **restaurants** (`amenity=restaurant`, à ajouter au catalogue 8.1).
+- À trancher : cafés, boulangeries et commerces, horaires d'ouverture, fiabilité des points d'eau dans OSM.
 - Point à vérifier : quels tags de nœuds BRouter garde dans ses segments (`lookups.dat`). Les POI
   n'y sont a priori pas, d'où la source séparée.
 
