@@ -92,7 +92,7 @@ serveur de routage, comme point du trajet.
 
 ## Lire le profil altimétrique
 
-- Le profil est dans le détail de la variante sélectionnée : toucher le chevron du résultat, ou le glisser vers le haut.
+- Le profil est dans le détail de la variante sélectionnée : toucher le bandeau du résultat, ou le glisser vers le haut.
 - Toucher le profil ou y glisser le doigt : distance, altitude et pente, avec le repère sur la carte.
 - Toucher le tracé sélectionné sur la carte place le même repère ; toucher ailleurs l'efface.
 - « Pente » colore le tracé par tranches de 3 % en montée ; les descentes comptent comme faciles.
