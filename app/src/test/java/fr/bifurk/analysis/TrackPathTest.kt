@@ -45,6 +45,17 @@ class TrackPathTest {
     }
 
     @Test
+    fun `distance des étapes, dans l'ordre même sur un aller-retour`() {
+        fun north(d: Int) = TrackPoint(d * m, 0.0, null)
+        // 0 → 200 m → 0 → 100 m, sur la même route.
+        val back = TrackPath(listOf(0, 50, 100, 150, 200, 150, 100, 50, 0, 50, 100).map(::north))
+        fun distances(vararg stops: Int) = back.distancesOf(stops.map { LatLon(it * m, 5 * m) }).map { Math.round(it).toInt() }
+        assertEquals(listOf(0, 500), distances(0, 100))
+        assertEquals(listOf(0, 200, 400, 500), distances(0, 200, 0, 100))
+        assertEquals("deux passages au même endroit", listOf(0, 100, 200, 300, 500), distances(0, 100, 200, 100, 100))
+    }
+
+    @Test
     fun `tracé vide`() {
         val empty = TrackPath(emptyList())
         assertNull(empty.positionAt(0.0))

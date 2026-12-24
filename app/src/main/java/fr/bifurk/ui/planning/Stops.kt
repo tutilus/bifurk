@@ -67,6 +67,12 @@ data class Stops(val items: List<Stop> = listOf(Stop(0), Stop(1)), private val n
         return insert(next.index, place)
     }
 
+    /** Ajoute une étape juste avant le point [id]. */
+    fun insertBefore(id: Long, place: Place): Stops {
+        val index = items.indexOfFirst { it.id == id }
+        return if (canAdd && index > 0) insert(index, place) else this
+    }
+
     private fun insert(index: Int, place: Place?) =
         Stops(items.toMutableList().apply { add(index, Stop(nextId, place)) }, nextId + 1)
 

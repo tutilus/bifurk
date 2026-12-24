@@ -74,6 +74,7 @@ standard ne suffit pas.
 - Toucher le départ ou l'arrivée : recherche d'adresse, « Ma position » ou « Choisir sur la carte ».
 - Le chevron réduit la saisie en colonne d'icônes ; toucher les points la rouvre.
 - Bouton + pour ajouter une étape, ou appui long sur la carte. Dix points au plus.
+- Appui long sur le tracé sélectionné, puis glisser : tire une nouvelle étape, pour faire passer le trajet ailleurs.
 - Avec au moins une étape : croix pour retirer un point, poignée pour changer l'ordre.
 - Glisser un marqueur sur la carte pour le déplacer.
 - Type de vélo (musculaire ou électrique) : mémorisé, il change la durée et l'importance des montées.
