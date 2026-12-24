@@ -57,9 +57,12 @@ d'API peut l'utiliser (voir ARCHITECTURE §4, « Accès au serveur »).
 - 2.6 ✅ Réglage de « Sécurisée » : sur Decize – Moulins – Bourbon-Lancy, elle était moins sûre (79 %)
   qu'« Optimisée » (85 %) ; elle passe à 97 %. Vingt trajets comparés, voir ARCHITECTURE §4.
 - 2.7 **Tirer un point du tracé** (à discuter) : glisser le tracé pour y ajouter une étape et faire passer le trajet
-  ailleurs. À trancher : appui long ou glissement direct (à distinguer du déplacement de la carte et du repère
-  posé en touchant le tracé) ; étape nommée, ou simple point de passage, absent de la liste et de l'export ;
-  recalcul au relâchement ; limite de dix points ; annulation.
+  ailleurs.
+  - Décidé le 2026-12-24 : le point devient une **étape de la liste**, pour pouvoir le supprimer.
+  - L'étape s'insère entre les deux points qui encadrent l'endroit tiré **le long du tracé**, et non à vol d'oiseau
+    comme `Stops.addFromMap` : sur une boucle, l'ordre serait faux.
+  - À trancher : appui long puis glissement, ou glissement direct (à distinguer du déplacement de la carte et du
+    repère posé en touchant le tracé). À prévoir : recalcul au relâchement, message une fois les dix points atteints.
 - Plus tard : variante « Touristique » (`touristic.brf` est prêt, à remettre dans `catalog.json`).
 
 ## Jalon 3 : export GPX
