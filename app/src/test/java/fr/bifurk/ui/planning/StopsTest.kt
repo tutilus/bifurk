@@ -57,10 +57,19 @@ class StopsTest {
     }
 
     @Test
+    fun `étape insérée avant un point donné, jamais avant le départ`() {
+        val two = Stops().set(0, a).set(1, d)
+        assertEquals(listOf("A", "B", "D"), two.insertBefore(two.end.id, b).names())
+        assertEquals(two, two.insertBefore(two.start.id, b))
+        assertEquals(two, two.insertBefore(99, b))
+    }
+
+    @Test
     fun `nombre de points limité`() {
         val full = generateSequence(Stops().set(0, a).set(1, d)) { it.addStep() }.first { !it.canAdd }
         assertEquals(Stops.MAX, full.items.size)
         assertFalse(full.addStep().canAdd)
         assertEquals(full, full.addFromMap(b))
+        assertEquals(full, full.insertBefore(full.end.id, b))
     }
 }

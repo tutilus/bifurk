@@ -27,7 +27,7 @@ import kotlin.math.hypot
 
 enum class MarkerKind { START, STEP, END }
 
-/** @property number numéro affiché sur une étape ([MarkerKind.STEP]), de 1 à [MAX_STEP_NUMBER]. */
+/** @property number numéro affiché sur une étape ([MarkerKind.STEP]), de 1 à [MAX_STEP_NUMBER] ; 0 : sans numéro. */
 data class MapMarker(val id: Long, val position: LatLon, val kind: MarkerKind, val number: Int = 0) {
     internal val image get() = if (kind == MarkerKind.STEP) "marker-step-$number" else "marker-${kind.name.lowercase()}"
 }
@@ -136,7 +136,7 @@ private fun List<LatLon>.toLineString() = LineString.fromLngLats(map { Point.fro
 internal fun Style.installMarkers(colors: BifurkColors, density: Float) {
     val origin = LatLon(0.0, 0.0)
     val markers = listOf(MapMarker(0, origin, MarkerKind.START), MapMarker(0, origin, MarkerKind.END)) +
-        (1..MAX_STEP_NUMBER).map { MapMarker(0, origin, MarkerKind.STEP, it) }
+        (0..MAX_STEP_NUMBER).map { MapMarker(0, origin, MarkerKind.STEP, it) }
     markers.forEach { addImage(it.image, markerBitmap(colors, density, it)) }
     addSource(GeoJsonSource(SOURCE))
     addLayer(
@@ -186,7 +186,7 @@ private fun markerBitmap(colors: BifurkColors, density: Float, marker: MapMarker
     }
     draw(0f, colors.routeCasing.toArgb(), 8 * density)
     draw(casing, fill.toArgb(), 6 * density)
-    if (marker.kind == MarkerKind.STEP) {
+    if (marker.kind == MarkerKind.STEP && marker.number > 0) {
         paint.color = colors.surfaceRaised.toArgb()
         paint.textSize = 13 * density
         paint.typeface = Typeface.DEFAULT_BOLD

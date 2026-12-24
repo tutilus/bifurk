@@ -1,6 +1,7 @@
 package fr.bifurk.ui.planning
 
 import android.Manifest
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,6 +29,7 @@ import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -60,6 +62,7 @@ fun PlanningScreen(
     // Un seul panneau ouvert à la fois. La saisie s'ouvre tant que le trajet est incomplet et se réduit
     // quand il est prêt, pour laisser la place à la carte.
     var open by rememberSaveable { mutableStateOf(OpenPanel.STOPS) }
+    val context = LocalContext.current
     val complete = state.stops.waypoints() != null
     var wasComplete by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(complete) {
@@ -137,7 +140,15 @@ fun PlanningScreen(
                 bottom = foldedSheetHeight + 32.dp,
             ),
             onCenterChange = viewModel::onMapMoved,
-            onLongPress = { if (state.picking == null) viewModel.addFromMap(it) },
+            onLongPress = {
+                when {
+                    state.picking != null -> Unit
+                    complete && !state.stops.canAdd ->
+                        Toast.makeText(context, "${Stops.MAX} points au plus : retirez une étape pour en ajouter une.", Toast.LENGTH_LONG).show()
+                    else -> viewModel.addFromMap(it)
+                }
+            },
+            onRoutePull = if (state.picking == null && state.stops.canAdd) viewModel::pullRoute else null,
             onMarkerMoved = viewModel::moveMarker,
             modifier = Modifier.fillMaxSize(),
         )

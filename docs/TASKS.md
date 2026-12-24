@@ -19,7 +19,7 @@ d'API peut l'utiliser (voir ARCHITECTURE §4, « Accès au serveur »).
 À préciser ensemble avant d'en faire des tâches :
 1. **POI** : points d'eau et restaurants d'abord, sur la carte et jusque dans Bryton Active (jalon 8).
 2. **Création d'un voyage** : sections, durées, distances, arrêts (jalon 10).
-3. **Tirer un point du tracé** sur la carte (2.7).
+3. **Tirer un point du tracé** sur la carte : décidé, voir 2.7.
 4. **Catalogue des voyages** : suite de l'échange (jalon 10).
 
 ## 0. Socle (avant toute fonctionnalité) ✅
@@ -56,13 +56,13 @@ d'API peut l'utiliser (voir ARCHITECTURE §4, « Accès au serveur »).
   l'essentiel, carte cadrée sur l'écran.
 - 2.6 ✅ Réglage de « Sécurisée » : sur Decize – Moulins – Bourbon-Lancy, elle était moins sûre (79 %)
   qu'« Optimisée » (85 %) ; elle passe à 97 %. Vingt trajets comparés, voir ARCHITECTURE §4.
-- 2.7 **Tirer un point du tracé** (à discuter) : glisser le tracé pour y ajouter une étape et faire passer le trajet
+- 2.7 ✅ **Tirer un point du tracé** : glisser le tracé pour y ajouter une étape et faire passer le trajet
   ailleurs.
   - Décidé le 2026-12-24 : le point devient une **étape de la liste**, pour pouvoir le supprimer.
   - L'étape s'insère entre les deux points qui encadrent l'endroit tiré **le long du tracé**, et non à vol d'oiseau
     comme `Stops.addFromMap` : sur une boucle, l'ordre serait faux.
-  - À trancher : appui long puis glissement, ou glissement direct (à distinguer du déplacement de la carte et du
-    repère posé en touchant le tracé). À prévoir : recalcul au relâchement, message une fois les dix points atteints.
+  - Décidé le 2026-12-24 : **appui long** sur le tracé sélectionné, puis glissement ; recalcul au relâchement, message
+    une fois les dix points atteints.
 - Plus tard : variante « Touristique » (`touristic.brf` est prêt, à remettre dans `catalog.json`).
 
 ## Jalon 3 : export GPX

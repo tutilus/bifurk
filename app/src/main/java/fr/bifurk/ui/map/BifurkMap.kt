@@ -4,6 +4,7 @@ import android.graphics.Point
 import android.graphics.PointF
 import android.graphics.RectF
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.ViewConfiguration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -100,6 +101,8 @@ private fun LatLng.toLatLon() = LatLon(latitude, longitude)
  * @param framePadding marges du cadrage sur le trajet, indépendantes des panneaux ouverts ;
  * @param onCenterChange centre de la carte à chaque déplacement (recherche d'adresse, choix d'un point) ;
  * @param onLongPress appui long sur la carte ;
+ * @param onRoutePull point tiré du tracé sélectionné par un appui long puis un glissement (endroit saisi, endroit
+ *   déposé) ; si `null`, l'appui long sur le tracé est celui de la carte ;
  * @param onMarkerMoved marqueur déposé ailleurs, après un glisser-déposer.
  */
 @Composable
@@ -118,6 +121,7 @@ fun BifurkMap(
     framePadding: PaddingValues = PaddingValues(40.dp),
     onCenterChange: (LatLon) -> Unit = {},
     onLongPress: (LatLon) -> Unit = {},
+    onRoutePull: ((LatLon, LatLon) -> Unit)? = null,
     onMarkerMoved: (Long, LatLon) -> Unit = { _, _ -> },
     initialCenter: LatLng = LatLng(48.8566, 2.3522),
     initialZoom: Double = 11.0,
@@ -128,6 +132,7 @@ fun BifurkMap(
     val colors = BifurkTheme.colors
     val currentOnCenterChange by rememberUpdatedState(onCenterChange)
     val currentOnLongPress by rememberUpdatedState(onLongPress)
+    val currentOnRoutePull by rememberUpdatedState(onRoutePull)
     val currentOnMarkerMoved by rememberUpdatedState(onMarkerMoved)
     val currentMarkers by rememberUpdatedState(markers)
     val currentOnRouteTap by rememberUpdatedState(onRouteTap)
@@ -160,8 +165,23 @@ fun BifurkMap(
                     }
                     true
                 }
+                val drag = MarkerDrag(
+                    map = map,
+                    radius = 24 * density.density,
+                    slop = ViewConfiguration.get(context).scaledTouchSlop,
+                    markers = { currentMarkers },
+                    onPreview = { style?.showMarkers(it) },
+                    onDrop = { id, position -> currentOnMarkerMoved(id, position) },
+                    onPull = { from, to -> currentOnRoutePull?.invoke(from, to) },
+                )
+                setOnTouchListener(drag)
                 map.addOnMapLongClickListener { position ->
-                    currentOnLongPress(position.toLatLon())
+                    if (currentOnRoutePull != null && map.selectedRouteAt(position, radius = 16 * density.density)) {
+                        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                        drag.pull(position.toLatLon())
+                    } else {
+                        currentOnLongPress(position.toLatLon())
+                    }
                     true
                 }
                 // La boussole de MapLibre serait cachée sous le panneau ; la vue d'ensemble remet le nord en haut.
@@ -174,16 +194,6 @@ fun BifurkMap(
                 }
                 map.addOnCameraMoveListener { cameraChanged() }
                 map.addOnCameraIdleListener { cameraChanged() }
-                setOnTouchListener(
-                    MarkerDrag(
-                        map = map,
-                        radius = 24 * density.density,
-                        slop = ViewConfiguration.get(context).scaledTouchSlop,
-                        markers = { currentMarkers },
-                        onPreview = { style?.showMarkers(it) },
-                        onDrop = { id, position -> currentOnMarkerMoved(id, position) },
-                    ),
-                )
             }
         }
     }

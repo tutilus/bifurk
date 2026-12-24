@@ -484,6 +484,39 @@ class PlanningViewModelTest {
     }
 
     @Test
+    fun `tirer le tracé ajoute une étape à sa place, que l'on peut retirer`() = scope.runTest {
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.pullRoute(gare.position, cloud.position)
+        assertEquals("aucun tracé", 2, vm.state.value.stops.items.size)
+
+        // Boucle : gare, nord, est, gare.
+        val north = LatLon(48.90, 2.3733)
+        val east = LatLon(48.90, 2.45)
+        vm.choose(gare, gare)
+        vm.addFromMap(north)
+        advanceUntilIdle()
+        vm.pullRoute(LatLon(48.87, 2.3733), east)
+        advanceUntilIdle()
+        assertEquals(4, vm.state.value.stops.items.size)
+        assertTrue(east in vm.state.value.stops.waypoints()!!)
+        assertEquals(vm.state.value.stops.waypoints(), engine.requests.last().waypoints)
+
+        // Sur le dernier tronçon : juste avant l'arrivée, et sur le tracé si le doigt n'a pas bougé.
+        val before = vm.state.value.stops.waypoints()!!
+        val a = before[before.lastIndex - 1]
+        val b = before.last()
+        val middle = LatLon((a.lat + b.lat) / 2, (a.lon + b.lon) / 2)
+        vm.pullRoute(middle, middle)
+        val stops = vm.state.value.stops
+        assertEquals(before.dropLast(1), stops.waypoints()!!.take(3))
+        assertEquals(middle.lat, stops.items[3].place!!.position.lat, 1e-6)
+        assertEquals(middle.lon, stops.items[3].place!!.position.lon, 1e-6)
+        vm.removeStop(stops.items[3].id)
+        assertEquals(before, vm.state.value.stops.waypoints())
+    }
+
+    @Test
     fun `déplacer un marqueur relance le calcul`() = scope.runTest {
         val vm = viewModel()
         advanceUntilIdle()

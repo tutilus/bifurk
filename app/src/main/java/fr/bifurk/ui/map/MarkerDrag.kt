@@ -9,11 +9,12 @@ import org.maplibre.android.maps.MapLibreMap
 import kotlin.math.hypot
 
 /**
- * Glisser-déposer des marqueurs. Un geste qui commence sur un marqueur le déplace ; tous les autres
- * restent à la carte.
+ * Glisser-déposer des marqueurs, et d'un point tiré du tracé. Un geste qui commence sur un marqueur le
+ * déplace ; un appui long sur le tracé en tire un point ([pull]) ; tous les autres restent à la carte.
  *
  * @param onPreview marqueurs à dessiner pendant le geste ;
- * @param onDrop marqueur déposé, seulement s'il a bougé de plus de [slop] pixels.
+ * @param onDrop marqueur déposé, seulement s'il a bougé de plus de [slop] pixels ;
+ * @param onPull point tiré du tracé, de l'endroit saisi à celui où il est déposé (le même s'il n'a pas bougé).
  */
 internal class MarkerDrag(
     private val map: MapLibreMap,
@@ -22,15 +23,31 @@ internal class MarkerDrag(
     private val markers: () -> List<MapMarker>,
     private val onPreview: (List<MapMarker>) -> Unit,
     private val onDrop: (Long, LatLon) -> Unit,
+    private val onPull: (LatLon, LatLon) -> Unit,
 ) : View.OnTouchListener {
     private class Grab(val marker: MapMarker, val downX: Float, val downY: Float, val dx: Float, val dy: Float) {
         var moved = false
     }
 
+    /** Point tiré du tracé ; [downX] et [downY] : place du doigt quand il l'a saisi. */
+    private class Pull(val from: LatLon, val downX: Float, val downY: Float) {
+        var moved = false
+        var started = false
+    }
+
     private var grab: Grab? = null
+    private var pull: Pull? = null
+
+    /** À appeler pendant l'appui long : la suite du geste déplace le point au lieu de la carte. */
+    fun pull(from: LatLon) {
+        val p = map.projection.toScreenLocation(from.toMapLibre())
+        pull = Pull(from, p.x, p.y)
+        preview(from)
+    }
 
     @SuppressLint("ClickableViewAccessibility") // le même changement se fait par la recherche
     override fun onTouch(view: View, event: MotionEvent): Boolean {
+        pull?.let { return onPullTouch(it, view, event) }
         val g = grab
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -65,8 +82,47 @@ internal class MarkerDrag(
         return g != null
     }
 
+    private fun onPullTouch(p: Pull, view: View, event: MotionEvent): Boolean {
+        if (!p.started) {
+            p.started = true
+            // La carte a reçu le début du geste : sans annulation, elle l'attendrait encore.
+            MotionEvent.obtain(event).let {
+                it.action = MotionEvent.ACTION_CANCEL
+                view.onTouchEvent(it)
+                it.recycle()
+            }
+        }
+        when (event.actionMasked) {
+            MotionEvent.ACTION_MOVE -> {
+                if (hypot(event.x - p.downX, event.y - p.downY) > slop) p.moved = true
+                if (p.moved) preview(positionOf(event))
+            }
+            MotionEvent.ACTION_UP -> {
+                pull = null
+                onPreview(markers())
+                onPull(p.from, if (p.moved) positionOf(event) else p.from)
+            }
+            // Un nouvel appui veut dire que la fin du geste s'est perdue.
+            MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_DOWN -> {
+                pull = null
+                onPreview(markers())
+                return event.actionMasked == MotionEvent.ACTION_CANCEL
+            }
+        }
+        return true
+    }
+
+    private fun preview(position: LatLon) = onPreview(markers() + MapMarker(PULLED_ID, position, MarkerKind.STEP))
+
+    private fun positionOf(event: MotionEvent): LatLon =
+        map.projection.fromScreenLocation(PointF(event.x, event.y)).let { LatLon(it.latitude, it.longitude) }
+
     private fun Grab.positionAt(event: MotionEvent): LatLon =
         map.projection.fromScreenLocation(PointF(event.x + dx, event.y + dy)).let { LatLon(it.latitude, it.longitude) }
 
     private fun LatLon.toMapLibre() = org.maplibre.android.geometry.LatLng(lat, lon)
+
+    private companion object {
+        const val PULLED_ID = -1L
+    }
 }

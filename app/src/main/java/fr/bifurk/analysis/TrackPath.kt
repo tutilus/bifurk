@@ -54,6 +54,40 @@ class TrackPath(points: List<TrackPoint>) {
         return best
     }
 
+    /**
+     * Distance depuis le départ de chaque point du trajet ([stops], départ et arrivée compris). Elles ne
+     * décroissent jamais : sur une boucle ou un aller-retour, le point le plus proche ne suffit pas.
+     */
+    fun distancesOf(stops: List<LatLon>): List<Double> {
+        if (positions.isEmpty() || stops.size < 2) return stops.map { 0.0 }
+        // Pour chaque étape et chaque point du tracé : plus petit écart total sans revenir en arrière.
+        val steps = stops.subList(1, stops.lastIndex)
+        var total = DoubleArray(positions.size)
+        val choices = steps.map { step ->
+            val lonScale = cos(Math.toRadians(step.lat))
+            val choice = IntArray(positions.size)
+            val next = DoubleArray(positions.size)
+            for (i in positions.indices) {
+                val dx = (positions[i].lon - step.lon) * lonScale
+                val dy = positions[i].lat - step.lat
+                next[i] = total[i] + dx * dx + dy * dy
+                choice[i] = i
+                if (i > 0 && next[i - 1] <= next[i]) {
+                    next[i] = next[i - 1]
+                    choice[i] = choice[i - 1]
+                }
+            }
+            total = next
+            choice
+        }
+        var last = positions.lastIndex
+        val found = choices.asReversed().map { choice ->
+            last = choice[last]
+            distances[last]
+        }
+        return listOf(0.0) + found.asReversed() + lengthM
+    }
+
     /** Portion du tracé entre deux distances, extrémités interpolées comprises. */
     fun slice(fromM: Double, toM: Double): List<LatLon> {
         val start = positionAt(fromM) ?: return emptyList()
