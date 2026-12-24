@@ -2,6 +2,7 @@ package fr.bifurk.ui.planning
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -88,19 +89,26 @@ internal fun ResultSheet(
     val c = BifurkTheme.colors
     val common = (route as? RouteState.Variants)?.commonFailure
     val foldable = route is RouteState.Variants && common == null
-    // Réduit, tout le panneau se glisse ; ouvert, l'en-tête seulement, car le détail défile.
-    val drag = if (foldable) Modifier.foldOnDrag(onExpanded) else Modifier
+    // Réduit, tout le panneau se touche et se glisse ; ouvert, l'en-tête seulement, car le détail défile.
+    val fold = if (foldable) {
+        Modifier
+            .clip(SheetShape)
+            .foldOnDrag(onExpanded)
+            .clickable(onClickLabel = foldLabel(expanded)) { onExpanded(!expanded) }
+    } else {
+        Modifier
+    }
     val folded = foldable && !expanded
     Column(
         modifier
             .fillMaxWidth()
-            .then(if (folded) drag else Modifier)
+            .then(if (folded) fold else Modifier)
             .background(c.surfaceRaised, SheetShape)
             .border(1.dp, c.line, SheetShape)
             .navigationBarsPadding()
             .padding(bottom = 12.dp),
     ) {
-        Header(places, foldable, expanded, onExpanded, if (folded) Modifier else drag)
+        Header(places, foldable, expanded, onExpanded, if (folded) Modifier else fold)
         Column(
             (if (folded) Modifier else Modifier.verticalScroll(rememberScrollState())).padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -136,6 +144,9 @@ internal fun ResultSheet(
     }
 }
 
+/** Ce que fait le chevron, ou un appui sur le panneau. */
+private fun foldLabel(expanded: Boolean) = if (expanded) "Réduire le détail" else "Afficher le détail"
+
 /** Glisser vers le haut ouvre, vers le bas réduit. */
 @Composable
 private fun Modifier.foldOnDrag(onExpanded: (Boolean) -> Unit): Modifier {
@@ -166,7 +177,7 @@ private fun Header(places: List<String>, foldable: Boolean, expanded: Boolean, o
                 IconButton(onClick = { onExpanded(!expanded) }, modifier = Modifier.size(48.dp)) {
                     Icon(
                         if (expanded) BifurkIcons.ChevronDown else BifurkIcons.ChevronUp,
-                        contentDescription = if (expanded) "Réduire le détail" else "Afficher le détail",
+                        contentDescription = foldLabel(expanded),
                         tint = c.ink,
                     )
                 }
