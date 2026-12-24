@@ -15,6 +15,13 @@ Décisions prises le 2026-12-21 : pas d'API Geovelo (accès sous contrat, répon
 tronçon) ; le serveur de routage est **privé** : seul celui qui connaît son adresse **et** sa clé
 d'API peut l'utiliser (voir ARCHITECTURE §4, « Accès au serveur »).
 
+## Sujets à discuter (relevés le 2026-12-24, après l'essai de la 0.2.0 sur téléphone)
+À préciser ensemble avant d'en faire des tâches :
+1. **POI** : points d'eau et restaurants d'abord, sur la carte et jusque dans Bryton Active (jalon 8).
+2. **Création d'un voyage** : sections, durées, distances, arrêts (jalon 10).
+3. **Tirer un point du tracé** sur la carte (2.7).
+4. **Catalogue des voyages** : suite de l'échange (jalon 10).
+
 ## 0. Socle (avant toute fonctionnalité) ✅
 - 0.1 `git init`, `.gitignore`, `flake.nix` + `flake.lock`, `.envrc`.
 - 0.2 Vérifier `nix develop` (JAVA_HOME, ANDROID_HOME, ANDROID_SDK_ROOT).
@@ -49,11 +56,16 @@ d'API peut l'utiliser (voir ARCHITECTURE §4, « Accès au serveur »).
   l'essentiel, carte cadrée sur l'écran.
 - 2.6 ✅ Réglage de « Sécurisée » : sur Decize – Moulins – Bourbon-Lancy, elle était moins sûre (79 %)
   qu'« Optimisée » (85 %) ; elle passe à 97 %. Vingt trajets comparés, voir ARCHITECTURE §4.
+- 2.7 **Tirer un point du tracé** (à discuter) : glisser le tracé pour y ajouter une étape et faire passer le trajet
+  ailleurs. À trancher : appui long ou glissement direct (à distinguer du déplacement de la carte et du repère
+  posé en touchant le tracé) ; étape nommée, ou simple point de passage, absent de la liste et de l'export ;
+  recalcul au relâchement ; limite de dix points ; annulation.
 - Plus tard : variante « Touristique » (`touristic.brf` est prêt, à remettre dans `catalog.json`).
 
 ## Jalon 3 : export GPX
 - 3.1 ✅ `GpxWriter` (trk + wpt, options rte et simplification), export par SAF et partage. Tests XSD.
-- 3.2 **Test sur le Bryton S800** avec vous.
+- 3.2 **Test sur le Bryton S800** avec vous. Export et import dans Bryton Active réussis (2026-12-24) ; reste à
+  vérifier sur le compteur : guidage, dénivelé, points de repère.
 - 3.3 « Ouvrir avec… » dans l'export, pour passer le fichier directement à Bryton Active. Pas de connexion directe :
   aucune API publique trouvée chez Bryton (2026-12-23).
 
@@ -102,6 +114,11 @@ d'API peut l'utiliser (voir ARCHITECTURE §4, « Accès au serveur »).
   l'arrivée »), puis, en phase 2, critère de coût (favoriser les trajets avec de l'eau
   régulièrement). À étudier : BRouter ne connaît pas les POI, il faudra soit insérer des étapes,
   soit comparer les variantes après calcul.
+- 8.6 **Jusqu'au Bryton** (à discuter) : exporter les POI choisis en `<wpt>`, comme les étapes. À vérifier d'abord, avec
+  un fichier d'essai : Bryton Active les garde-t-il, avec leur nom et leur type, et le S800 les affiche-t-il ?
+- Priorité (2026-12-24) : **points d'eau** et **restaurants** (`amenity=restaurant`, à ajouter au catalogue 8.1), visibles
+  sur la carte. À trancher : autour du trajet seulement ou partout, distance du couloir, cafés, boulangeries et
+  commerces, horaires d'ouverture, fiabilité des points d'eau dans OSM.
 - Point à vérifier : quels tags de nœuds BRouter garde dans ses segments (`lookups.dat`). Les POI
   n'y sont a priori pas, d'où la source séparée.
 
@@ -129,9 +146,17 @@ d'API peut l'utiliser (voir ARCHITECTURE §4, « Accès au serveur »).
   voyage, par exemple une étape par jour.
 - **Au niveau du voyage** : durée totale (et sans doute distance et dénivelé), télécharger tous les GPX,
   archiver.
-- **Plus tard** : créer un voyage de bout en bout, définir des balades.
+- **Page de création d'un voyage** (demandée le 2026-12-24, à discuter) : découper un parcours en **sections** selon une
+  durée et une distance, et placer les arrêts en tenant compte des campings, zones de bivouac, points d'eau, etc.
+  - À trancher : l'application propose-t-elle le découpage, ou l'utilisateur place-t-il les arrêts ? Objectif par jour
+    en km, en heures ou en dénivelé ? Une section est-elle un trajet enregistré ou une partie d'un long trajet ?
+    Que faire sans camping à proximité ?
+  - Bivouac : les règles changent selon les lieux et OSM les renseigne peu ; indiquer la source, sans rien garantir.
+  - Dépend des POI (jalon 8, au moins 8.1 à 8.3), à faire avant.
+- **Plus tard** : définir des balades.
 - **Balade** : une boucle (départ et arrivée au même endroit).
-- **Catalogue** des balades et des voyages, avec leurs métadonnées : description, secteur… (liste à définir).
+- **Catalogue** des balades et des voyages, avec leurs métadonnées : description, secteur… (liste à définir, échange à
+  poursuivre).
 - À trancher : un trajet peut-il servir dans plusieurs voyages ? Que deviennent ses trajets quand on
   supprime un voyage ? Le catalogue est-il personnel ou partagé ?
 - Dépend de l'export GPX (jalon 3) pour le téléchargement groupé.

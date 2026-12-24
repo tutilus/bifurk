@@ -104,7 +104,8 @@ serveur de routage, comme point du trajet.
 - « Trace » par défaut ; « Itinéraire » si le compteur ne lit pas la trace. Le départ, les étapes et l'arrivée sont
   ajoutés comme points de repère, sauf si vous décochez la case.
 - Au-delà de 2 000 points, l'export propose d'alléger le tracé.
-- Les fichiers suivent le schéma GPX 1.1. La lecture par le Bryton S800 reste à vérifier.
+- Les fichiers suivent le schéma GPX 1.1. L'import dans Bryton Active fonctionne ; la lecture sur le
+  compteur S800 reste à vérifier.
 
 ## Limites connues
 
