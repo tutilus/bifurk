@@ -25,6 +25,17 @@ tasks:
     cmds:
       - ./gradlew assembleDebug {{.CLI_ARGS}}
 
+  apk:
+    desc: Compile l'APK optimisé et signé (téléphones arm64)
+    cmds:
+      - scripts/release-apk.sh
+
+  apk:key:
+    desc: Crée la clé de signature de l'APK (une seule fois, à sauvegarder)
+    interactive: true
+    cmds:
+      - scripts/new-signing-key.sh
+
   test:
     desc: Lance les tests unitaires (options de Gradle après --)
     cmds:
