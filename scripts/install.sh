@@ -14,5 +14,5 @@ done
 echo "Android est prêt."
 
 ./gradlew installDebug
-adb shell am start -n fr.bifurk/.MainActivity >/dev/null
+adb shell am start -n fr.bifurk.debug/fr.bifurk.MainActivity >/dev/null
 echo "Bifurk est lancé."

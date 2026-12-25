@@ -10,6 +10,11 @@ plugins {
 // Tenue à jour par release-please.
 val appVersion = "0.2.0" // x-release-please-version
 
+// Clé de signature, hors du dépôt : créée par `task apk:key`, recréée depuis les secrets par la CI.
+val signingDir = File(System.getenv("BIFURK_SIGNING_DIR") ?: "${System.getProperty("user.home")}/.config/bifurk")
+val signingStore = signingDir.resolve("release.p12")
+val signingPassword = signingDir.resolve("release.password")
+
 android {
     namespace = "fr.bifurk"
     compileSdk = 35
@@ -30,9 +35,30 @@ android {
         buildConfigField("String", "PHOTON_URL", "\"https://photon.komoot.io\"")
     }
 
+    signingConfigs {
+        // Sans clé, l'APK release est compilé mais pas signé : Android refuse de l'installer.
+        if (signingStore.exists() && signingPassword.exists()) {
+            create("release") {
+                storeFile = signingStore
+                storeType = "PKCS12"
+                storePassword = signingPassword.readText().trim()
+                keyAlias = "bifurk"
+                keyPassword = storePassword
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            // Application distincte (« Bifurk dev ») : elle cohabite avec la version signée et ses trajets.
+            applicationIdSuffix = ".debug"
+        }
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfig = signingConfigs.findByName("release")
+            // Téléphones seulement ; -Pbifurk.abi=x86_64 pour essayer cette version sur l'émulateur.
+            ndk { abiFilters += (findProperty("bifurk.abi") as String?) ?: "arm64-v8a" }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

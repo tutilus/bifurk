@@ -10,6 +10,18 @@ optimisée, courte) comparées par durée, distance, dénivelé et part de voies
 Documentation : [architecture](docs/ARCHITECTURE.md) · [ADR routage](docs/adr/0001-routing.md) ·
 [tâches](docs/TASKS.md) · [charte graphique](docs/design/README.md).
 
+## Installer sur un téléphone
+
+Sans ordinateur ni adb, sur un téléphone `arm64` (Android 8 ou plus récent) :
+1. Sur le téléphone, ouvrir la [dernière version](https://github.com/tutilus/bifurk/releases/latest) et
+   télécharger `bifurk-x.y.z.apk` (joint aux versions postérieures à la 0.2.0).
+2. Ouvrir le fichier et autoriser le navigateur à installer des applications, si Android le demande.
+
+Mise à jour : installer le nouvel APK par-dessus l'ancien ; les trajets et les réglages sont conservés. L'application
+[Obtainium](https://github.com/ImranR98/Obtainium) peut signaler les nouvelles versions à partir de l'adresse du dépôt.
+
+Une version de développement antérieure, nommée « Bifurk », doit d'abord être désinstallée, ce qui **efface ses trajets**.
+
 ## Prérequis
 
 1. Installer [Nix](https://nixos.org/download/) et activer les flakes
@@ -50,7 +62,10 @@ task install                      # attend la fin du démarrage, installe et lan
   état est enregistré et les démarrages suivants ne prennent que quelques secondes.
 
 Téléphone : activez le débogage USB, branchez-le, vérifiez avec `adb devices`, puis
-`task install`. Pour revoir l'écran de premier lancement : `adb shell pm clear fr.bifurk`.
+`task install`. Pour revoir l'écran de premier lancement : `adb shell pm clear fr.bifurk.debug`.
+
+La version de développement s'appelle « Bifurk dev » : elle s'installe à côté de la version signée, avec ses propres
+trajets et réglages.
 
 ## Tests
 
@@ -134,7 +149,16 @@ Une seule version pour l'application et le serveur, gérée par
 - un changement incompatible se marque d'un `!` (`feat!: …`). Un réglage de profil est un `feat` ou un `fix`.
 
 release-please tient à jour une demande de fusion avec la version et `CHANGELOG.md`, à ne pas modifier à la main.
-La fusionner crée l'étiquette `v1.2.3` et publie l'image du serveur.
+La fusionner crée l'étiquette `v1.2.3`, publie l'image du serveur et joint l'APK signé à la version GitHub.
+
+### Clé de signature de l'APK
+
+- `task apk:key` crée la clé, une seule fois, dans `~/.config/bifurk/` (hors du dépôt). **Sauvegardez ses deux
+  fichiers** : sans eux, plus aucune mise à jour ne s'installe par-dessus l'application.
+- Pour la CI, deux secrets du dépôt GitHub : `APK_KEY` (`base64 -w0 ~/.config/bifurk/release.p12`) et
+  `APK_KEY_PASSWORD` (contenu de `release.password`). S'ils manquent, seule la tâche `apk` échoue ; on peut la relancer.
+- `task apk` compile le même APK en local, dans `build/apk/`. Pour essayer la version réduite sur l'émulateur :
+  `scripts/release-apk.sh -Pbifurk.abi=x86_64`.
 
 ## Attribution
 
