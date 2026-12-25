@@ -1,0 +1,38 @@
+name: Points d'intérêt
+
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "poi/**"
+      - ".github/workflows/poi.yml"
+
+permissions:
+  contents: write
+
+concurrency: poi
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Extract from OpenStreetMap
+        run: python3 poi/build.py build/poi-france.tsv.gz
+
+      # Toujours la même étiquette ; « prerelease » pour que la dernière version reste celle de l'application.
+      - name: Publish
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --prerelease \
+            --title "Points d'intérêt" \
+            --notes "Données téléchargées par l'application, mises à jour chaque semaine. © les contributeurs d'OpenStreetMap, licence ODbL."
+          gh release upload "$TAG" build/poi-france.tsv.gz --clobber
+        env:
+          TAG: points-interet
+          GH_TOKEN: ${{ github.token }}

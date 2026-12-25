@@ -35,6 +35,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -71,6 +73,8 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMo
         ) {
             ConsentSection(state, viewModel::setConsents)
             HorizontalDivider(color = c.line)
+            PoiSection(state, viewModel)
+            HorizontalDivider(color = c.line)
             ServerSection(state, viewModel)
         }
     }
@@ -91,6 +95,9 @@ private fun ConsentSection(state: SettingsUiState, onChange: (fr.bifurk.data.set
         ConsentRow("Calcul d'itinéraire en ligne", "Points du trajet envoyés à votre serveur de routage.", consents.routing) {
             onChange(consents.copy(routing = it))
         }
+        ConsentRow("Points d'intérêt", "Fichier de toute la France, depuis GitHub. Votre trajet n'est pas envoyé.", consents.poi) {
+            onChange(consents.copy(poi = it))
+        }
     }
 }
 
@@ -103,6 +110,35 @@ private fun ConsentRow(title: String, text: String, checked: Boolean, onChange: 
             Text(text, style = BifurkType.bodySm, color = c.inkMuted)
         }
         Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+@Composable
+private fun PoiSection(state: SettingsUiState, viewModel: SettingsViewModel) {
+    val c = BifurkTheme.colors
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Points d'intérêt", style = BifurkType.title, color = c.ink)
+        state.poiCategories.forEach { category ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(category.label, style = BifurkType.subtitle, color = c.ink, modifier = Modifier.weight(1f))
+                Switch(
+                    checked = category.id !in state.poiHidden,
+                    onCheckedChange = { viewModel.setPoiCategory(category.id, it) },
+                    modifier = Modifier.semantics { contentDescription = category.label },
+                )
+            }
+        }
+        OutlinedTextField(
+            value = state.poiRadius,
+            onValueChange = viewModel::onPoiRadiusChange,
+            label = { Text("Distance autour du trajet (m)") },
+            singleLine = true,
+            isError = state.poiRadiusError != null,
+            supportingText = state.poiRadiusError?.let { { Text(it) } },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+            textStyle = BifurkType.body,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 

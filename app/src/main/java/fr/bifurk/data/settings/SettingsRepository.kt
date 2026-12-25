@@ -4,7 +4,9 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
@@ -14,12 +16,13 @@ import javax.inject.Singleton
 @Singleton
 class SettingsRepository @Inject constructor(
     private val dataStore: DataStore<Preferences>,
-) : ConsentStore, RoutingServerStore, BikeStore {
+) : ConsentStore, RoutingServerStore, BikeStore, PoiPreferencesStore {
     override val consents: Flow<NetworkConsents> = dataStore.data.map { p ->
         NetworkConsents(
             mapTiles = p[MAP_TILES] ?: false,
             geocoding = p[GEOCODING] ?: false,
             routing = p[ROUTING] ?: false,
+            poi = p[POI] ?: false,
             answered = p[ANSWERED] ?: false,
         )
     }
@@ -29,6 +32,7 @@ class SettingsRepository @Inject constructor(
             p[MAP_TILES] = consents.mapTiles
             p[GEOCODING] = consents.geocoding
             p[ROUTING] = consents.routing
+            p[POI] = consents.poi
             p[ANSWERED] = true
         }
     }
@@ -50,10 +54,31 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { it[BIKE] = id }
     }
 
+    override val poiPreferences: Flow<PoiPreferences> = dataStore.data.map(::readPoi)
+
+    override suspend fun updatePoiPreferences(change: (PoiPreferences) -> PoiPreferences) {
+        dataStore.edit { p ->
+            val new = change(readPoi(p))
+            p[POI_SHOWN] = new.shown
+            p[POI_HIDDEN] = new.hidden
+            p[POI_RADIUS] = new.radiusM
+        }
+    }
+
+    private fun readPoi(p: Preferences) = PoiPreferences(
+        shown = p[POI_SHOWN] ?: false,
+        hidden = p[POI_HIDDEN].orEmpty(),
+        radiusM = p[POI_RADIUS] ?: PoiPreferences.DEFAULT_RADIUS_M,
+    )
+
     private companion object {
         val MAP_TILES = booleanPreferencesKey("consent_map_tiles")
         val GEOCODING = booleanPreferencesKey("consent_geocoding")
         val ROUTING = booleanPreferencesKey("consent_routing")
+        val POI = booleanPreferencesKey("consent_poi")
+        val POI_SHOWN = booleanPreferencesKey("poi_shown")
+        val POI_HIDDEN = stringSetPreferencesKey("poi_hidden")
+        val POI_RADIUS = intPreferencesKey("poi_radius_m")
         val ANSWERED = booleanPreferencesKey("consent_answered")
         val SERVER_URL = stringPreferencesKey("routing_server_url")
         val BIKE = stringPreferencesKey("bike_type")

@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -97,6 +98,10 @@ private fun LatLng.toLatLon() = LatLon(latitude, longitude)
  * @param cursor repère du profil altimétrique, ramené dans la partie visible s'il en sort ;
  * @param onSelectedRouteTap appui sur le tracé sélectionné ;
  * @param onEmptyTap appui ailleurs que sur un tracé ;
+ * @param pois points d'intérêt, regroupés en zones de loin ; toucher une zone zoome dessus ;
+ * @param poiIcons icônes des points d'intérêt, par clé ;
+ * @param selectedPoi place du point sélectionné dans [pois], gardé dans la partie visible ; [onPoiTap] reçoit celle du point touché ;
+ * @param poiToggle bouton des points d'intérêt, s'il y a un trajet ;
  * @param topInset,bottomInset hauteurs masquées en ce moment depuis chaque bord : place des commandes et du repère ;
  * @param framePadding marges du cadrage sur le trajet, indépendantes des panneaux ouverts ;
  * @param onCenterChange centre de la carte à chaque déplacement (recherche d'adresse, choix d'un point) ;
@@ -117,6 +122,11 @@ fun BifurkMap(
     cursor: LatLon? = null,
     onSelectedRouteTap: (LatLon) -> Unit = {},
     onEmptyTap: () -> Unit = {},
+    pois: List<MapPoi> = emptyList(),
+    poiIcons: Map<String, ImageVector> = emptyMap(),
+    selectedPoi: Int? = null,
+    onPoiTap: (Int) -> Unit = {},
+    poiToggle: PoiToggle? = null,
     topInset: Dp = 0.dp,
     bottomInset: Dp = 0.dp,
     framePadding: PaddingValues = PaddingValues(40.dp),
@@ -141,6 +151,7 @@ fun BifurkMap(
     val currentOnRouteTap by rememberUpdatedState(onRouteTap)
     val currentOnSelectedRouteTap by rememberUpdatedState(onSelectedRouteTap)
     val currentOnEmptyTap by rememberUpdatedState(onEmptyTap)
+    val currentOnPoiTap by rememberUpdatedState(onPoiTap)
     val currentTopInset by rememberUpdatedState(topInset)
     val currentBottomInset by rememberUpdatedState(bottomInset)
     val currentFramePadding by rememberUpdatedState(framePadding)
@@ -157,6 +168,18 @@ fun BifurkMap(
                     .zoom(initialZoom)
                     .build()
                 map.addOnMapClickListener { position ->
+                    // Petits et posés sur le tracé : ils passent avant lui.
+                    when (val hit = map.poiAt(position, radius = 16 * density.density)) {
+                        is PoiHit.Single -> {
+                            currentOnPoiTap(hit.index)
+                            return@addOnMapClickListener true
+                        }
+                        is PoiHit.Cluster -> {
+                            map.animateCamera(CameraUpdateFactory.newLatLngZoom(hit.position, map.cameraPosition.zoom + 2), 400)
+                            return@addOnMapClickListener true
+                        }
+                        null -> Unit
+                    }
                     // Le tracé sélectionné d'abord, mais de près : une variante voisine reste facile à choisir.
                     val onSelected = map.selectedRouteAt(position, radius = 6 * density.density)
                     val other = if (onSelected) null else map.otherRouteAt(position, radius = 16 * density.density)
@@ -215,6 +238,7 @@ fun BifurkMap(
             style = null
             map.setStyle(builder) { loaded ->
                 loaded.installOverlays(colors)
+                loaded.installPois(colors, density.density, poiIcons, numbered = tilesAllowed)
                 loaded.installMarkers(colors, density.density)
                 style = loaded
             }
@@ -231,14 +255,22 @@ fun BifurkMap(
         style?.showRoute(route)
     }
 
+    fun reveal(position: LatLon) {
+        fun px(v: Dp) = with(density) { v.toPx() }
+        mapView.getMapAsync { map ->
+            map.keepVisible(position, RectF(px(32.dp), px(currentTopInset + 32.dp), mapView.width - px(32.dp), mapView.height - px(currentBottomInset + 32.dp)))
+        }
+    }
     LaunchedEffect(style, cursor) {
         style?.showCursor(cursor)
-        if (cursor != null) {
-            fun px(v: Dp) = with(density) { v.toPx() }
-            mapView.getMapAsync { map ->
-                map.keepVisible(cursor, RectF(px(32.dp), px(currentTopInset + 32.dp), mapView.width - px(32.dp), mapView.height - px(currentBottomInset + 32.dp)))
-            }
-        }
+        if (cursor != null) reveal(cursor)
+    }
+    LaunchedEffect(style, pois, selectedPoi) {
+        style?.showPois(pois, selectedPoi)
+    }
+    // La fiche ouverte ne doit pas cacher son point.
+    LaunchedEffect(pois, selectedPoi, bottomInset) {
+        selectedPoi?.let(pois::getOrNull)?.let { reveal(it.position) }
     }
 
     // Cadrage sur l'ensemble des tracés : il ne bouge pas quand on passe d'une variante à l'autre.
@@ -309,10 +341,11 @@ fun BifurkMap(
         // Commandes dans la partie visible, entre les deux panneaux. S'il manque de la place, il reste la
         // vue d'ensemble : le zoom se fait aussi à deux doigts.
         MapControls(
-            showZoom = mapHeight - topInset - bottomInset >= 176.dp,
+            showZoom = mapHeight - topInset - bottomInset >= if (poiToggle == null) 176.dp else 224.dp,
             onZoomIn = { zoom(1.0) },
             onZoomOut = { zoom(-1.0) },
             onOverview = if (frame.isNotEmpty()) ::overview else null,
+            poiToggle = poiToggle,
             modifier = Modifier.align(Alignment.TopEnd).padding(top = topInset + 8.dp, end = 12.dp),
         )
         mapScale(metersPerDp, maxWidthDp = 80f)?.let {

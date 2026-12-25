@@ -37,7 +37,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.bifurk.analysis.TrackPath
 import fr.bifurk.ui.map.BifurkMap
 import fr.bifurk.ui.map.MapMarker
+import fr.bifurk.ui.map.MapPoi
 import fr.bifurk.ui.map.OtherRoute
+import fr.bifurk.ui.map.PoiToggle
+import fr.bifurk.ui.poi.PoiCard
+import fr.bifurk.ui.poi.PoiConsentDialog
+import fr.bifurk.ui.poi.PoiIcons
+import fr.bifurk.ui.poi.PoiNotice
+import fr.bifurk.ui.poi.PoiViewModel
+import fr.bifurk.model.Place
 import fr.bifurk.ui.map.MarkerKind
 import fr.bifurk.ui.theme.BifurkTheme
 
@@ -49,8 +57,10 @@ fun PlanningScreen(
     onOpenTrips: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: PlanningViewModel = hiltViewModel(),
+    poiViewModel: PoiViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val poi by poiViewModel.state.collectAsStateWithLifecycle()
     val density = LocalDensity.current
     val colors = BifurkTheme.colors
     val safe = WindowInsets.safeDrawing.asPaddingValues()
@@ -75,6 +85,13 @@ fun PlanningScreen(
     val sheetShown = idle && state.route != RouteState.Idle
 
     BackHandler(enabled = idle && complete && open != OpenPanel.NONE) { open = OpenPanel.NONE }
+
+    val track = state.selectedRoute?.track
+    LaunchedEffect(track) { poiViewModel.setTrack(track) }
+    val pois = remember(poi.pois) { poi.pois.map { MapPoi(it.poi.position, PoiIcons.key(it.poi)) } }
+    val selectedPoi = poi.selected.takeIf { idle }
+    BackHandler(enabled = selectedPoi != null) { poiViewModel.closeCard() }
+    if (poi.asking) PoiConsentDialog(onAccept = poiViewModel::acceptDownload, onRefuse = poiViewModel::refuseDownload)
 
     BackHandler(enabled = state.editing != null) { viewModel.cancelEdit() }
     BackHandler(enabled = state.picking != null) { viewModel.cancelPicking() }
@@ -129,7 +146,15 @@ fun PlanningScreen(
             onRouteTap = viewModel::selectVariant,
             cursor = cursor,
             onSelectedRouteTap = viewModel::setCursor,
-            onEmptyTap = viewModel::clearCursor,
+            onEmptyTap = {
+                viewModel.clearCursor()
+                poiViewModel.closeCard()
+            },
+            pois = pois,
+            poiIcons = PoiIcons.all,
+            selectedPoi = selectedPoi?.let(poi.pois::indexOf),
+            onPoiTap = { if (idle) poiViewModel.select(it) },
+            poiToggle = if (idle && track != null) PoiToggle(poi.shown, poiViewModel::toggle) else null,
             topInset = if (idle && open == OpenPanel.STOPS) panelBottom else safe.calculateTopPadding(),
             bottomInset = if (sheetShown) sheetHeight else safe.calculateBottomPadding(),
             // Cadrage sur l'écran, panneaux réduits : ouvrir un panneau ne rétrécit pas le trajet.
@@ -158,6 +183,30 @@ fun PlanningScreen(
             .padding(horizontal = 12.dp, vertical = 8.dp)
         if (state.picking != null) Reticle(Modifier.align(Alignment.Center))
         if (idle) {
+            PoiNotice(
+                state = poi,
+                onRetry = poiViewModel::retry,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(start = 12.dp, end = 12.dp, bottom = (if (sheetShown) sheetHeight else safe.calculateBottomPadding()) + 44.dp),
+            )
+        }
+        if (selectedPoi != null) {
+            PoiCard(
+                item = selectedPoi,
+                canAdd = state.stops.canAdd,
+                onAdd = {
+                    viewModel.addNearRoute(Place(selectedPoi.poi.title, "", selectedPoi.poi.position))
+                    poiViewModel.closeCard()
+                },
+                onClose = poiViewModel::closeCard,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                    .heightIn(max = maxSheetHeight)
+                    .onSizeChanged { sheetHeight = with(density) { it.height.toDp() } },
+            )
+        } else if (idle) {
             ResultSheet(
                 route = state.route,
                 places = state.stops.items.mapNotNull { it.place?.title },

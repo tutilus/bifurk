@@ -33,6 +33,11 @@ android {
         buildConfigField("String", "MAP_STYLE_URL", "\"https://tiles.openfreemap.org/styles/liberty\"")
         // Géocodage : instance publique de Photon (komoot), usage modéré. Modifiable ici.
         buildConfigField("String", "PHOTON_URL", "\"https://photon.komoot.io\"")
+        // Points d'intérêt de France, publiés chaque semaine par .github/workflows/poi.yml (voir poi/README.md).
+        // -Pbifurk.poiUrl=http://10.0.2.2:8123/poi-france.tsv.gz pour essayer un fichier local sur l'émulateur.
+        val poiUrl = (findProperty("bifurk.poiUrl") as String?)
+            ?: "https://github.com/tutilus/bifurk/releases/download/points-interet/poi-france.tsv.gz"
+        buildConfigField("String", "POI_URL", "\"$poiUrl\"")
     }
 
     signingConfigs {
@@ -79,11 +84,15 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
-// Profils de routage : source unique dans profiles/, copiée dans les assets sous « profiles/ ».
+// Profils de routage et catégories de points d'intérêt : sources uniques dans profiles/ et poi/, copiées dans les assets.
 val syncProfiles by tasks.registering(Sync::class) {
     from(rootProject.layout.projectDirectory.dir("profiles")) {
         include("*.json", "*.brf", "LICENSE-brouter.txt")
         into("profiles")
+    }
+    from(rootProject.layout.projectDirectory.dir("poi")) {
+        include("categories.json")
+        into("poi")
     }
     into(layout.buildDirectory.dir("generated/bifurk-assets"))
 }
@@ -92,6 +101,7 @@ tasks.named("preBuild") { dependsOn(syncProfiles) }
 // Les tests lisent aussi ces fichiers directement.
 tasks.withType<Test>().configureEach {
     inputs.dir(rootProject.layout.projectDirectory.dir("profiles")).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file(rootProject.layout.projectDirectory.file("poi/categories.json")).withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 kotlin {

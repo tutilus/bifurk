@@ -68,6 +68,13 @@ tasks:
     cmds:
       - ./gradlew clean
 
+  # --- Points d'intérêt
+
+  poi:build:
+    desc: Extrait d'OpenStreetMap les points d'intérêt de France
+    cmds:
+      - python3 poi/build.py build/poi-france.tsv.gz
+
   # --- Serveur de routage local
 
   server:segments:

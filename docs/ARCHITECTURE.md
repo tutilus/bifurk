@@ -349,6 +349,12 @@ avec le profil « court ». Le résultat est approximatif (voir les limites).
     chiffres, coloration en icônes (`RouteColoring`), profil et légende de la variante sélectionnée.
   - Les autres tracés restent en gris, à toucher pour les choisir. Le cadrage porte sur l'ensemble des
     tracés et sur l'écran, panneaux réduits : ouvrir un panneau ne rétrécit pas le trajet.
+- **Points d'intérêt** (jalon 8) : `poi/build.py` produit un fichier pour toute la France, que `FilePoiStore` télécharge
+  (`BuildConfig.POI_URL`) et relit au fil de l'eau à chaque recherche, sans le garder en mémoire.
+  - `Corridor` range les segments du tracé dans une grille et donne, pour un point proche, sa distance au tracé et au départ.
+  - `PoiViewModel`, à part de `PlanningViewModel`, suit la variante sélectionnée, l'accord, les catégories et la distance.
+  - `PoiLayers` laisse MapLibre regrouper les points jusqu'au zoom 13. Les couleurs restent neutres : seule l'icône
+    distingue les catégories, pour ne pas concurrencer les tracés.
 - **Commandes de la carte** (`MapControls`) : zoom, vue d'ensemble (qui remet le nord en haut) et barre
   d'échelle, dans la partie visible entre les panneaux ; gestes habituels à deux doigts.
 
@@ -376,7 +382,7 @@ Export : `ComputedRoute` → `GpxWriter` → `ACTION_CREATE_DOCUMENT` (SAF) ou p
 
 | Permission | Usage |
 |---|---|
-| `INTERNET` | Tuiles, segments, géocodage (chacun avec un consentement à part, révocable dans les réglages) |
+| `INTERNET` | Tuiles, segments, géocodage, points d'intérêt (chacun avec un consentement à part, révocable dans les réglages) |
 | `ACCESS_FINE_LOCATION` / `COARSE` | Position actuelle, enregistrement |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION` | Service d'enregistrement (API 34+) |
 | `POST_NOTIFICATIONS` | Notification de l'enregistrement en cours (API 33+) |

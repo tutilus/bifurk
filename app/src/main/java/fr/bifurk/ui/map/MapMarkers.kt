@@ -53,6 +53,9 @@ private const val ROUTE_LINE = "bifurk-route-line"
 private const val CURSOR = "bifurk-cursor"
 private const val LINKS = "bifurk-links"
 
+/** Première couche au-dessus des points d'intérêt. */
+internal const val ABOVE_POIS = LINKS
+
 /**
  * Ajoute au style les autres variantes (gris, plus fines), puis par-dessus le tracé sélectionné
  * (liseré puis trait, couleurs de la charte).

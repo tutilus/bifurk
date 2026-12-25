@@ -106,6 +106,20 @@ serveur de routage, comme point du trajet.
   injoignable, un calcul plus ancien est repris, avec sa date.
 - Tout reste sur le téléphone, hors des sauvegardes Android : désinstaller l'application efface les trajets.
 
+## Points d'intérêt
+
+- Bouton à l'épingle, à droite de la carte : affiche ou masque les points d'eau, restaurants, boulangeries et cafés
+  autour de la variante sélectionnée.
+- De loin, ils sont regroupés en zones avec leur nombre ; toucher une zone zoome dessus.
+- Toucher un point ouvre sa fiche : distance depuis le départ, distance au tracé (à vol d'oiseau), horaires s'ils sont
+  connus, et « Ajouter comme étape ».
+- Une goutte signale de l'eau potable ; un robinet, un point d'eau dont la potabilité n'est pas indiquée.
+- Réglages : catégories affichées et distance autour du trajet (1 000 m par défaut).
+- La première fois, l'application demande votre accord pour télécharger le fichier de toute la France (environ 2,5 Mo),
+  qui sert ensuite hors ligne et se met à jour au plus une fois par semaine. Le trajet n'est jamais envoyé.
+
+Données et publication : [`poi/`](poi/README.md).
+
 ## Lire le profil altimétrique
 
 - Le profil est dans le détail de la variante sélectionnée : toucher le bandeau du résultat, ou le glisser vers le haut.
@@ -132,6 +146,8 @@ serveur de routage, comme point du trajet.
   dizaines de mètres, surtout en ville et près des ponts.
 - La classification dépend des tags OSM et du trafic estimé par BRouter, qui n'est pas mesuré sur place.
 
+- Les points d'intérêt valent ce que vaut OpenStreetMap : certains manquent ou ont fermé, et deux tiers des restaurants
+  n'ont pas d'horaires. Sans fond de carte, les zones n'affichent pas leur nombre.
 - La recherche d'adresse utilise l'instance publique de Photon (photon.komoot.io), prévue pour un
   usage modéré. Pour un usage régulier, il faudra l'auto-héberger et changer `PHOTON_URL` dans
   `app/build.gradle.kts`.

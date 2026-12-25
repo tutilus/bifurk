@@ -10,7 +10,11 @@ import fr.bifurk.data.routing.RoutingEngine
 import fr.bifurk.data.routing.RoutingException
 import fr.bifurk.data.settings.ConsentStore
 import fr.bifurk.data.settings.NetworkConsents
+import fr.bifurk.data.poi.PoiStore
+import fr.bifurk.data.settings.PoiPreferences
+import fr.bifurk.data.settings.PoiPreferencesStore
 import fr.bifurk.data.settings.RoutingServer
+import fr.bifurk.model.PoiCategory
 import fr.bifurk.data.settings.RoutingServerStore
 import fr.bifurk.data.settings.ServerUrlCheck
 import fr.bifurk.data.settings.checkServerUrl
@@ -41,6 +45,11 @@ data class SettingsUiState(
     /** Les champs diffèrent de ce qui est enregistré. */
     val dirty: Boolean = false,
     val test: ServerTest = ServerTest.Idle,
+    val poiCategories: List<PoiCategory> = emptyList(),
+    val poiHidden: Set<String> = emptySet(),
+    /** Distance autour du trajet, telle que saisie. */
+    val poiRadius: String = "",
+    val poiRadiusError: String? = null,
 )
 
 @HiltViewModel
@@ -48,9 +57,11 @@ class SettingsViewModel @Inject constructor(
     private val consentStore: ConsentStore,
     private val serverStore: RoutingServerStore,
     @DirectEngine private val engine: RoutingEngine,
+    private val poiPreferences: PoiPreferencesStore,
+    poiStore: PoiStore,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(SettingsUiState())
+    private val _state = MutableStateFlow(SettingsUiState(poiCategories = poiStore.categories))
     val state: StateFlow<SettingsUiState> = _state.asStateFlow()
     private var testJob: Job? = null
 
@@ -60,8 +71,28 @@ class SettingsViewModel @Inject constructor(
             _state.update { it.copy(url = server.url.ifBlank { suggestedUrl() }, apiKey = server.apiKey) }
         }
         viewModelScope.launch {
+            val radius = poiPreferences.poiPreferences.first().radiusM
+            _state.update { it.copy(poiRadius = radius.toString()) }
+            poiPreferences.poiPreferences.collect { p -> _state.update { it.copy(poiHidden = p.hidden) } }
+        }
+        viewModelScope.launch {
             consentStore.consents.collect { c -> _state.update { it.copy(consents = c) } }
         }
+    }
+
+    fun setPoiCategory(id: String, visible: Boolean) {
+        viewModelScope.launch {
+            poiPreferences.updatePoiPreferences { it.copy(hidden = if (visible) it.hidden - id else it.hidden + id) }
+        }
+    }
+
+    /** Enregistrée dès qu'elle est valable. */
+    fun onPoiRadiusChange(text: String) {
+        val range = PoiPreferences.RADIUS_RANGE
+        val radius = text.trim().toIntOrNull()?.takeIf { it in range }
+        val error = if (radius == null) "Saisissez une distance de ${range.first} à ${range.last} m." else null
+        _state.update { it.copy(poiRadius = text, poiRadiusError = error) }
+        if (radius != null) viewModelScope.launch { poiPreferences.updatePoiPreferences { it.copy(radiusM = radius) } }
     }
 
     fun setConsents(consents: NetworkConsents) {

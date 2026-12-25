@@ -17,7 +17,7 @@ d'API peut l'utiliser (voir ARCHITECTURE §4, « Accès au serveur »).
 
 ## Sujets à discuter (relevés le 2026-12-24, après l'essai de la 0.2.0 sur téléphone)
 À préciser ensemble avant d'en faire des tâches :
-1. **POI** : points d'eau et restaurants d'abord, sur la carte et jusque dans Bryton Active (jalon 8).
+1. **POI** : sur la carte, fait (jalon 8) ; jusque dans Bryton Active, à discuter (8.6).
 2. **Création d'un voyage** : sections, durées, distances, arrêts (jalon 10).
 3. **Tirer un point du tracé** sur la carte : décidé, voir 2.7.
 4. **Catalogue des voyages** : suite de l'échange (jalon 10).
@@ -100,16 +100,13 @@ d'API peut l'utiliser (voir ARCHITECTURE §4, « Accès au serveur »).
 > Tenir compte des équipements utiles au voyage à vélo : points d'eau, campings, abris, toilettes,
 > réparation vélo, hébergements, commerces… pour les afficher, alerter et choisir son trajet.
 
-- 8.1 **Catalogue** `poi-categories.json` : catégorie → tags OSM (`amenity=drinking_water`,
-  `amenity=water_point`, `tourism=camp_site`, `amenity=shelter`, `amenity=toilets`,
-  `amenity=bicycle_repair_station`, `shop=bicycle`, `tourism=hostel|guest_house|alpine_hut`…),
-  icône, couleur, catégories actives par défaut. Modifiable sans toucher au code.
-- 8.2 **Données** : extraction hebdomadaire des POI de France sur le serveur (osmium sur l'extrait
-  Geofabrik, même cron que les segments), et requête « POI dans un couloir de N m autour d'un
-  tracé » derrière la même clé d'API. Hors-ligne : petit pack de POI par région, téléchargé avec
-  les segments. Overpass public seulement en secours, avec consentement.
-- 8.3 **Affichage** : POI du couloir sur la carte (filtrables par catégorie) et liste au fil du
-  trajet, avec leur distance depuis le départ et leur repère sur le profil altimétrique.
+- 8.1 ✅ **Catalogue** `poi/categories.json` : catégorie → tags OSM. D'abord l'eau, les restaurants, les boulangeries et les
+  cafés ; à compléter (campings, abris, toilettes, réparation, hébergements).
+- 8.2 ✅ **Données** : un seul fichier pour la France (2,3 Mo, 177 000 points), extrait d'Overpass chaque semaine par GitHub
+  Actions et joint à la version `points-interet`. L'application le télécharge avec un consentement à part et cherche
+  elle-même autour du trajet : ni service sur le VPS, ni trajet envoyé, et tout marche hors ligne.
+- 8.3 ✅ **Affichage** : points autour de la variante sélectionnée, regroupés de loin, fiche et « Ajouter comme étape ».
+  - Reste : liste au fil du trajet et repères sur le profil altimétrique.
 - 8.4 **Alertes** sur la fiche de variante : « aucun point d'eau sur 32 km entre le km 18 et le
   km 50 », « pas de camping à moins de 5 km de l'arrivée ». Seuils réglables.
 - 8.5 **Dans la recherche** : ajouter un POI comme étape (« camping le plus proche de
@@ -126,9 +123,10 @@ d'API peut l'utiliser (voir ARCHITECTURE §4, « Accès au serveur »).
   - Un bouton pour les afficher ou les masquer.
   - Toucher un POI ouvre une petite fiche (nom, distance depuis le départ, détour) avec « Ajouter comme étape ».
   - D'abord les **points d'eau** et les **restaurants** (`amenity=restaurant`, à ajouter au catalogue 8.1).
-- À trancher : cafés, boulangeries et commerces, horaires d'ouverture, fiabilité des points d'eau dans OSM.
-- Point à vérifier : quels tags de nœuds BRouter garde dans ses segments (`lookups.dat`). Les POI
-  n'y sont a priori pas, d'où la source séparée.
+- **Décidé le 2026-12-25** :
+  - Boulangeries et cafés dès la première version ; publication par GitHub plutôt que sur le VPS.
+  - Horaires affichés tels qu'OSM les donne, sans filtre « ouvert maintenant » : ils manquent pour deux tiers des restaurants.
+  - Robinets sans potabilité indiquée (environ 1 800) : affichés avec une autre icône et une mention.
 
 ## Jalon 9 : exclure des types de voie (demandé le 2026-12-22, à préciser)
 > Décocher les types de voie dont on ne veut pas (faible circulation, autres voies, hors chaussée, pavés,

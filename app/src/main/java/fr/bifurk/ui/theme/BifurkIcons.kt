@@ -51,6 +51,12 @@ object BifurkIcons {
     val Slope = icon("slope", "M3 19l6-11l4 6l2-3l6 8z")
     val MyLocation = icon("my-location", "M12 6a6 6 0 1 0 0 12a6 6 0 1 0 0-12z", "M12 2v4", "M12 18v4", "M2 12h4", "M18 12h4")
     val Pin = icon("pin", "M12 21c-4-4.5-6-7.5-6-11a6 6 0 0 1 12 0c0 3.500-2 6.500-6 11z", "M12 9.500v1")
+    /** Points d'intérêt. */
+    val Drop = icon("drop", "M12 3.500c-3.500 4.500-5.500 7.200-5.500 10.200a5.500 5.500 0 0 0 11 0c0-3-2-5.700-5.500-10.200z")
+    val Tap = icon("tap", "M4 6v7", "M4 9.500h10a4 4 0 0 1 4 4v1.500", "M10 9.500V5", "M7 5h6", "M18 19v1")
+    val Cutlery = icon("cutlery", "M8 4v16", "M5 4v4a3 3 0 0 0 6 0V4", "M17 20V4c-2 1-3 3.500-3 6.500V13h3")
+    val Bread = icon("bread", "M6 19h12v-7a3.500 3.500 0 0 0 0-7H6a3.500 3.500 0 0 0 0 7z")
+    val Cup = icon("cup", "M5 9h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z", "M16 10h1.500a2.500 2.500 0 0 1 0 5H16", "M9 3v3", "M12.500 3v3")
     val Bike = icon("bike", "M6 13a3.500 3.500 0 1 0 0 7a3.500 3.500 0 1 0 0-7z", "M18 13a3.500 3.500 0 1 0 0 7a3.500 3.500 0 1 0 0-7z", "M6 16.500l3.500-7.500h6l2.500 7.500", "M9.500 9l3 7.500l3-7.500", "M8 6.500h3", "M15.500 9l-1-3.500h2.500")
     /** Export : flèche qui sort d'un bac. */
     val Export = icon("export", "M12 15V4", "M8 8l4-4 4 4", "M5 13v6h14v-6")
