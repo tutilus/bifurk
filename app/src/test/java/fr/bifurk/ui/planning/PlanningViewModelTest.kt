@@ -484,6 +484,28 @@ class PlanningViewModelTest {
     }
 
     @Test
+    fun `un point d'intérêt devient une étape là où le trajet passe devant`() = scope.runTest {
+        val vm = viewModel()
+        vm.choose(gare, cloud)
+        advanceUntilIdle()
+        fun near(share: Double) = Place(
+            "Point $share", "",
+            LatLon(
+                gare.position.lat + (cloud.position.lat - gare.position.lat) * share + 0.001,
+                gare.position.lon + (cloud.position.lon - gare.position.lon) * share,
+            ),
+        )
+        vm.addNearRoute(near(0.7))
+        advanceUntilIdle()
+        vm.addNearRoute(near(0.3))
+        advanceUntilIdle()
+        assertEquals(
+            listOf(gare.title, "Point 0.3", "Point 0.7", cloud.title),
+            vm.state.value.stops.items.map { it.place?.title },
+        )
+    }
+
+    @Test
     fun `tirer le tracé ajoute une étape à sa place, que l'on peut retirer`() = scope.runTest {
         val vm = viewModel()
         advanceUntilIdle()

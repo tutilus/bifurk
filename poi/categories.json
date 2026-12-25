@@ -1,0 +1,36 @@
+[
+  {
+    "id": "water",
+    "label": "Points d'eau",
+    "name": "Point d'eau",
+    "osm": [
+      { "tags": "amenity=drinking_water" },
+      { "tags": "amenity=water_point" },
+      { "tags": "amenity=fountain,drinking_water=yes" },
+      { "tags": "man_made=water_tap", "uncertain_unless": "drinking_water=yes" }
+    ],
+    "exclude": ["drinking_water=no", "drinking_water=conditional"],
+    "min_count": 20000
+  },
+  {
+    "id": "restaurant",
+    "label": "Restaurants",
+    "name": "Restaurant",
+    "osm": [{ "tags": "amenity=restaurant" }],
+    "min_count": 70000
+  },
+  {
+    "id": "bakery",
+    "label": "Boulangeries",
+    "name": "Boulangerie",
+    "osm": [{ "tags": "shop=bakery" }],
+    "min_count": 20000
+  },
+  {
+    "id": "cafe",
+    "label": "Cafés",
+    "name": "Café",
+    "osm": [{ "tags": "amenity=cafe" }],
+    "min_count": 12000
+  }
+]

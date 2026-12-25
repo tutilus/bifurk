@@ -33,4 +33,7 @@ abstract class SettingsBindings {
 
     @Binds
     abstract fun bindRoutingServerStore(repository: SettingsRepository): RoutingServerStore
+
+    @Binds
+    abstract fun bindPoiPreferencesStore(repository: SettingsRepository): PoiPreferencesStore
 }

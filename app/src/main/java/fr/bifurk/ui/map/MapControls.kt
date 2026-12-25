@@ -40,17 +40,21 @@ internal fun mapScale(metersPerDp: Double, maxWidthDp: Float): MapScale? {
     return MapScale(meters.toInt(), (meters / metersPerDp).toFloat())
 }
 
-/** Zoom avant, zoom arrière et, s'il y a un trajet, retour à la vue d'ensemble. */
+/** Bouton des points d'intérêt ; [shown] : ils sont affichés. */
+data class PoiToggle(val shown: Boolean, val onClick: () -> Unit)
+
+/** Zoom avant, zoom arrière et, s'il y a un trajet, retour à la vue d'ensemble et points d'intérêt. */
 @Composable
 internal fun MapControls(
     showZoom: Boolean,
     onZoomIn: () -> Unit,
     onZoomOut: () -> Unit,
     onOverview: (() -> Unit)?,
+    poiToggle: PoiToggle?,
     modifier: Modifier = Modifier,
 ) {
     val c = BifurkTheme.colors
-    if (!showZoom && onOverview == null) return
+    if (!showZoom && onOverview == null && poiToggle == null) return
     Column(
         modifier
             .width(48.dp)
@@ -66,12 +70,21 @@ internal fun MapControls(
             if (showZoom) HorizontalDivider(color = c.line)
             ControlButton(BifurkIcons.Overview, "Voir tout le trajet", onOverview)
         }
+        if (poiToggle != null) {
+            if (showZoom || onOverview != null) HorizontalDivider(color = c.line)
+            ControlButton(
+                BifurkIcons.Pin,
+                if (poiToggle.shown) "Masquer les points d'intérêt" else "Afficher les points d'intérêt",
+                poiToggle.onClick,
+                Modifier.padding(3.dp).background(if (poiToggle.shown) c.sapinSoft else c.surfaceRaised, MaterialTheme.shapes.medium),
+            )
+        }
     }
 }
 
 @Composable
-private fun ControlButton(icon: ImageVector, label: String, onClick: () -> Unit) {
-    IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
+private fun ControlButton(icon: ImageVector, label: String, onClick: () -> Unit, highlight: Modifier = Modifier) {
+    IconButton(onClick = onClick, modifier = Modifier.size(48.dp).then(highlight)) {
         Icon(icon, contentDescription = label, tint = BifurkTheme.colors.ink)
     }
 }

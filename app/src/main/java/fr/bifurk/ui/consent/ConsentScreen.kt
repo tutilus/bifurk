@@ -34,6 +34,7 @@ fun ConsentScreen(
     var tiles by rememberSaveable { mutableStateOf(initial.mapTiles) }
     var geocoding by rememberSaveable { mutableStateOf(initial.geocoding) }
     var routing by rememberSaveable { mutableStateOf(initial.routing) }
+    var poi by rememberSaveable { mutableStateOf(initial.poi) }
 
     Column(
         modifier
@@ -44,7 +45,7 @@ fun ConsentScreen(
     ) {
         Text("Bienvenue dans Bifurk", style = MaterialTheme.typography.headlineSmall)
         Text(
-            "Bifurk n'envoie aucune donnée sans votre accord. Trois fonctions utilisent internet ; " +
+            "Bifurk n'envoie aucune donnée sans votre accord. Quatre fonctions utilisent internet ; " +
                 "activez celles que vous acceptez. Vous pourrez changer d'avis dans les réglages.",
         )
         ConsentItem(
@@ -66,9 +67,16 @@ fun ConsentScreen(
             checked = routing,
             onChange = { routing = it },
         )
+        ConsentItem(
+            title = "Points d'intérêt",
+            text = "Télécharge depuis GitHub les points d'eau, restaurants, boulangeries et cafés de France, au plus une " +
+                "fois par semaine. Votre trajet n'est pas envoyé.",
+            checked = poi,
+            onChange = { poi = it },
+        )
         Spacer(Modifier.height(8.dp))
         Button(
-            onClick = { onValidate(NetworkConsents(tiles, geocoding, routing, answered = true)) },
+            onClick = { onValidate(NetworkConsents(tiles, geocoding, routing, poi, answered = true)) },
             modifier = Modifier.fillMaxWidth(),
         ) { Text("Continuer") }
     }

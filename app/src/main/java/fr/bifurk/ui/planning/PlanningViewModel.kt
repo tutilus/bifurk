@@ -490,6 +490,12 @@ class PlanningViewModel @Inject constructor(
         }
     }
 
+    /** Ajoute [place], proche du tracé sélectionné, là où le trajet passe devant. */
+    fun addNearRoute(place: Place) {
+        val next = stopAfter(place.position) ?: return
+        _state.update { it.copy(stops = it.stops.insertBefore(next, place)) }
+    }
+
     /** Marqueur déposé ailleurs sur la carte. */
     fun moveMarker(id: Long, position: LatLon) = _state.update { it.copy(stops = it.stops.set(id, mapPlace(position))) }
 
