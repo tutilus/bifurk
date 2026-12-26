@@ -9,6 +9,9 @@ data class Trip(
     val bikeId: String,
     /** Chiffres de la variante choisie ; `null` si aucun calcul n'avait abouti. */
     val summary: TripSummary?,
+    /** Voyage auquel il appartient, et sa place dedans ; `null` pour un trajet régulier. */
+    val journeyId: Long? = null,
+    val journeyRank: Int = 0,
 )
 
 /** Rappel affiché dans la liste des trajets. */

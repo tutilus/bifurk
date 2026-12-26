@@ -1,8 +1,10 @@
 package fr.bifurk.data.db
 
 import android.app.Application
+import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import fr.bifurk.data.routing.RoomRouteCache
+import fr.bifurk.data.trips.RoomJourneyStore
 import fr.bifurk.data.trips.RoomTripStore
 import fr.bifurk.model.LatLon
 import fr.bifurk.model.Place
@@ -13,6 +15,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -22,6 +28,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import java.io.File
+import java.util.UUID
 
 // Application ordinaire : celle de Bifurk charge MapLibre, dont le code natif n'existe pas ici.
 @RunWith(RobolectricTestRunner::class)
@@ -29,6 +37,7 @@ import org.robolectric.annotation.Config
 class BifurkDatabaseTest {
     private val db = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), BifurkDatabase::class.java).build()
     private val store = RoomTripStore(db.trips())
+    private val journeys = RoomJourneyStore(db.journeys(), store)
     private val places = listOf("Gare", "Pont", "Parc", "Quai").mapIndexed { i, t -> Place(t, "détail", LatLon(48.0 + i, 2.0)) }
 
     @After
@@ -70,6 +79,82 @@ class BifurkDatabaseTest {
             db.query("SELECT COUNT(*) FROM waypoint", null).use { it.moveToFirst(); it.getInt(0) }
         }
         assertEquals(places.size, left)
+    }
+
+    private suspend fun journeyTrips() = journeys.journeys.first().associate { j -> j.name to j.trips.map { it.name } }
+
+    @Test
+    fun `un trajet n'est que dans un voyage, à la place choisie`() = runTest {
+        val (a, b, c) = listOf("A", "B", "C").map { store.create(it, places, "VAE", null) }
+        val loire = journeys.create("Loire")
+        val alps = journeys.create("Alpes")
+        listOf(a, b, c).forEach { journeys.assign(it, loire) }
+        journeys.move(c, -1)
+        journeys.move(a, -1)
+        journeys.assign(a, loire)
+        assertEquals(listOf("A", "C", "B"), journeyTrips()["Loire"])
+        journeys.move(a, 5)
+        assertEquals(listOf("C", "B", "A"), journeyTrips()["Loire"])
+        journeys.assign(b, alps)
+        store.delete(c)
+        store.replace(b, places.take(2), "VILLE", null)
+        assertEquals(mapOf("Alpes" to listOf("B"), "Loire" to listOf("A")), journeyTrips())
+        journeys.assign(a, null)
+        journeys.move(a, 1)
+        assertNull(store.trips.first().single { it.id == a }.journeyId)
+    }
+
+    @Test
+    fun `supprimer un voyage garde ou non ses trajets`() = runTest {
+        val (a, b, c) = listOf("A", "B", "C").map { store.create(it, places, "VAE", null) }
+        val kept = journeys.create("Gardé")
+        val gone = journeys.create("Effacé")
+        journeys.assign(a, kept)
+        journeys.assign(b, gone)
+        journeys.rename(kept, "Loire")
+        journeys.setArchived(kept, true)
+        assertEquals("Loire" to true, journeys.journeys.first().single { it.id == kept }.let { it.name to it.archived })
+        journeys.delete(kept, withTrips = false)
+        assertEquals(setOf(a, b, c), store.trips.first().map { it.id }.toSet())
+        assertNull(store.trips.first().single { it.id == a }.journeyId)
+        journeys.delete(gone, withTrips = true)
+        assertEquals(setOf(a, c), store.trips.first().map { it.id }.toSet())
+        assertTrue(journeys.journeys.first().isEmpty())
+    }
+
+    @Test
+    fun `la version 1 de la base garde ses trajets`() = runTest {
+        val app = RuntimeEnvironment.getApplication()
+        val schema = Json.parseToJsonElement(File("schemas/fr.bifurk.data.db.BifurkDatabase/1.json").readText()).jsonObject["database"]!!.jsonObject
+        val file = app.getDatabasePath("v1.db").also { it.parentFile!!.mkdirs() }
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { old ->
+            schema["entities"]!!.jsonArray.map { it.jsonObject }.forEach { e ->
+                old.execSQL(e["createSql"]!!.jsonPrimitive.content.replace("\${TABLE_NAME}", e["tableName"]!!.jsonPrimitive.content))
+            }
+            schema["setupQueries"]!!.jsonArray.forEach { old.execSQL(it.jsonPrimitive.content) }
+            for (id in 1..2) {
+                old.execSQL("INSERT INTO trip VALUES ($id, 'Trajet $id', 'VAE', 10, 2$id, 'SAFE', 8300, 1560, NULL)")
+                old.execSQL("INSERT INTO waypoint VALUES ($id, 0, 'Gare', '', 48.0, 2.0), ($id, 1, 'Quai', '', 49.0, 2.0)")
+            }
+            old.version = 1
+        }
+        // Room compare le schéma obtenu à celui attendu, et refuse d'ouvrir la base s'il diffère.
+        val migrated = Room.databaseBuilder(app, BifurkDatabase::class.java, "v1.db").addMigrations(MIGRATION_1_2).build()
+        try {
+            val trips = RoomTripStore(migrated.trips())
+            val found = trips.trips.first()
+            assertEquals(listOf("Trajet 2", "Trajet 1"), found.map { it.name })
+            assertEquals(listOf("Gare", "Quai"), found.first().places.map { it.title })
+            assertEquals(TripSummary("SAFE", 8300, 1560, null), found.first().summary)
+            val uids = migrated.trips().all().first().map { it.trip.uid }
+            assertEquals(2, uids.toSet().size)
+            uids.forEach { assertEquals(it, UUID.fromString(it).toString()) }
+            val moved = RoomJourneyStore(migrated.journeys(), trips)
+            moved.assign(1, moved.create("Loire"))
+            assertEquals(listOf("Trajet 1"), moved.journeys.first().single().trips.map { it.name })
+        } finally {
+            migrated.close()
+        }
     }
 
     @Test
