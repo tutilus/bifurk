@@ -110,6 +110,8 @@ serveur de routage, comme point du trajet.
 - De loin, ils sont regroupés en zones avec leur nombre ; toucher une zone zoome dessus.
 - Toucher un point ouvre sa fiche : distance depuis le départ, distance au tracé (à vol d'oiseau), horaires s'ils sont
   connus, et « Ajouter comme étape ».
+- « Points d'intérêt au fil du trajet », dans le détail, les liste dans l'ordre ; en toucher un le montre sur la carte. Les
+  traits sous le profil altimétrique indiquent où ils se trouvent.
 - Une goutte signale de l'eau potable ; un robinet, un point d'eau dont la potabilité n'est pas indiquée.
 - Réglages : catégories affichées et distance autour du trajet (500 m par défaut).
 - **Alerte sur l'eau** : le résultat signale les portions de 30 km ou plus sans eau potable (seuil réglable, 0 pour ne
@@ -135,6 +137,8 @@ Données et publication : [`poi/`](poi/README.md).
   choix, ou partager avec une autre application.
 - « Trace » par défaut ; « Itinéraire » si le compteur ne lit pas la trace. Le départ, les étapes et l'arrivée sont
   ajoutés comme points de repère, sauf si vous décochez la case.
+- « Ajouter les points d'intérêt affichés » exporte aussi, comme points de repère, ceux que montre la carte : réglez les
+  catégories et la distance pour en limiter le nombre. Bryton Active les montre dans son menu POI.
 - Au-delà de 2 000 points, l'export propose d'alléger le tracé.
 - Les fichiers suivent le schéma GPX 1.1. L'import dans Bryton Active fonctionne ; la lecture sur le
   compteur S800 n'est pas garantie.

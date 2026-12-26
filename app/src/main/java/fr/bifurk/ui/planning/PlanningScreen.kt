@@ -43,6 +43,7 @@ import fr.bifurk.ui.map.PoiToggle
 import fr.bifurk.ui.poi.PoiCard
 import fr.bifurk.ui.poi.PoiConsentDialog
 import fr.bifurk.ui.poi.PoiIcons
+import fr.bifurk.ui.poi.PoiListDialog
 import fr.bifurk.ui.poi.PoiNotice
 import fr.bifurk.ui.poi.PoiViewModel
 import fr.bifurk.model.Place
@@ -91,6 +92,17 @@ fun PlanningScreen(
     val pois = remember(poi.pois) { poi.pois.map { MapPoi(it.poi.position, PoiIcons.key(it.poi)) } }
     val selectedPoi = poi.selected.takeIf { idle }
     BackHandler(enabled = selectedPoi != null) { poiViewModel.closeCard() }
+    var listing by rememberSaveable { mutableStateOf(false) }
+    if (listing && poi.pois.isNotEmpty()) {
+        PoiListDialog(
+            pois = poi.pois,
+            onSelect = {
+                listing = false
+                poiViewModel.select(it)
+            },
+            onClose = { listing = false },
+        )
+    }
     if (poi.asking) PoiConsentDialog(onAccept = poiViewModel::acceptDownload, onRefuse = poiViewModel::refuseDownload)
 
     BackHandler(enabled = state.editing != null) { viewModel.cancelEdit() }
@@ -126,6 +138,7 @@ fun PlanningScreen(
         ExportDialog(
             name = exportName,
             pointCount = exported.track.points.size,
+            pois = poi.pois.map { it.poi },
             export = state.export,
             onSave = viewModel::saveGpx,
             onShare = viewModel::shareGpx,
@@ -219,6 +232,8 @@ fun PlanningScreen(
                 sections = sections,
                 water = poi.water,
                 noCampsiteKm = poi.noCampsiteKm,
+                pois = poi.pois,
+                onListPois = { listing = true },
                 cursorM = state.cursorM,
                 onCursor = viewModel::setCursor,
                 onEnableRouting = viewModel::enableRouting,

@@ -4,6 +4,8 @@ import fr.bifurk.data.net.NetworkModule
 import fr.bifurk.data.routing.BRouterGeoJson
 import fr.bifurk.model.LatLon
 import fr.bifurk.model.Place
+import fr.bifurk.model.Poi
+import fr.bifurk.model.PoiCategory
 import fr.bifurk.model.TrackPoint
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -74,6 +76,26 @@ class GpxWriterTest {
         val doc = parse(GpxWriter.write("Trajet", points, places, GpxOptions(GpxFormat.ROUTE, stops = false), time))
         assertEquals(3, doc.all("rtept").size)
         assertEquals(0, doc.all("trk").size + doc.all("wpt").size)
+    }
+
+    @Test
+    fun `les points d'intérêt suivent les étapes, avec leur catégorie`() {
+        val water = PoiCategory("water", "Points d'eau", "Point d'eau")
+        val pois = listOf(
+            Poi(water, LatLon(48.85, 2.31), uncertain = true),
+            Poi(PoiCategory("cafe", "Cafés", "Café"), LatLon(48.85, 2.29), "Chez <Zoé>", "Mo-Fr 08:00-18:00"),
+        )
+        for (format in GpxFormat.entries) for (stops in listOf(true, false)) {
+            val gpx = GpxWriter.write("Trajet", points, places, GpxOptions(format, stops), time, pois)
+            validate(gpx)
+            val found = parse(gpx).all("wpt").takeLast(2).map { w ->
+                listOf("name", "desc", "type").map { w.getElementsByTagName(it).item(0).textContent }
+            }
+            assertEquals(
+                listOf(listOf("Point d'eau", "Potabilité non indiquée", "Point d'eau"), listOf("Chez <Zoé>", "Mo-Fr 08:00-18:00", "Café")),
+                found,
+            )
+        }
     }
 
     @Test

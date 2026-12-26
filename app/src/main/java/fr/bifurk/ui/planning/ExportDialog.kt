@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import fr.bifurk.gpx.GpxFormat
 import fr.bifurk.gpx.GpxOptions
 import fr.bifurk.gpx.gpxFileName
+import fr.bifurk.model.Poi
 import fr.bifurk.ui.theme.BifurkTheme
 import fr.bifurk.ui.theme.BifurkType
 
@@ -49,9 +50,10 @@ internal const val LIGHT_POINTS = 2_000
 internal fun ExportDialog(
     name: String,
     pointCount: Int,
+    pois: List<Poi>,
     export: ExportState,
-    onSave: (String, GpxOptions) -> Unit,
-    onShare: (GpxOptions) -> Unit,
+    onSave: (String, GpxOptions, List<Poi>) -> Unit,
+    onShare: (GpxOptions, List<Poi>) -> Unit,
     onShareFailed: () -> Unit,
     onClose: () -> Unit,
 ) {
@@ -59,10 +61,12 @@ internal fun ExportDialog(
     val context = LocalContext.current
     var format by rememberSaveable { mutableStateOf(GpxFormat.TRACK) }
     var stops by rememberSaveable { mutableStateOf(true) }
+    var withPois by rememberSaveable { mutableStateOf(false) }
+    val exportedPois = if (withPois) pois else emptyList()
     var light by rememberSaveable { mutableStateOf(false) }
     val options = GpxOptions(format, stops, if (light && pointCount > LIGHT_POINTS) LIGHT_POINTS else null)
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(GPX_MIME)) { uri ->
-        if (uri != null) onSave(uri.toString(), options)
+        if (uri != null) onSave(uri.toString(), options, exportedPois)
     }
     LaunchedEffect(export) {
         if (export is ExportState.ReadyToShare) {
@@ -91,6 +95,9 @@ internal fun ExportDialog(
                     FormatRow("Itinéraire", "À essayer si le compteur ne lit pas la trace.", format == GpxFormat.ROUTE) { format = GpxFormat.ROUTE }
                 }
                 CheckRow("Ajouter le départ, les étapes et l'arrivée", stops) { stops = it }
+                if (pois.isNotEmpty()) {
+                    CheckRow("Ajouter les points d'intérêt affichés (${pois.size})", withPois) { withPois = it }
+                }
                 if (pointCount > LIGHT_POINTS) {
                     CheckRow("Alléger : $LIGHT_POINTS points au lieu de $pointCount", light) { light = it }
                 }
@@ -104,7 +111,7 @@ internal fun ExportDialog(
                         create.launch(gpxFileName(name))
                     } catch (_: ActivityNotFoundException) {
                         // Pas de sélecteur de fichiers sur cet appareil : le partage reste possible.
-                        onShare(options)
+                        onShare(options, exportedPois)
                     }
                 },
                 enabled = ready,
@@ -113,7 +120,7 @@ internal fun ExportDialog(
         dismissButton = {
             Row {
                 TextButton(onClick = onClose) { Text("Annuler", style = BifurkType.label) }
-                TextButton(onClick = { onShare(options) }, enabled = ready) { Text("Partager", style = BifurkType.label) }
+                TextButton(onClick = { onShare(options, exportedPois) }, enabled = ready) { Text("Partager", style = BifurkType.label) }
             }
         },
     )

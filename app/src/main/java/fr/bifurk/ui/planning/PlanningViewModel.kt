@@ -31,6 +31,7 @@ import fr.bifurk.model.Trip
 import fr.bifurk.model.TripSummary
 import fr.bifurk.model.LatLon
 import fr.bifurk.model.Place
+import fr.bifurk.model.Poi
 import fr.bifurk.ui.format.formatPosition
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -313,13 +314,13 @@ class PlanningViewModel @Inject constructor(
     }
 
     /** Écrit la variante sélectionnée dans le document [uri], créé par l'utilisateur. */
-    fun saveGpx(uri: String, options: GpxOptions) = export(options) { _, content ->
+    fun saveGpx(uri: String, options: GpxOptions, pois: List<Poi> = emptyList()) = export(options, pois) { _, content ->
         gpxFiles.save(uri, content)
         ExportState.Saved
     }
 
     /** Prépare le fichier à partager ; l'écran ouvre ensuite le sélecteur d'Android. */
-    fun shareGpx(options: GpxOptions) = export(options) { name, content ->
+    fun shareGpx(options: GpxOptions, pois: List<Poi> = emptyList()) = export(options, pois) { name, content ->
         ExportState.ReadyToShare(gpxFiles.share(gpxFileName(name), content))
     }
 
@@ -330,7 +331,7 @@ class PlanningViewModel @Inject constructor(
         _state.update { it.copy(export = ExportState.Idle) }
     }
 
-    private fun export(options: GpxOptions, write: suspend (name: String, content: String) -> ExportState) {
+    private fun export(options: GpxOptions, pois: List<Poi>, write: suspend (name: String, content: String) -> ExportState) {
         val s = _state.value
         val name = s.exportName
         val points = s.selectedRoute?.track?.points.orEmpty()
@@ -342,7 +343,7 @@ class PlanningViewModel @Inject constructor(
         _state.update { it.copy(export = ExportState.Working) }
         exportJob = viewModelScope.launch {
             val result = try {
-                val content = withContext(Dispatchers.Default) { GpxWriter.write(name, points, s.stops.places(), options) }
+                val content = withContext(Dispatchers.Default) { GpxWriter.write(name, points, s.stops.places(), options, pois = pois) }
                 write(name, content)
             } catch (e: IOException) {
                 ExportState.Failed("Impossible d'écrire le fichier. Vérifiez l'espace libre ou choisissez un autre dossier.")
