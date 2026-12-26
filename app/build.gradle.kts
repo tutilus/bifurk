@@ -27,7 +27,6 @@ android {
         // 1.2.3 → 10203 : toujours croissant, comme Android l'exige.
         versionCode = appVersion.split(".").fold(0) { code, part -> code * 100 + part.toInt() }
         versionName = appVersion
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Fond de carte : style MapLibre (OpenFreeMap, gratuit et sans clé). Modifiable ici.
         buildConfigField("String", "MAP_STYLE_URL", "\"https://tiles.openfreemap.org/styles/liberty\"")

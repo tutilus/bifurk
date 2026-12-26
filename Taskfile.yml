@@ -41,11 +41,6 @@ tasks:
     cmds:
       - ./gradlew testDebugUnitTest {{.CLI_ARGS}}
 
-  test:device:
-    desc: Lance les tests instrumentés sur l'émulateur ou l'appareil
-    cmds:
-      - ./gradlew connectedAndroidTest {{.CLI_ARGS}}
-
   install:
     desc: Attend l'appareil, installe Bifurk et le lance
     cmds:
