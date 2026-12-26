@@ -70,8 +70,7 @@ trajets et réglages.
 ## Tests
 
 ```sh
-task test                         # tests unitaires JVM
-task test:device                  # tests instrumentés (émulateur ou appareil)
+task test                         # tests unitaires, sans émulateur
 ```
 
 ## Serveur de routage
