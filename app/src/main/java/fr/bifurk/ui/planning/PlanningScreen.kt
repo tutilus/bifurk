@@ -49,7 +49,7 @@ import fr.bifurk.model.Place
 import fr.bifurk.ui.map.MarkerKind
 import fr.bifurk.ui.theme.BifurkTheme
 
-/** Écran principal du jalon 1 : la carte, avec la saisie des points et la comparaison par-dessus. */
+/** Écran principal : la carte, avec la saisie des points et la comparaison par-dessus. */
 @Composable
 fun PlanningScreen(
     tilesAllowed: Boolean,

@@ -8,13 +8,13 @@ Application Android de planification d'itinéraires à vélo : plusieurs variant
 optimisée, courte) comparées par durée, distance, dénivelé et part de voies cyclables, avec export GPX.
 
 Documentation : [architecture](docs/ARCHITECTURE.md) · [ADR routage](docs/adr/0001-routing.md) ·
-[tâches](docs/TASKS.md) · [charte graphique](docs/design/README.md).
+[charte graphique](docs/design/README.md).
 
 ## Installer sur un téléphone
 
 Sans ordinateur ni adb, sur un téléphone `arm64` (Android 8 ou plus récent) :
 1. Sur le téléphone, ouvrir la [dernière version](https://github.com/tutilus/bifurk/releases/latest) et
-   télécharger `bifurk-x.y.z.apk` (joint aux versions postérieures à la 0.2.0).
+   télécharger `bifurk-x.y.z.apk`.
 2. Ouvrir le fichier et autoriser le navigateur à installer des applications, si Android le demande.
 
 Mise à jour : installer le nouvel APK par-dessus l'ancien ; les trajets et les réglages sont conservés. L'application
@@ -37,7 +37,7 @@ Une version de développement antérieure, nommée « Bifurk », doit d'abord ê
    ```sh
    task build            # « task » seul liste toutes les commandes
    ```
-4. Docker (avec le démon démarré) pour le serveur de routage local, à partir du jalon 1.
+4. Docker (avec le démon démarré) pour le serveur de routage local.
 
 Notes :
 - Le SDK est déclaré dans `flake.nix`. N'utilisez pas `sdkmanager`, car le store Nix est en lecture
@@ -135,7 +135,7 @@ Données et publication : [`poi/`](poi/README.md).
   ajoutés comme points de repère, sauf si vous décochez la case.
 - Au-delà de 2 000 points, l'export propose d'alléger le tracé.
 - Les fichiers suivent le schéma GPX 1.1. L'import dans Bryton Active fonctionne ; la lecture sur le
-  compteur S800 reste à vérifier.
+  compteur S800 n'est pas garantie.
 
 ## Limites connues
 
@@ -145,11 +145,10 @@ Données et publication : [`poi/`](poi/README.md).
   arrêts aux feux. Le dénivelé vient d'altitudes SRTM lissées : comptez une marge de quelques
   dizaines de mètres, surtout en ville et près des ponts.
 - La classification dépend des tags OSM et du trafic estimé par BRouter, qui n'est pas mesuré sur place.
-
 - Les points d'intérêt valent ce que vaut OpenStreetMap : certains manquent ou ont fermé, et deux tiers des restaurants
   n'ont pas d'horaires. Sans fond de carte, les zones n'affichent pas leur nombre.
 - La recherche d'adresse utilise l'instance publique de Photon (photon.komoot.io), prévue pour un
-  usage modéré. Pour un usage régulier, il faudra l'auto-héberger et changer `PHOTON_URL` dans
+  usage modéré. Pour un usage régulier, auto-hébergez-la et changez `PHOTON_URL` dans
   `app/build.gradle.kts`.
 - Sur l'émulateur avec rendu logiciel (`-gpu swiftshader_indirect`), la carte ne se redessine
   parfois qu'au premier geste : l'animation de cadrage semble ne pas avoir eu lieu. Ce défaut

@@ -69,8 +69,7 @@ seulement si le temps de compilation l'exige.
 
 ### Entités Room
 
-Réalisé (tâche 2.4) : `trip`, `waypoint` et `cached_route`, base `bifurk.db`. Les autres tables viendront
-avec leurs jalons.
+Tables présentes : `trip`, `waypoint` et `cached_route`, base `bifurk.db`. Les autres sont prévues.
 
 ```
 trip                            waypoint
@@ -102,7 +101,7 @@ tile_name PK (ex. "E0_N45"), file_size, downloaded_at, remote_date, sha/etag
   peut contenir plus de 10 000 points, et on le lit toujours en entier.
 - **Le cache est indépendant des trajets** : il sert aussi au trajet jamais enregistré. Il ne garde que
   la sortie du moteur ; classification, dénivelé et durée sont refaits à la lecture, donc toujours
-  conformes aux règles actuelles. Un trajet GPX importé (jalon 7) aura sa propre table.
+  conformes aux règles actuelles. Un trajet GPX importé aura sa propre table.
 - `CachingRoutingEngine` : un résultat sert 7 jours (les segments changent chaque semaine). Plus ancien,
   il ne sert que si le serveur est injoignable, et la fiche l'indique avec sa date. Les 150 derniers
   résultats utilisés sont gardés. Le test du serveur dans les réglages passe outre (`@DirectEngine`).
@@ -130,7 +129,7 @@ data class RoutedTrack(val points: List<TrackPoint>,      // lat, lon, ele
                        val ways: List<WaySpan>)           // intervalle de points + tags OSM
 ```
 
-Implémenté (tâche 1.4) : `route()` seulement ; `missingTiles` viendra avec le moteur embarqué.
+Seul `route()` existe ; `missingTiles` est prévu pour le moteur embarqué.
 `RemoteBRouterEngine` lit la sortie GeoJSON : la géométrie donne les points et leur altitude, et
 chaque ligne de `messages` donne une `WaySpan` (tags OSM, longueur, point de fin).
 
@@ -148,13 +147,13 @@ les types de vélo sont traduits en profils par le `ProfileCatalog`. Les 3 varia
 **en parallèle** (une coroutine par variante) et s'affichent au fur et
 à mesure qu'elles arrivent.
 
-### Accès au serveur (décidé le 2026-12-21)
+### Accès au serveur
 
 Le serveur de routage n'est **pas public** : il ne répond qu'à qui connaît son adresse **et** sa
 clé d'API.
 - Côté serveur : BRouter n'expose aucun port ; Traefik termine le HTTPS et rejette toute requête
   sans clé valide, sur toutes les routes (`/brouter`, `/brouter/profile`…), avec une limite de
-  débit. Mécanisme retenu (tâche 1.4) : **authentification HTTP Basic**, utilisateur `bifurk`, la
+  débit. Mécanisme retenu : **authentification HTTP Basic**, utilisateur `bifurk`, la
   clé comme mot de passe. Traefik la vérifie nativement (middleware `basicAuth`, empreinte
   htpasswd) et répond 401, que l'application distingue d'une panne.
   La clé vient d'un fichier `.env` non versionné.
@@ -165,11 +164,10 @@ clé d'API.
   en-tête, jamais dans l'URL, et n'apparaît pas dans les journaux. Le HTTP en clair n'est accepté
   que pour le serveur de développement (`10.0.2.2`, `127.0.0.1`). Une clé refusée (401/403)
   donne un message explicite, distinct d'une erreur réseau.
-- Réalisé (tâche 5.1) : une image autonome (`ghcr.io/tutilus/bifurk-brouter`), lancée sur le VPS par un quadlet
+- Déploiement : une image autonome (`ghcr.io/tutilus/bifurk-brouter`), lancée sur le VPS par un quadlet
   Podman du dépôt de configuration. Seul le chemin `/brouter` est relié ; la limite de débit passe avant la clé.
   Publication et vérification : `server/README.md`.
-- Suite (décidé le 2026-12-23) : plusieurs utilisateurs. La clé commune suffit pour le routage, où rien n'est
-  stocké ; le service de synchronisation (jalon 11) apportera les comptes.
+- La clé est commune à tous les utilisateurs : cela suffit pour le routage, où rien n'est stocké.
 - En développement, le serveur local n'écoute que sur `127.0.0.1` et n'exige pas de clé.
 
 ### Profils configurables
@@ -194,7 +192,7 @@ Ajouter une variante (rapide, VTT) revient à ajouter un `.brf` et une entrée J
 code** : `RouteVariant` et `BikeType` sont des données, pas des énumérations. Une version future
 pourra aussi charger des profils depuis le stockage de l'application.
 
-Contenu des profils (tâche 1.5), dont les règles d'accès viennent de `trekking.brf` :
+Contenu des profils, dont les règles d'accès viennent de `trekking.brf` :
 - **safe** : pistes et voies vertes au coût idéal, puis bandes cyclables, vélorues et zones de
   rencontre, puis chemins et rues ou petites routes calmes ; forte pénalité sur le trafic estimé (4 et
   plus), au-delà de 50 km/h et sur `primary`/`secondary` sans aménagement ;
@@ -329,19 +327,19 @@ avec le profil « court ». Le résultat est approximatif (voir les limites).
   glisser-déposer et supprime par glissement. Bouton « Choisir sur la carte », qui passe la carte
   dans un mode visible (bandeau et réticule central, puis validation). Appui long pour ajouter une
   étape. Les marqueurs se déplacent par glisser-déposer, ce qui relance le calcul après 500 ms.
-- **Saisie, telle que réalisée** (tâche 2.1) : `Stops` (immuable, 10 points au plus) porte l'ordre et les
+- **Étapes** : `Stops` (immuable, 10 points au plus) porte l'ordre et les
   rôles. Une étape s'ajoute par le bouton ou par un appui long (insérée là où elle allonge le moins),
   se retire par une croix et se déplace par sa poignée. Les marqueurs se glissent (`MarkerDrag`) et
   le calcul repart au lâcher. Un point pris sur la carte est nommé par ses coordonnées : pas de
   géocodage inverse, le consentement ne couvrant que le texte saisi.
 - **Position actuelle** : `SystemLocationSource`, une demande ponctuelle à `LocationManager`, avec
   l'autorisation Android demandée à l'appui sur « Ma position ».
-- **Géocodage** (tâche 1.3) : il n'existe pas de géocodage hors-ligne léger. `PhotonGeocoder`
+- **Géocodage** : il n'existe pas de géocodage hors-ligne léger. `PhotonGeocoder`
   interroge Photon (komoot, données OSM) **en ligne, après consentement**, derrière l'interface
   `Geocoder`. L'URL est dans `BuildConfig.PHOTON_URL` (instance publique pendant le développement,
   auto-hébergeable). Autocomplétion à partir de 3 caractères, 300 ms après la dernière frappe,
-  résultats orientés par le centre de la carte. Repli prévu : appui sur la carte (jalon 2).
-- **Panneaux** (tâche 2.5) : la carte d'abord. Un seul panneau est ouvert à la fois ; la saisie s'ouvre tant
+  résultats orientés par le centre de la carte. Repli : appui sur la carte.
+- **Panneaux** : la carte d'abord. Un seul panneau est ouvert à la fois ; la saisie s'ouvre tant
   que le trajet est incomplet, puis se réduit.
   - Saisie : `WaypointPanel` ouvert, `WaypointRail` réduit (colonne d'icônes à gauche).
   - Résultat (`ResultSheet`), réduit : le trajet (« A → B → C », ou « A → … → C » faute de place), puis durée,
@@ -349,7 +347,7 @@ avec le profil « court ». Le résultat est approximatif (voir les limites).
     chiffres, coloration en icônes (`RouteColoring`), profil et légende de la variante sélectionnée.
   - Les autres tracés restent en gris, à toucher pour les choisir. Le cadrage porte sur l'ensemble des
     tracés et sur l'écran, panneaux réduits : ouvrir un panneau ne rétrécit pas le trajet.
-- **Points d'intérêt** (jalon 8) : `poi/build.py` produit un fichier pour toute la France, que `FilePoiStore` télécharge
+- **Points d'intérêt** : `poi/build.py` produit un fichier pour toute la France, que `FilePoiStore` télécharge
   (`BuildConfig.POI_URL`) et relit au fil de l'eau à chaque recherche, sans le garder en mémoire.
   - `Corridor` range les segments du tracé dans une grille et donne, pour un point proche, sa distance au tracé et au départ.
   - `PoiViewModel`, à part de `PlanningViewModel`, suit la variante sélectionnée, l'accord, les catégories et la distance.
@@ -412,10 +410,10 @@ Export : `ComputedRoute` → `GpxWriter` → `ACTION_CREATE_DOCUMENT` (SAF) ou p
   des « routes » GPX ou FIT via Bryton Active. **Quelle structure il préfère (trk ou rte, gestion des
   wpt, nombre maximal de points) reste à tester sur un vrai appareil**. Le writer propose donc des
   options (`trk` seul, `trk+wpt`, `rte`, simplification Douglas-Peucker jusqu'à N points).
-- **Réalisé** (tâche 3.1) : paquet `fr.bifurk.gpx`, sans dépendance à Android. `GpxWriter` écrit une trace ou un
+- **Code** : paquet `fr.bifurk.gpx`, sans dépendance à Android. `GpxWriter` écrit une trace ou un
   itinéraire, avec ou sans `<wpt>`, et l'attribution OSM dans `<copyright>`. `TrackSimplifier` applique
   Douglas-Peucker jusqu'à un nombre de points donné ; l'option n'est proposée qu'au-delà de 2 000 points, valeur
-  provisoire en attendant l'essai sur le Bryton (3.2). Les altitudes sont celles de BRouter, non lissées : le D+
+  provisoire en attendant l'essai sur le Bryton. Les altitudes sont celles de BRouter, non lissées : le D+
   recalculé par un compteur peut différer de celui de l'application.
   `GpxFiles` enregistre par le sélecteur d'Android, ou partage un fichier temporaire du cache (`FileProvider`).
 - **Tests** : validation contre `gpx.xsd` 1.1 (dans les ressources de test,
@@ -444,7 +442,7 @@ Commandes : `./gradlew test` (JVM), `./gradlew connectedAndroidTest` (émulateur
   `gradle/libs.versions.toml`.
 - AGP doit lire le SDK en lecture seule depuis le store Nix. Il faudra peut-être définir
   `android.aapt2FromMavenOverride` avec l'`aapt2` du SDK Nix, ce qui est un piège classique sous
-  NixOS. On le vérifiera à la tâche 0.
+  NixOS.
 
 ## 14. Dépendances envisagées (à valider)
 

@@ -3,7 +3,7 @@ package fr.bifurk.data.routing
 import fr.bifurk.model.RouteRequest
 import fr.bifurk.model.RoutedTrack
 
-/** Moteur de calcul d'itinéraire (distant aujourd'hui, embarqué en secours au jalon 4). */
+/** Moteur de calcul d'itinéraire (serveur BRouter distant). */
 interface RoutingEngine {
     /** @throws RoutingException en cas d'échec, avec une cause exploitable par l'interface. */
     suspend fun route(request: RouteRequest): RoutedTrack
