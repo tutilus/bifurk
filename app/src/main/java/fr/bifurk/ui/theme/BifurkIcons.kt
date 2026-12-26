@@ -35,6 +35,8 @@ object BifurkIcons {
     val Bookmark = icon("bookmark", "M7 4h10v16l-5-4l-5 4z")
     val Edit = icon("edit", "M5 19l1-4L16 5l3 3L9 18z", "M14 7l3 3")
     val Delete = icon("delete", "M5 7h14", "M9 7V4h6v3", "M7 7l1 13h8l1-13", "M10 11v5", "M14 11v5")
+    /** Autres actions : trois points. */
+    val More = icon("more", "M12 5.500v.01", "M12 12v.01", "M12 18.500v.01")
     val Add = icon("add", "M12 5v14", "M5 12h14")
     val Remove = icon("remove", "M5 12h14")
     /** Vue d'ensemble : quatre coins d'un cadre. */

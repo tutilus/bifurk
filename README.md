@@ -98,6 +98,9 @@ serveur de routage, comme point du trajet.
 
 - Icône marque-page de la saisie : enregistrer le trajet en cours, ouvrir, renommer ou supprimer
   un trajet enregistré.
+- **Voyages** : « Nouveau voyage », puis « Mettre dans un voyage… » dans le menu ⋮ d'un trajet. Un trajet appartient à un
+  seul voyage ; « Avancer » et « Reculer » changent son ordre. Le voyage affiche la durée, la distance et la montée totales.
+- Un voyage terminé s'archive. En le supprimant, vous choisissez de garder ou non ses trajets.
 - Le trajet en cours est retrouvé à la réouverture de l'application, même sans l'enregistrer.
 - Un trajet déjà calculé s'affiche sans interroger le serveur pendant 7 jours. Si le serveur est
   injoignable, un calcul plus ancien est repris, avec sa date.

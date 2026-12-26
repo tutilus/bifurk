@@ -15,6 +15,7 @@ import fr.bifurk.model.Trip
 import fr.bifurk.model.TripSummary
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import java.util.UUID
 import javax.inject.Inject
 
 /** Trajets enregistrés par l'utilisateur, sur ce téléphone seulement. */
@@ -35,7 +36,7 @@ class RoomTripStore @Inject constructor(private val dao: TripDao) : TripStore {
 
     override suspend fun create(name: String, places: List<Place>, bikeId: String, summary: TripSummary?): Long {
         val now = System.currentTimeMillis()
-        return dao.create(TripEntity(0, name, bikeId, now, now, summary?.toColumns()), places.toEntities())
+        return dao.create(TripEntity(0, name, bikeId, now, now, summary?.toColumns(), UUID.randomUUID().toString()), places.toEntities())
     }
 
     override suspend fun replace(id: Long, places: List<Place>, bikeId: String, summary: TripSummary?) =
@@ -54,6 +55,8 @@ class RoomTripStore @Inject constructor(private val dao: TripDao) : TripStore {
         places = waypoints.sortedBy { it.position }.map { Place(it.title, it.detail, LatLon(it.lat, it.lon)) },
         bikeId = trip.bikeId,
         summary = trip.summary?.run { TripSummary(variantId, distanceM, durationS, ascentM) },
+        journeyId = trip.journeyId,
+        journeyRank = trip.journeyRank,
     )
 
     private fun TripSummary.toColumns() = SummaryColumns(variantId, distanceM, durationS, ascentM)
@@ -67,6 +70,9 @@ class RoomTripStore @Inject constructor(private val dao: TripDao) : TripStore {
 abstract class TripsModule {
     @Binds
     abstract fun bindTripStore(store: RoomTripStore): TripStore
+
+    @Binds
+    abstract fun bindJourneyStore(store: RoomJourneyStore): JourneyStore
 
     @Binds
     abstract fun bindCurrentTripStore(store: DataStoreCurrentTrip): CurrentTripStore

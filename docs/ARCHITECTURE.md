@@ -75,6 +75,14 @@ name                            position     PK, INT (0 = départ, le plus grand
 bike_id       TEXT              title, detail TEXT
 created_at, updated_at          lat, lon     REAL
 variant_id, distance_m, duration_s, ascent_m   (rappel de la variante choisie, ou NULL)
+uid           TEXT, unique      (UUID, pour une future synchronisation)
+journey_id    FK → journey (SET NULL), journey_rank INT   (voyage et place dedans, ou NULL)
+
+journey
+─────────────────────────
+id            PK
+uid           TEXT, unique
+name, archived, created_at, updated_at
 
 cached_route
 ─────────────────────────────────
@@ -89,6 +97,7 @@ computed_at, used_at
 - `CachingRoutingEngine` : un résultat sert 7 jours, car les données du serveur changent chaque semaine. Plus ancien, il
   ne sert que si le serveur est injoignable, et la fiche l'indique avec sa date. Les 150 derniers résultats utilisés
   sont gardés. Le test du serveur dans les réglages passe outre (`@DirectEngine`).
+- **Voyages** : `JourneyDao` renumérote les trajets à chaque déplacement. `MIGRATION_1_2` les ajoute sans toucher aux trajets.
 - Le schéma est versionné dans `app/schemas/`. Pas de migration destructive : la base contient les trajets de l'utilisateur.
 
 ### Ailleurs

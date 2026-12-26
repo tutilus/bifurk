@@ -5,6 +5,7 @@ import androidx.room.Dao
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
+import androidx.room.Index
 import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
@@ -12,7 +13,12 @@ import androidx.room.Relation
 import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
-@Entity(tableName = "trip")
+/** @property uid identifiant unique au monde, pour une future synchronisation entre appareils. */
+@Entity(
+    tableName = "trip",
+    foreignKeys = [ForeignKey(JourneyEntity::class, ["id"], ["journey_id"], onDelete = ForeignKey.SET_NULL)],
+    indices = [Index("uid", unique = true), Index("journey_id")],
+)
 data class TripEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
@@ -20,6 +26,9 @@ data class TripEntity(
     @ColumnInfo("created_at") val createdAt: Long,
     @ColumnInfo("updated_at") val updatedAt: Long,
     @Embedded val summary: SummaryColumns?,
+    val uid: String,
+    @ColumnInfo("journey_id") val journeyId: Long? = null,
+    @ColumnInfo("journey_rank") val journeyRank: Int = 0,
 )
 
 /** Chiffres de la variante choisie, tous absents tant qu'aucun calcul n'a abouti. */
