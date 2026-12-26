@@ -28,17 +28,17 @@ class PhotonGeocoderTest {
     private fun body() = javaClass.getResource("/photon/paris.json")!!.readText()
 
     @Test
-    fun `la requête porte le texte, la langue, la limite et l'orientation`() = runTest {
+    fun `la requête porte le texte, la langue, la limite et une orientation arrondie`() = runTest {
         server.enqueue(MockResponse().setBody(body()))
-        val places = geocoder.search("  gare de lyon ", near = LatLon(48.85, 2.35), limit = 5)
+        val places = geocoder.search("  gare de lyon ", near = LatLon(48.85671, 2.35199), limit = 5)
         val request = server.takeRequest()
         val url = request.requestUrl!!
         assertEquals("/api", url.encodedPath)
         assertEquals("gare de lyon", url.queryParameter("q"))
         assertEquals("5", url.queryParameter("limit"))
         assertEquals("fr", url.queryParameter("lang"))
-        assertEquals("48.85000", url.queryParameter("lat"))
-        assertEquals("2.35000", url.queryParameter("lon"))
+        assertEquals("48.86", url.queryParameter("lat"))
+        assertEquals("2.35", url.queryParameter("lon"))
         assertTrue(request.getHeader("User-Agent")!!.startsWith("Bifurk/"))
         assertEquals("Gare de Lyon", places.first().title)
     }

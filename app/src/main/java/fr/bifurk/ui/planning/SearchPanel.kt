@@ -158,7 +158,7 @@ private fun GeocodingDisabled(onEnable: () -> Unit) {
     val c = BifurkTheme.colors
     Column(Modifier.padding(4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
-            "La recherche d'adresse est désactivée. Elle envoie le texte saisi au service Photon " +
+            "La recherche d'adresse est désactivée. Elle envoie le texte saisi et le centre de la carte, à 1 km près, au service Photon " +
                 "(données OpenStreetMap).",
             style = BifurkType.bodySm,
             color = c.inkMuted,

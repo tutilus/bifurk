@@ -56,7 +56,8 @@ fun ConsentScreen(
         )
         ConsentItem(
             title = "Recherche d'adresse",
-            text = "Envoie le texte que vous tapez au service Photon pour trouver l'adresse.",
+            text = "Envoie au service Photon le texte que vous tapez, et le centre de la carte à 1 km près pour proposer " +
+                "d'abord les adresses proches.",
             checked = geocoding,
             onChange = { geocoding = it },
         )
