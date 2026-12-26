@@ -94,7 +94,7 @@ et nous accédons directement à `OsmTrack` et à ses `WayTags`.
 
 Chargement : les modules BRouter ne sont pas publiés de façon fiable sur Maven Central. On les
 intégrera soit comme **sous-module git compilé par Gradle** (`includeBuild`), soit en JAR
-versionnés dans `third_party/`. Ce choix sera fait à la tâche B1, après un essai de compilation.
+versionnés dans `third_party/`. Ce choix sera fait après un essai de compilation.
 
 ## Conséquences
 

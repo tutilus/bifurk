@@ -42,7 +42,7 @@ mise à jour des segments.
 - **Accès** (Traefik) : seul `/brouter` est exposé, avec une clé et une limite de débit. L'envoi de profils
   (`/brouter/profile`) n'est relié à rien.
 - **Créer ou changer la clé** : `task server:key` affiche la clé, à donner aux utilisateurs, et son empreinte, à mettre
-  dans la configuration de Traefik. La clé est commune à tous, jusqu'aux comptes du jalon 11.
+  dans la configuration de Traefik. La clé est commune à tous.
 - **Vérifier** : `task server:check -- https://bifurk.exemple.fr` (la clé est demandée).
 
 Dans l'application : Réglages, adresse `https://…` et clé, « Enregistrer et tester ».
