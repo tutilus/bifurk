@@ -113,8 +113,8 @@ fun PoiConsentDialog(onAccept: () -> Unit, onRefuse: () -> Unit) {
         title = { Text("Points d'intérêt", style = BifurkType.title) },
         text = {
             Text(
-                "Bifurk télécharge depuis GitHub les points d'eau, restaurants, boulangeries et cafés de France " +
-                    "(environ 2,5 Mo), puis les met à jour au plus une fois par semaine. La recherche se fait sur le " +
+                "Bifurk télécharge depuis GitHub les points d'eau, restaurants, boulangeries, cafés et toilettes " +
+                    "publiques de France (environ 2,5 Mo), puis les met à jour au plus une fois par semaine. La recherche se fait sur le " +
                     "téléphone : votre trajet n'est pas envoyé.",
                 style = BifurkType.body,
             )

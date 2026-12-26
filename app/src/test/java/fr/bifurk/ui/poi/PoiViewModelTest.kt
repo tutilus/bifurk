@@ -89,7 +89,7 @@ class PoiViewModelTest {
         val vm = viewModel()
         vm.toggle()
         vm.acceptDownload()
-        assertEquals(PoiStatus.Ready(1_000), vm.state.value.status)
+        assertEquals(PoiStatus.Ready(500), vm.state.value.status)
         assertEquals(2, vm.state.value.pois.size)
         assertEquals(NetworkConsents(routing = true, poi = true, answered = true), consents.consents.value)
         vm.toggle()
@@ -114,7 +114,7 @@ class PoiViewModelTest {
         val vm = viewModel()
         vm.toggle()
         assertEquals(1, store.downloads)
-        assertEquals(PoiStatus.Ready(1_000), vm.state.value.status)
+        assertEquals(PoiStatus.Ready(500), vm.state.value.status)
         assertEquals(2, vm.state.value.pois.size)
     }
 
@@ -127,7 +127,7 @@ class PoiViewModelTest {
         assertTrue(vm.state.value.status is PoiStatus.Failed)
         store.broken = false
         vm.retry()
-        assertEquals(PoiStatus.Ready(1_000), vm.state.value.status)
+        assertEquals(PoiStatus.Ready(500), vm.state.value.status)
     }
 
     @Test

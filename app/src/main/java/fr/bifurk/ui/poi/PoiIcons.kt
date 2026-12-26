@@ -15,6 +15,7 @@ object PoiIcons {
         "restaurant" to BifurkIcons.Cutlery,
         "bakery" to BifurkIcons.Bread,
         "cafe" to BifurkIcons.Cup,
+        "toilets" to BifurkIcons.Toilet,
         "other" to BifurkIcons.Pin,
     )
 

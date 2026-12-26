@@ -69,8 +69,8 @@ fun ConsentScreen(
         )
         ConsentItem(
             title = "Points d'intérêt",
-            text = "Télécharge depuis GitHub les points d'eau, restaurants, boulangeries et cafés de France, au plus une " +
-                "fois par semaine. Votre trajet n'est pas envoyé.",
+            text = "Télécharge depuis GitHub les points d'eau, restaurants, boulangeries, cafés et toilettes publiques de " +
+                "France, au plus une fois par semaine. Votre trajet n'est pas envoyé.",
             checked = poi,
             onChange = { poi = it },
         )

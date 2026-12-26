@@ -101,5 +101,5 @@ class FilePoiStoreTest {
 
     @Test
     fun `les catégories livrées sont lisibles`() =
-        assertEquals(listOf("water", "restaurant", "bakery", "cafe"), categories.map { it.id })
+        assertEquals(listOf("water", "restaurant", "bakery", "cafe", "toilets"), categories.map { it.id })
 }

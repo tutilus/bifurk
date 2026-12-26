@@ -1,7 +1,7 @@
 # Points d'intérêt
 
 `build.py` extrait d'OpenStreetMap, par [Overpass](https://overpass-api.de/), les points d'intérêt de toute la France
-(outre-mer compris) dans un seul fichier d'environ 2,3 Mo. L'application le télécharge, puis cherche elle-même
+(outre-mer compris) dans un seul fichier d'environ 2,5 Mo. L'application le télécharge, puis cherche elle-même
 autour du trajet : aucun trajet n'est envoyé, et la recherche marche hors ligne.
 
 ```sh

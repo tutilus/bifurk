@@ -53,7 +53,7 @@ class SettingsRepositoryTest {
     @Test
     fun `l'affichage des points d'intérêt est relu`() = testScope.runTest {
         val repo = repository()
-        assertEquals(PoiPreferences(shown = false, hidden = emptySet(), radiusM = 1_000), repo.poiPreferences.first())
+        assertEquals(PoiPreferences(shown = false, hidden = emptySet(), radiusM = 500), repo.poiPreferences.first())
         repo.updatePoiPreferences { it.copy(shown = true, hidden = setOf("cafe")) }
         repo.updatePoiPreferences { it.copy(radiusM = 300) }
         assertEquals(PoiPreferences(shown = true, hidden = setOf("cafe"), radiusM = 300), repo.poiPreferences.first())

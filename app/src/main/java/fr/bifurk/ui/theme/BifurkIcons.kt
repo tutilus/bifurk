@@ -57,6 +57,7 @@ object BifurkIcons {
     val Cutlery = icon("cutlery", "M8 4v16", "M5 4v4a3 3 0 0 0 6 0V4", "M17 20V4c-2 1-3 3.500-3 6.500V13h3")
     val Bread = icon("bread", "M6 19h12v-7a3.500 3.500 0 0 0 0-7H6a3.500 3.500 0 0 0 0 7z")
     val Cup = icon("cup", "M5 9h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z", "M16 10h1.500a2.500 2.500 0 0 1 0 5H16", "M9 3v3", "M12.500 3v3")
+    val Toilet = icon("toilet", "M5 4h5v8H5z", "M5 12h14a6.500 6.500 0 0 1-5 6v2.500H8V17.500a6 6 0 0 1-3-5.500z")
     val Bike = icon("bike", "M6 13a3.500 3.500 0 1 0 0 7a3.500 3.500 0 1 0 0-7z", "M18 13a3.500 3.500 0 1 0 0 7a3.500 3.500 0 1 0 0-7z", "M6 16.500l3.500-7.500h6l2.500 7.500", "M9.500 9l3 7.500l3-7.500", "M8 6.500h3", "M15.500 9l-1-3.500h2.500")
     /** Export : flèche qui sort d'un bac. */
     val Export = icon("export", "M12 15V4", "M8 8l4-4 4 4", "M5 13v6h14v-6")
