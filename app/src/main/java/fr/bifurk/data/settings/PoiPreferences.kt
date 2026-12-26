@@ -14,7 +14,7 @@ data class PoiPreferences(
     val radiusM: Int = DEFAULT_RADIUS_M,
 ) {
     companion object {
-        const val DEFAULT_RADIUS_M = 1_000
+        const val DEFAULT_RADIUS_M = 500
         val RADIUS_RANGE = 50..5_000
     }
 }

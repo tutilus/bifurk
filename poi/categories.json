@@ -32,5 +32,13 @@
     "name": "Café",
     "osm": [{ "tags": "amenity=cafe" }],
     "min_count": 12000
+  },
+  {
+    "id": "toilets",
+    "label": "Toilettes publiques",
+    "name": "Toilettes publiques",
+    "osm": [{ "tags": "amenity=toilets" }],
+    "exclude": ["access=customers"],
+    "min_count": 22000
   }
 ]

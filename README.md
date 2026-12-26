@@ -108,13 +108,13 @@ serveur de routage, comme point du trajet.
 
 ## Points d'intérêt
 
-- Bouton à l'épingle, à droite de la carte : affiche ou masque les points d'eau, restaurants, boulangeries et cafés
-  autour de la variante sélectionnée.
+- Bouton à l'épingle, à droite de la carte : affiche ou masque les points d'eau, restaurants, boulangeries, cafés
+  et toilettes publiques autour de la variante sélectionnée.
 - De loin, ils sont regroupés en zones avec leur nombre ; toucher une zone zoome dessus.
 - Toucher un point ouvre sa fiche : distance depuis le départ, distance au tracé (à vol d'oiseau), horaires s'ils sont
   connus, et « Ajouter comme étape ».
 - Une goutte signale de l'eau potable ; un robinet, un point d'eau dont la potabilité n'est pas indiquée.
-- Réglages : catégories affichées et distance autour du trajet (1 000 m par défaut).
+- Réglages : catégories affichées et distance autour du trajet (500 m par défaut).
 - La première fois, l'application demande votre accord pour télécharger le fichier de toute la France (environ 2,5 Mo),
   qui sert ensuite hors ligne et se met à jour au plus une fois par semaine. Le trajet n'est jamais envoyé.
 
