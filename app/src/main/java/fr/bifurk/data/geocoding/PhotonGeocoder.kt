@@ -33,9 +33,10 @@ class PhotonGeocoder(
             .addQueryParameter("limit", limit.toString())
             .addQueryParameter("lang", "fr")
             .apply {
+                // Deux décimales, soit environ 1 km : assez pour trier les résultats, sans donner l'endroit exact.
                 if (near != null) {
-                    addQueryParameter("lat", "%.5f".format(Locale.ROOT, near.lat))
-                    addQueryParameter("lon", "%.5f".format(Locale.ROOT, near.lon))
+                    addQueryParameter("lat", "%.2f".format(Locale.ROOT, near.lat))
+                    addQueryParameter("lon", "%.2f".format(Locale.ROOT, near.lon))
                 }
             }
             .build()

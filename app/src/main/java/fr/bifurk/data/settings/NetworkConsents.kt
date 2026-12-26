@@ -4,7 +4,7 @@ package fr.bifurk.data.settings
  * Consentements réseau, accordés séparément (aucune donnée n'est envoyée sans accord).
  *
  * @property mapTiles téléchargement des tuiles du fond de carte (révèle la zone affichée) ;
- * @property geocoding recherche d'adresse (envoie le texte saisi) ;
+ * @property geocoding recherche d'adresse (envoie le texte saisi et le centre de la carte, arrondi à 1 km environ) ;
  * @property routing calcul d'itinéraire sur le serveur (envoie les points du trajet).
  * @property poi téléchargement des points d'intérêt de toute la France (n'envoie rien du trajet) ;
  * @property answered l'utilisateur a validé l'écran de consentement au moins une fois.

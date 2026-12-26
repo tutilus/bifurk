@@ -89,7 +89,7 @@ private fun ConsentSection(state: SettingsUiState, onChange: (fr.bifurk.data.set
         ConsentRow("Fond de carte", "Images de la carte depuis OpenFreeMap.", consents.mapTiles) {
             onChange(consents.copy(mapTiles = it))
         }
-        ConsentRow("Recherche d'adresse", "Texte saisi envoyé au service Photon.", consents.geocoding) {
+        ConsentRow("Recherche d'adresse", "Texte saisi et centre de la carte, à 1 km près, envoyés au service Photon.", consents.geocoding) {
             onChange(consents.copy(geocoding = it))
         }
         ConsentRow("Calcul d'itinéraire en ligne", "Points du trajet envoyés à votre serveur de routage.", consents.routing) {

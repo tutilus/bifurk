@@ -526,7 +526,7 @@ class PlanningViewModel @Inject constructor(
         }
     }
 
-    // Pas de recherche d'adresse inverse : le consentement ne couvre que le texte saisi.
+    // Pas de recherche d'adresse inverse : elle enverrait la position exacte du point.
     // Les coordonnées distinguent plusieurs points dans la liste.
     private fun mapPlace(position: LatLon) = Place("Point ${formatPosition(position)}", "", position)
 

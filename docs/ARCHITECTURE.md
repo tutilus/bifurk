@@ -203,8 +203,8 @@ de voie déjà trouvé.
   - Un appui long sur le tracé sélectionné, puis un glissement, tire une étape entre les deux points qui l'encadrent **le
     long du tracé** : à vol d'oiseau, l'ordre serait faux sur une boucle.
   - Les marqueurs se glissent (`MarkerDrag`) ; le calcul repart au lâcher.
-  - Un point pris sur la carte est nommé par ses coordonnées : le consentement ne couvre que le texte saisi, donc pas de
-    géocodage inverse.
+  - Un point pris sur la carte est nommé par ses coordonnées : pas de géocodage inverse, qui enverrait
+    sa position exacte.
 - **Recherche d'adresse** : `PhotonGeocoder` interroge Photon (`PHOTON_URL`) à partir de 3 caractères, 300 ms après la
   dernière frappe. Les résultats sont orientés par le centre de la carte.
 - **Position** : une demande ponctuelle au `LocationManager` du système, sans services Google.
@@ -245,7 +245,7 @@ dans les réglages :
 | Consentement | Ce qui est envoyé |
 |---|---|
 | Fond de carte | La zone affichée, à OpenFreeMap |
-| Recherche d'adresse | Le texte saisi et le centre de la carte, à Photon |
+| Recherche d'adresse | Le texte saisi et le centre de la carte (arrondi à 1 km environ), à Photon |
 | Calcul d'itinéraire | Les points du trajet, au serveur choisi |
 | Points d'intérêt | Rien du trajet : le fichier de toute la France est téléchargé depuis GitHub |
 
