@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.4.0](https://github.com/tutilus/bifurk/compare/v0.3.0...v0.4.0) (2026-12-26)
+
+
+### Nouveautés
+
+* **poi:** points d'eau, restaurants, boulangeries et cafés autour du trajet (tâches 8.1 à 8.3) ([7ce7d5c](https://github.com/tutilus/bifurk/commit/7ce7d5c56ec1c719345c09398a3d3feb9cf983ab))
+* **poi:** toilettes publiques, et 500 m autour du trajet par défaut ([898c507](https://github.com/tutilus/bifurk/commit/898c50779a3251bb5f42b3c672d1105cf091d898))
+
+
+### Corrections
+
+* **recherche:** arrondit à 1 km la position envoyée à Photon, et le dit dans l'accord ([f691194](https://github.com/tutilus/bifurk/commit/f69119465d07f1f91726a919eea60f7b20b6c179))
+
 ## [0.3.0](https://github.com/tutilus/bifurk/compare/v0.2.0...v0.3.0) (2026-12-25)
 
 

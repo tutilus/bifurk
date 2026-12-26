@@ -8,7 +8,7 @@ plugins {
 }
 
 // Tenue à jour par release-please.
-val appVersion = "0.3.0" // x-release-please-version
+val appVersion = "0.4.0" // x-release-please-version
 
 // Clé de signature, hors du dépôt : créée par `task apk:key`, recréée depuis les secrets par la CI.
 val signingDir = File(System.getenv("BIFURK_SIGNING_DIR") ?: "${System.getProperty("user.home")}/.config/bifurk")
