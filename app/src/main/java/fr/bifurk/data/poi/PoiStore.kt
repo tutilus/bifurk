@@ -7,11 +7,14 @@ import fr.bifurk.model.RoutePoi
 import fr.bifurk.model.TrackPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.io.IOException
+import java.lang.ref.SoftReference
 import kotlin.coroutines.coroutineContext
 
 /** Points d'intérêt gardés sur le téléphone ; seul [download] utilise le réseau. */
@@ -36,6 +39,11 @@ class FilePoiStore(
     private val now: () -> Long = System::currentTimeMillis,
 ) : PoiStore {
 
+    private val mutex = Mutex()
+
+    /** Fichier déjà lu, qu'Android peut reprendre s'il manque de mémoire : il sera alors relu. */
+    private var loaded: SoftReference<PoiFile>? = null
+
     override suspend fun age(): Long? = withContext(Dispatchers.IO) {
         if (file.exists()) (now() - file.lastModified()).coerceAtLeast(0) else null
     }
@@ -50,25 +58,25 @@ class FilePoiStore(
                 part.outputStream().use { body.byteStream().copyTo(it) }
             }
             // Lecture complète : un fichier tronqué ou d'un autre format ne remplace pas le précédent.
-            PoiFile.read(part.inputStream(), categories, select = { _, _ -> null as Unit? })
+            val read = PoiFile.read(part.inputStream(), categories)
             coroutineContext.ensureActive()
             part.setLastModified(now())
-            if (!part.renameTo(file)) throw IOException("fichier non remplacé")
+            mutex.withLock {
+                if (!part.renameTo(file)) throw IOException("fichier non remplacé")
+                loaded = SoftReference(read)
+            }
         } finally {
             part.delete()
         }
     }
 
     override suspend fun around(track: List<TrackPoint>, radiusM: Int, categories: Set<PoiCategory>): List<RoutePoi> =
-        withContext(Dispatchers.IO) {
-            val corridor = Corridor(track, radiusM.toDouble())
-            val found = mutableListOf<RoutePoi>()
-            PoiFile.read(
-                file.inputStream(),
-                this@FilePoiStore.categories,
-                select = { category, position -> if (category in categories) corridor.locate(position) else null },
-                onPoi = { poi, hit -> found += RoutePoi(poi, hit.distanceM, hit.gapM) },
-            )
-            found.sortedBy { it.distanceM }
+        withContext(Dispatchers.Default) {
+            val points = load()
+            points.around(Corridor(track, radiusM.toDouble()), categories)
         }
+
+    private suspend fun load(): PoiFile = mutex.withLock {
+        loaded?.get() ?: withContext(Dispatchers.IO) { PoiFile.read(file.inputStream(), categories) }.also { loaded = SoftReference(it) }
+    }
 }
