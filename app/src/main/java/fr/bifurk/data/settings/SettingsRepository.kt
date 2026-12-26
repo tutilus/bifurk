@@ -62,6 +62,7 @@ class SettingsRepository @Inject constructor(
             p[POI_SHOWN] = new.shown
             p[POI_HIDDEN] = new.hidden
             p[POI_RADIUS] = new.radiusM
+            p[POI_WATER_GAP] = new.waterGapKm
         }
     }
 
@@ -69,6 +70,7 @@ class SettingsRepository @Inject constructor(
         shown = p[POI_SHOWN] ?: false,
         hidden = p[POI_HIDDEN].orEmpty(),
         radiusM = p[POI_RADIUS] ?: PoiPreferences.DEFAULT_RADIUS_M,
+        waterGapKm = p[POI_WATER_GAP] ?: PoiPreferences.DEFAULT_WATER_GAP_KM,
     )
 
     private companion object {
@@ -79,6 +81,7 @@ class SettingsRepository @Inject constructor(
         val POI_SHOWN = booleanPreferencesKey("poi_shown")
         val POI_HIDDEN = stringSetPreferencesKey("poi_hidden")
         val POI_RADIUS = intPreferencesKey("poi_radius_m")
+        val POI_WATER_GAP = intPreferencesKey("poi_water_gap_km")
         val ANSWERED = booleanPreferencesKey("consent_answered")
         val SERVER_URL = stringPreferencesKey("routing_server_url")
         val BIKE = stringPreferencesKey("bike_type")

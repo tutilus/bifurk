@@ -29,6 +29,12 @@ interface PoiStore {
 
     /** Points à moins de [radiusM] mètres du tracé, dans l'ordre du trajet. */
     suspend fun around(track: List<TrackPoint>, radiusM: Int, categories: Set<PoiCategory>): List<RoutePoi>
+
+    /**
+     * Distances depuis le départ, croissantes, où le tracé passe à moins de [radiusM] mètres d'un point de [category].
+     * Un aller-retour passe deux fois devant le même. Les points incertains ne comptent pas.
+     */
+    suspend fun passes(track: List<TrackPoint>, radiusM: Int, category: PoiCategory): List<Double>
 }
 
 class FilePoiStore(
@@ -74,6 +80,12 @@ class FilePoiStore(
         withContext(Dispatchers.Default) {
             val points = load()
             points.around(Corridor(track, radiusM.toDouble()), categories)
+        }
+
+    override suspend fun passes(track: List<TrackPoint>, radiusM: Int, category: PoiCategory): List<Double> =
+        withContext(Dispatchers.Default) {
+            val points = load()
+            points.passes(Corridor(track, radiusM.toDouble()), category)
         }
 
     private suspend fun load(): PoiFile = mutex.withLock {

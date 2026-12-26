@@ -81,6 +81,17 @@ class FilePoiStoreTest {
     }
 
     @Test
+    fun `une potabilité inconnue ne compte pas comme un passage`() = runTest {
+        val water = categories.first { it.id == "water" }
+        serve(content)
+        store.download()
+        assertTrue(store.passes(track, 1_000, water).isEmpty())
+        serve(content.replace("?", ""))
+        store.download()
+        assertEquals(listOf(3_040.0), store.passes(track, 1_000, water).map { Math.round(it / 20) * 20.0 })
+    }
+
+    @Test
     fun `une mise à jour ratée garde le fichier précédent et son ancienneté`() = runTest {
         serve(content)
         store.download()

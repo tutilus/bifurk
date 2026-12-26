@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.bifurk.model.RouteVariant
 import fr.bifurk.ui.format.formatDay
+import fr.bifurk.analysis.DryStretch
 import fr.bifurk.ui.format.formatDistance
 import fr.bifurk.ui.format.formatDuration
 import fr.bifurk.ui.format.formatElevation
@@ -49,7 +50,9 @@ import fr.bifurk.ui.format.formatPercent
 import fr.bifurk.ui.theme.BifurkIcons
 import fr.bifurk.ui.theme.BifurkTheme
 import fr.bifurk.ui.theme.BifurkType
+import fr.bifurk.ui.poi.WaterAlert
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 private val SheetShape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
 
@@ -77,6 +80,7 @@ internal fun ResultSheet(
     coloring: RouteColoring,
     onColoring: (RouteColoring) -> Unit,
     sections: List<RouteSection>,
+    water: WaterAlert?,
     cursorM: Double?,
     onCursor: (Double) -> Unit,
     onEnableRouting: () -> Unit,
@@ -133,10 +137,10 @@ internal fun ResultSheet(
                         item == null -> Unit
                         expanded -> {
                             VariantTabs(route.items, item.variant, onSelect)
-                            Detail(item, coloring, onColoring, sections, cursorM, onCursor, onExport)
+                            Detail(item, coloring, onColoring, sections, water, cursorM, onCursor, onExport)
                             FailureActions(route, onRetry, onOpenSettings)
                         }
-                        else -> Summary(item, coloring, cursorM)
+                        else -> Summary(item, coloring, water, cursorM)
                     }
                 }
             }
@@ -207,7 +211,7 @@ private fun TripTitle(places: List<String>, modifier: Modifier = Modifier) {
 
 /** L'essentiel de la variante sélectionnée : durée, distance, part sécurisée et répartition. */
 @Composable
-private fun Summary(item: VariantRoute, coloring: RouteColoring, cursorM: Double?) {
+private fun Summary(item: VariantRoute, coloring: RouteColoring, water: WaterAlert?, cursorM: Double?) {
     val c = BifurkTheme.colors
     val ready = item.state as? VariantState.Ready
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -231,6 +235,9 @@ private fun Summary(item: VariantRoute, coloring: RouteColoring, cursorM: Double
     }
     if (ready == null) return
     Shares(ready, coloring)
+    water?.let { alert ->
+        Text(dryStretchText(alert.stretches.maxBy { it.lengthM }), style = BifurkType.bodySm, color = c.brique)
+    }
     // Repère placé en touchant le tracé : sa lecture reste possible sans ouvrir le détail.
     val elevation = ready.stats.elevation
     if (cursorM != null && elevation != null) {
@@ -282,6 +289,7 @@ private fun Detail(
     coloring: RouteColoring,
     onColoring: (RouteColoring) -> Unit,
     sections: List<RouteSection>,
+    water: WaterAlert?,
     cursorM: Double?,
     onCursor: (Double) -> Unit,
     onExport: () -> Unit,
@@ -303,6 +311,7 @@ private fun Detail(
         }
         stats.classes.safeRatio?.let { Stat("Sécurisé", formatPercent(it)) }
     }
+    water?.let { WaterAlertText(it) }
     ColoringSwitch(coloring, onColoring)
     Shares(ready, coloring)
     if (elevation != null) {
@@ -320,6 +329,26 @@ private fun Detail(
         Icon(BifurkIcons.Export, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
         Text("Exporter en GPX", style = BifurkType.label)
     }
+}
+
+/** Toutes les portions sans eau, et ce que vaut l'information. */
+@Composable
+private fun WaterAlertText(alert: WaterAlert) {
+    val c = BifurkTheme.colors
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        alert.stretches.forEach { Text(dryStretchText(it), style = BifurkType.body, color = c.brique) }
+        Text(
+            "Points d'eau d'OpenStreetMap à moins de ${formatDistance(alert.radiusM)} du tracé.",
+            style = BifurkType.bodySm,
+            color = c.inkMuted,
+        )
+    }
+}
+
+/** « Pas d'eau potable signalée sur 32 km, du km 18 au km 50 ». */
+internal fun dryStretchText(stretch: DryStretch): String {
+    val km = { m: Double -> (m / 1_000).roundToInt() }
+    return "Pas d'eau potable signalée sur ${km(stretch.lengthM)}\u00A0km, du km\u00A0${km(stretch.fromM)} au km\u00A0${km(stretch.toM)}"
 }
 
 @Composable

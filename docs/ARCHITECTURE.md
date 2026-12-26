@@ -220,6 +220,8 @@ de voie déjà trouvé.
   (`BuildConfig.POI_URL`) et lit une seule fois : les positions restent en mémoire, sous une forme
   compacte (environ 9 Mo) qu'Android peut reprendre s'il en manque. Une recherche parcourt tous les points.
   - `Corridor` range les segments du tracé dans une grille et donne, pour un point proche, sa distance au tracé et au départ.
+  - `dryStretches` cherche les portions sans eau potable, départ et arrivée compris. Elle utilise `Corridor.passes`, qui
+    rend tous les passages près d'un point : un aller-retour profite deux fois du même.
   - `PoiViewModel`, à part de `PlanningViewModel`, suit la variante sélectionnée, l'accord, les catégories et la distance.
   - `PoiLayers` laisse MapLibre regrouper les points jusqu'au zoom 13. Les couleurs restent neutres : seule l'icône
     distingue les catégories, pour ne pas concurrencer les tracés.

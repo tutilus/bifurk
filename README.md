@@ -112,6 +112,9 @@ serveur de routage, comme point du trajet.
   connus, et « Ajouter comme étape ».
 - Une goutte signale de l'eau potable ; un robinet, un point d'eau dont la potabilité n'est pas indiquée.
 - Réglages : catégories affichées et distance autour du trajet (500 m par défaut).
+- **Alerte sur l'eau** : le résultat signale les portions de 30 km ou plus sans eau potable (seuil réglable, 0 pour ne
+  plus être prévenu). Elle marche aussi quand les points sont masqués, une fois le fichier téléchargé. Les robinets à la
+  potabilité inconnue ne comptent pas.
 - La première fois, l'application demande votre accord pour télécharger le fichier de toute la France (environ 2,5 Mo),
   qui sert ensuite hors ligne et se met à jour au plus une fois par semaine. Le trajet n'est jamais envoyé.
 

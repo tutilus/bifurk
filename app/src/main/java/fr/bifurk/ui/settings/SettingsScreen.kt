@@ -139,6 +139,17 @@ private fun PoiSection(state: SettingsUiState, viewModel: SettingsViewModel) {
             textStyle = BifurkType.body,
             modifier = Modifier.fillMaxWidth(),
         )
+        OutlinedTextField(
+            value = state.waterGap,
+            onValueChange = viewModel::onWaterGapChange,
+            label = { Text("Alerte sans eau potable (km)") },
+            singleLine = true,
+            isError = state.waterGapError != null,
+            supportingText = { Text(state.waterGapError ?: "Prévient à partir de cette distance sans point d'eau. 0 : jamais.") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+            textStyle = BifurkType.body,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
