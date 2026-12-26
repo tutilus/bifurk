@@ -21,8 +21,10 @@ task poi:build                    # écrit build/poi-france.tsv.gz
   « incertain » sans ce tag : un robinet dont la potabilité n'est pas indiquée.
 - `exclude` : tags qui écartent un point. Les accès privés le sont toujours.
 - `gpx_type` : `<type>` des fichiers GPX exportés, le seul champ que lit Bryton Active. Mots reconnus à l'essai :
-  « Water » (goutte), « Restaurant », « Food », « Cafe », « Store » (fourchette) et « Rest Area » (groupe de personnes) ; les
-  autres, dont « Toilet », « Campground » et « Bakery », s'affichent sans symbole.
+  - goutte : « Water » ; fourchette : « Restaurant », « Food », « Cafe », « Store » ;
+  - groupe de personnes : « Rest Area », « Meeting Spot », « Bike Shop » ; croix : « First Aid », « Aid Station » ;
+  - montagne : « Summit », « Peak » ; coche : « Checkpoint », « Check Point », « Info », « Transition » ; « S » : « Sprint » ;
+  - tout autre mot donne une cible, dont « Toilet », « Campground », « Bakery », « Pharmacy » et « Mountain ».
 - `gpx_symbol` : symbole écrit dans les fichiers GPX exportés, parmi les noms de Garmin, que d'autres applications lisent aussi.
 - `min_count` : en dessous, la réponse d'Overpass est jugée incomplète et rien n'est publié.
 - Une nouvelle catégorie demande aussi une icône dans `PoiIcons` ; sinon, elle s'affiche avec une épingle.
