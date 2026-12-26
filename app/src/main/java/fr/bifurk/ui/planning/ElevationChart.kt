@@ -65,7 +65,8 @@ internal fun cursorReading(profile: ElevationProfile, distanceM: Int, cursorM: D
  * le repère.
  *
  * @param distanceM distance annoncée de l'itinéraire ; celle du profil en diffère de quelques mètres ;
- * @param cursorM,onCursor repère, en distance sur le profil.
+ * @param cursorM,onCursor repère, en distance sur le profil ;
+ * @param marks distances des points d'intérêt, marquées d'un trait sous le profil.
  */
 @Composable
 internal fun ElevationChart(
@@ -75,6 +76,7 @@ internal fun ElevationChart(
     cursorM: Double?,
     onCursor: (Double) -> Unit,
     modifier: Modifier = Modifier,
+    marks: List<Double> = emptyList(),
 ) {
     val c = BifurkTheme.colors
     val currentOnCursor by rememberUpdatedState(onCursor)
@@ -147,5 +149,16 @@ internal fun ElevationChart(
                     drawCircle(c.routeCasing, 3.dp.toPx(), Offset(x, y))
                 },
         )
+        // Sous le profil, pour ne pas cacher les sommets ; la liste donne la même information en texte.
+        if (marks.isNotEmpty()) {
+            Spacer(
+                Modifier.fillMaxWidth().height(8.dp).drawBehind {
+                    marks.forEach { mark ->
+                        val x = (mark / length * size.width).toFloat().coerceIn(0f, size.width)
+                        drawLine(c.ink, Offset(x, 0f), Offset(x, size.height), 1.5.dp.toPx())
+                    }
+                },
+            )
+        }
     }
 }

@@ -2,6 +2,7 @@ package fr.bifurk.ui.poi
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,6 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -77,6 +80,43 @@ fun PoiCard(item: RoutePoi, canAdd: Boolean, onAdd: () -> Unit, onClose: () -> U
             }
         }
     }
+}
+
+/** Points d'intérêt dans l'ordre du trajet ; [onSelect] reçoit la place du point touché. */
+@Composable
+fun PoiListDialog(pois: List<RoutePoi>, onSelect: (Int) -> Unit, onClose: () -> Unit) {
+    val c = BifurkTheme.colors
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Au fil du trajet", style = BifurkType.title) },
+        text = {
+            LazyColumn {
+                itemsIndexed(pois) { index, item ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable(onClickLabel = "Voir sur la carte") { onSelect(index) }
+                            .heightIn(min = 56.dp)
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(PoiIcons.of(item.poi), contentDescription = item.poi.category.name, tint = c.ink)
+                        Column(Modifier.weight(1f)) {
+                            Text(item.poi.title, style = BifurkType.body, color = c.ink)
+                            Text(
+                                "À ${formatDistance(item.distanceM.roundToInt())} du départ, à ${formatDistance(item.gapM.roundToInt())} du tracé",
+                                style = BifurkType.bodySm,
+                                color = c.inkMuted,
+                            )
+                            if (item.poi.uncertain) Text("Potabilité non indiquée", style = BifurkType.bodySm, color = c.brique)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text("Fermer", style = BifurkType.label) } },
+    )
 }
 
 /** Recherche en cours, échec, ou rien à montrer ; ne s'affiche pas quand la carte parle d'elle-même. */

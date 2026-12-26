@@ -1,6 +1,8 @@
 package fr.bifurk.gpx
 
+import fr.bifurk.model.LatLon
 import fr.bifurk.model.Place
+import fr.bifurk.model.Poi
 import fr.bifurk.model.TrackPoint
 import java.time.Instant
 import java.time.temporal.ChronoUnit
@@ -29,7 +31,8 @@ data class GpxOptions(
 object GpxWriter {
     /**
      * @param points au moins un point ;
-     * @param places départ, étapes et arrivée, dans l'ordre.
+     * @param places départ, étapes et arrivée, dans l'ordre ;
+     * @param pois points d'intérêt à ajouter comme points de repère, dans l'ordre du trajet.
      */
     fun write(
         name: String,
@@ -37,6 +40,7 @@ object GpxWriter {
         places: List<Place>,
         options: GpxOptions = GpxOptions(),
         time: Instant = Instant.now(),
+        pois: List<Poi> = emptyList(),
     ): String {
         require(points.isNotEmpty()) { "un tracé vide ne s'exporte pas" }
         val kept = options.maxPoints?.let { TrackSimplifier.simplify(points, it) } ?: points
@@ -52,10 +56,10 @@ object GpxWriter {
             append("      <license>https://www.openstreetmap.org/copyright</license>\n    </copyright>\n")
             append("    <time>${time.truncatedTo(ChronoUnit.SECONDS)}</time>\n  </metadata>\n")
             // Ordre imposé par le schéma : wpt, puis rte, puis trk.
-            if (options.stops) places.forEach { place ->
-                append("  <wpt ${position(place.position.lat, place.position.lon)}>\n    <name>${escape(place.title)}</name>\n")
-                if (place.detail.isNotBlank()) append("    <desc>${escape(place.detail)}</desc>\n")
-                append("  </wpt>\n")
+            if (options.stops) places.forEach { waypoint(it.position, it.title, it.detail) }
+            pois.forEach { poi ->
+                val detail = listOfNotNull("Potabilité non indiquée".takeIf { poi.uncertain }, poi.hours).joinToString(" – ")
+                waypoint(poi.position, poi.title, detail, poi.category.name)
             }
             when (options.format) {
                 GpxFormat.TRACK -> {
@@ -71,6 +75,13 @@ object GpxWriter {
             }
             append("</gpx>\n")
         }
+    }
+
+    private fun StringBuilder.waypoint(position: LatLon, name: String, detail: String, type: String? = null) {
+        append("  <wpt ${position(position.lat, position.lon)}>\n    <name>${escape(name)}</name>\n")
+        if (detail.isNotBlank()) append("    <desc>${escape(detail)}</desc>\n")
+        if (type != null) append("    <type>${escape(type)}</type>\n")
+        append("  </wpt>\n")
     }
 
     private fun StringBuilder.point(indent: String, tag: String, p: TrackPoint) {

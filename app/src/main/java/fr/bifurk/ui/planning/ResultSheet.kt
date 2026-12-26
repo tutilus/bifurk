@@ -27,6 +27,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
@@ -43,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import fr.bifurk.model.RouteVariant
 import fr.bifurk.ui.format.formatDay
 import fr.bifurk.analysis.DryStretch
+import fr.bifurk.model.RoutePoi
 import fr.bifurk.ui.format.formatDistance
 import fr.bifurk.ui.format.formatDuration
 import fr.bifurk.ui.format.formatElevation
@@ -82,6 +84,8 @@ internal fun ResultSheet(
     sections: List<RouteSection>,
     water: WaterAlert?,
     noCampsiteKm: Int?,
+    pois: List<RoutePoi>,
+    onListPois: () -> Unit,
     cursorM: Double?,
     onCursor: (Double) -> Unit,
     onEnableRouting: () -> Unit,
@@ -138,7 +142,7 @@ internal fun ResultSheet(
                         item == null -> Unit
                         expanded -> {
                             VariantTabs(route.items, item.variant, onSelect)
-                            Detail(item, coloring, onColoring, sections, water, noCampsiteKm, cursorM, onCursor, onExport)
+                            Detail(item, coloring, onColoring, sections, water, noCampsiteKm, pois, onListPois, cursorM, onCursor, onExport)
                             FailureActions(route, onRetry, onOpenSettings)
                         }
                         else -> Summary(item, coloring, water, cursorM)
@@ -292,6 +296,8 @@ private fun Detail(
     sections: List<RouteSection>,
     water: WaterAlert?,
     noCampsiteKm: Int?,
+    pois: List<RoutePoi>,
+    onListPois: () -> Unit,
     cursorM: Double?,
     onCursor: (Double) -> Unit,
     onExport: () -> Unit,
@@ -320,9 +326,15 @@ private fun Detail(
     ColoringSwitch(coloring, onColoring)
     Shares(ready, coloring)
     if (elevation != null) {
-        ElevationChart(elevation, stats.distanceM, sections, cursorM, onCursor)
+        ElevationChart(elevation, stats.distanceM, sections, cursorM, onCursor, marks = pois.map { it.distanceM })
     } else {
         Text("Altitude inconnue sur ce trajet : ni profil, ni pente.", style = BifurkType.bodySm, color = c.inkMuted)
+    }
+    if (pois.isNotEmpty()) {
+        TextButton(onClick = onListPois, modifier = Modifier.heightIn(min = 48.dp)) {
+            Icon(BifurkIcons.Pin, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
+            Text("Points d'intérêt au fil du trajet (${pois.size})", style = BifurkType.label)
+        }
     }
     val shares = coloring.shares(stats, c)
     if (shares.isNotEmpty()) ShareLegend(shares)
