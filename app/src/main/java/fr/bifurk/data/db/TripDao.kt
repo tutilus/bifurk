@@ -29,6 +29,8 @@ data class TripEntity(
     val uid: String,
     @ColumnInfo("journey_id") val journeyId: Long? = null,
     @ColumnInfo("journey_rank") val journeyRank: Int = 0,
+    /** Son tracé vient d'un fichier : voir [TripTrackEntity]. */
+    val imported: Boolean = false,
 )
 
 /** Chiffres de la variante choisie, tous absents tant qu'aucun calcul n'a abouti. */
@@ -54,6 +56,13 @@ data class WaypointEntity(
     val lon: Double,
 )
 
+/** Tracé importé, compressé (`TrackCodec`). Table à part : la liste des trajets n'a pas à le lire. */
+@Entity(
+    tableName = "trip_track",
+    foreignKeys = [ForeignKey(TripEntity::class, ["id"], ["trip_id"], onDelete = ForeignKey.CASCADE)],
+)
+class TripTrackEntity(@PrimaryKey @ColumnInfo("trip_id") val tripId: Long, val track: ByteArray)
+
 data class TripWithWaypoints(
     @Embedded val trip: TripEntity,
     /** Dans un ordre quelconque : à trier par [WaypointEntity.position]. */
@@ -73,8 +82,17 @@ abstract class TripDao {
     @Insert
     protected abstract suspend fun insert(waypoints: List<WaypointEntity>)
 
-    @Query("UPDATE trip SET bike_id = :bikeId, updated_at = :now WHERE id = :id")
-    protected abstract suspend fun touch(id: Long, bikeId: String, now: Long): Int
+    @Query("UPDATE trip SET bike_id = :bikeId, imported = :imported, updated_at = :now WHERE id = :id")
+    protected abstract suspend fun touch(id: Long, bikeId: String, imported: Boolean, now: Long): Int
+
+    @Insert
+    protected abstract suspend fun insert(track: TripTrackEntity)
+
+    @Query("DELETE FROM trip_track WHERE trip_id = :id")
+    protected abstract suspend fun clearTrack(id: Long)
+
+    @Query("SELECT track FROM trip_track WHERE trip_id = :id")
+    abstract suspend fun track(id: Long): ByteArray?
 
     @Query("DELETE FROM waypoint WHERE trip_id = :id")
     protected abstract suspend fun clearWaypoints(id: Long)
@@ -91,18 +109,31 @@ abstract class TripDao {
     @Query("DELETE FROM trip WHERE id = :id")
     abstract suspend fun delete(id: Long)
 
-    /** @param waypoints leur [WaypointEntity.tripId] est remplacé par l'identifiant créé, renvoyé. */
+    /**
+     * @param waypoints leur [WaypointEntity.tripId] est remplacé par l'identifiant créé, renvoyé ;
+     * @param track tracé importé, s'il y en a un.
+     */
     @Transaction
-    open suspend fun create(trip: TripEntity, waypoints: List<WaypointEntity>): Long {
-        val id = insert(trip)
+    open suspend fun create(trip: TripEntity, waypoints: List<WaypointEntity>, track: ByteArray?): Long {
+        val id = insert(trip.copy(imported = track != null))
         insert(waypoints.map { it.copy(tripId = id) })
+        if (track != null) insert(TripTrackEntity(id, track))
         return id
     }
 
-    /** Remplace les points, le vélo et les chiffres d'un trajet ; sans effet s'il a été supprimé. */
+    /** Remplace les points, le vélo, les chiffres et le tracé importé d'un trajet ; sans effet s'il a été supprimé. */
     @Transaction
-    open suspend fun replace(id: Long, bikeId: String, summary: SummaryColumns?, waypoints: List<WaypointEntity>, now: Long) {
-        if (touch(id, bikeId, now) == 0) return
+    open suspend fun replace(
+        id: Long,
+        bikeId: String,
+        summary: SummaryColumns?,
+        waypoints: List<WaypointEntity>,
+        track: ByteArray?,
+        now: Long,
+    ) {
+        if (touch(id, bikeId, track != null, now) == 0) return
+        clearTrack(id)
+        if (track != null) insert(TripTrackEntity(id, track))
         clearWaypoints(id)
         insert(waypoints.map { it.copy(tripId = id) })
         setSummary(id, summary?.variantId, summary?.distanceM, summary?.durationS, summary?.ascentM)

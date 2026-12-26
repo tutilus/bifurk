@@ -17,10 +17,19 @@ import fr.bifurk.data.settings.BikeStore
 import fr.bifurk.data.settings.ConsentStore
 import fr.bifurk.data.settings.RoutingServerStore
 import fr.bifurk.data.trips.CurrentTrip
+import fr.bifurk.data.trips.CurrentImport
 import fr.bifurk.data.trips.CurrentTripStore
+import fr.bifurk.data.trips.ImportStore
 import fr.bifurk.data.trips.TripStore
+import fr.bifurk.analysis.Corridor
+import fr.bifurk.analysis.ElevationAnalyzer
+import kotlinx.coroutines.CompletableDeferred
+import fr.bifurk.gpx.GpxContent
+import fr.bifurk.gpx.GpxException
 import fr.bifurk.gpx.GpxOptions
+import fr.bifurk.gpx.GpxReader
 import fr.bifurk.gpx.GpxWriter
+import fr.bifurk.gpx.TrackSimplifier
 import fr.bifurk.gpx.gpxFileName
 import fr.bifurk.model.BikeType
 import fr.bifurk.model.RouteRequest
@@ -29,6 +38,7 @@ import fr.bifurk.model.RouteVariant
 import fr.bifurk.model.RoutedTrack
 import fr.bifurk.model.Trip
 import fr.bifurk.model.TripSummary
+import fr.bifurk.model.ImportedTrack
 import fr.bifurk.model.LatLon
 import fr.bifurk.model.Place
 import fr.bifurk.model.Poi
@@ -52,6 +62,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import javax.inject.Inject
+import kotlin.math.roundToInt
 
 sealed interface SearchState {
     /** Moins de [PlanningViewModel.MIN_QUERY_LENGTH] caractères : rien n'est envoyé. */
@@ -117,13 +128,28 @@ data class PlanningUiState(
     /** Trajet enregistré dont vient celui affiché, modifié ou non depuis. */
     val tripId: Long? = null,
     val export: ExportState = ExportState.Idle,
+    /** Tracé venu d'un fichier, proposé comme une variante de plus. */
+    val imported: ImportedTrack? = null,
+    /** Le tracé importé est seul affiché, tel quel : ses points ne se modifient pas avant [PlanningViewModel.recalculate]. */
+    val locked: Boolean = false,
+    val importing: ImportState = ImportState.Idle,
 ) {
     val openedTrip: Trip? get() = trips.find { it.id == tripId }
 
     /** Le trajet affiché est complet et diffère de sa version enregistrée, ou n'en a pas. */
     val unsaved: Boolean
         get() = stops.waypoints() != null &&
-            openedTrip.let { it == null || it.places != stops.places() || it.bikeId != bike?.id }
+            openedTrip.let { it == null || it.places != savedPlaces || it.bikeId != bike?.id || it.imported != (savedTrack != null) }
+
+    /** Tracé à garder en enregistrant : celui du fichier, si c'est la variante choisie. */
+    val savedTrack: ImportedTrack? get() = imported?.takeIf { selectedVariant == IMPORTED }
+
+    /** Points à enregistrer. */
+    val savedPlaces: List<Place> get() = savedTrack?.places ?: stops.places()
+
+    /** Nom proposé pour enregistrer le trajet. */
+    val suggestedName: String
+        get() = savedTrack?.name ?: savedPlaces.let { if (it.size < 2) "" else "${it.first().title} – ${it.last().title}" }
 
     /** « Travail – Sécurisée » : nom du trajet enregistré, ou ses extrémités, et variante sélectionnée. */
     val exportName: String?
@@ -131,8 +157,8 @@ data class PlanningUiState(
             val places = stops.places()
             val variant = selectedVariant ?: return null
             if (places.size < 2) return null
-            val trip = openedTrip?.takeIf { !unsaved }?.name ?: "${places.first().title} – ${places.last().title}"
-            return "$trip – ${variant.label}"
+            val trip = openedTrip?.takeIf { !unsaved }?.name ?: suggestedName
+            return if (variant == IMPORTED) trip else "$trip – ${variant.label}"
         }
 
     /** Chiffres à enregistrer avec le trajet. */
@@ -153,6 +179,19 @@ data class PlanningUiState(
 }
 
 private fun Stops.places(): List<Place> = items.mapNotNull { it.place }
+
+/** Import d'un fichier GPX. */
+sealed interface ImportState {
+    data object Idle : ImportState
+    data object Reading : ImportState
+
+    /** Le trajet en cours, non enregistré, serait perdu. */
+    data class Confirm(val imported: ImportedTrack, val trackCount: Int) : ImportState
+    data class Message(val title: String, val text: String) : ImportState
+}
+
+/** Variante d'un tracé importé, à côté de celles du catalogue. */
+internal val IMPORTED = RouteVariant("IMPORTED", "Importé")
 
 /** Export GPX de la variante sélectionnée. */
 sealed interface ExportState {
@@ -175,6 +214,8 @@ sealed interface LocationState {
 /** Tout ce dont dépend le calcul ; un changement le relance. */
 private data class RouteInputs(
     val waypoints: List<LatLon>?,
+    val imported: ImportedTrack?,
+    val locked: Boolean,
     val allowed: Boolean,
     val configured: Boolean,
     val bike: BikeType,
@@ -193,6 +234,7 @@ class PlanningViewModel @Inject constructor(
     private val tripStore: TripStore,
     private val currentTrip: CurrentTripStore,
     private val gpxFiles: GpxFiles,
+    private val importStore: ImportStore,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(PlanningUiState(selectedVariant = catalog.variants.first(), bikes = catalog.bikes))
@@ -201,6 +243,11 @@ class PlanningViewModel @Inject constructor(
     private var searchJob: Job? = null
     private var locationJob: Job? = null
     private var exportJob: Job? = null
+    private var importJob: Job? = null
+
+    /** Trajet en cours et trajets enregistrés relus : on sait si l'on peut remplacer celui qui est affiché. */
+    private val restored = CompletableDeferred<Unit>()
+    private val tripsLoaded = CompletableDeferred<Unit>()
     private var mapCenter: LatLon? = null
     private val retries = MutableStateFlow(0)
 
@@ -215,15 +262,27 @@ class PlanningViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
-            tripStore.trips.collect { trips -> _state.update { it.copy(trips = trips) } }
+            tripStore.trips.collect { trips ->
+                _state.update { it.copy(trips = trips) }
+                tripsLoaded.complete(Unit)
+            }
         }
         // Reprend le trajet affiché la dernière fois, puis mémorise chaque changement.
         viewModelScope.launch {
+            val current = importStore.load()
             currentTrip.load()?.let { saved ->
                 _state.update { s ->
                     // L'utilisateur a pu commencer un autre trajet entre-temps.
-                    if (s.stops != Stops() || s.editing != null) s else s.withTrip(saved.places, saved.tripId, saved.variantId)
+                    if (s.stops != Stops() || s.editing != null) {
+                        s
+                    } else {
+                        s.withTrip(saved.places, saved.tripId, saved.variantId, current?.imported, current?.locked == true)
+                    }
                 }
+            }
+            restored.complete(Unit)
+            launch {
+                _state.map { s -> s.imported?.let { CurrentImport(it, s.locked) } }.distinctUntilChanged().collect(importStore::save)
             }
             _state.map { s -> CurrentTrip(s.stops.items.map { it.place }, s.tripId, s.selectedVariant?.id) }
                 .distinctUntilChanged()
@@ -240,27 +299,40 @@ class PlanningViewModel @Inject constructor(
         // calcul annule le précédent.
         viewModelScope.launch {
             combine(
-                _state.map { it.stops.waypoints() }.distinctUntilChanged(),
+                _state.map { Triple(it.stops.waypoints(), it.imported, it.locked) }.distinctUntilChanged(),
                 settings.consents.map { it.routing }.distinctUntilChanged(),
                 servers.routingServer.distinctUntilChanged(),
                 _state.map { it.bike }.filterNotNull().distinctUntilChanged(),
                 retries,
-            ) { waypoints, allowed, server, bike, _ -> RouteInputs(waypoints, allowed, server.isConfigured, bike) }
-                .collectLatest { (waypoints, allowed, configured, bike) ->
+            ) { (waypoints, imported, locked), allowed, server, bike, _ -> RouteInputs(waypoints, imported, locked, allowed, server.isConfigured, bike) }
+                .collectLatest { (waypoints, imported, locked, allowed, configured, bike) ->
                     when {
+                        // Aucun calcul : ni accord ni serveur nécessaires.
+                        imported != null && locked -> showRoute(RouteState.Variants(listOf(imported.toVariant(bike))))
                         waypoints == null -> showRoute(RouteState.Idle)
                         !allowed -> showRoute(RouteState.NeedsConsent)
                         !configured -> showRoute(RouteState.NeedsServer)
-                        else -> computeVariants(waypoints, bike)
+                        else -> computeVariants(waypoints, bike, imported)
                     }
                 }
         }
     }
 
-    private fun PlanningUiState.withTrip(places: List<Place?>, tripId: Long?, variantId: String?) = copy(
+    private fun PlanningUiState.withTrip(
+        places: List<Place?>,
+        tripId: Long?,
+        variantId: String?,
+        imported: ImportedTrack? = null,
+        locked: Boolean = false,
+    ) = copy(
         stops = Stops.of(places),
         tripId = tripId,
-        selectedVariant = catalog.variants.find { it.id == variantId } ?: selectedVariant,
+        imported = imported,
+        locked = locked,
+        selectedVariant = when {
+            imported != null && (locked || variantId == IMPORTED.id) -> IMPORTED
+            else -> catalog.variants.find { it.id == variantId } ?: selectedVariant.takeIf { it != IMPORTED } ?: catalog.variants.first()
+        },
         editing = null,
         picking = null,
         cursorM = null,
@@ -268,10 +340,31 @@ class PlanningViewModel @Inject constructor(
 
     /** Affiche un trajet enregistré, avec son vélo et sa variante, à la place du trajet en cours. */
     fun openTrip(trip: Trip) {
+        importJob?.cancel()
+        if (trip.imported) {
+            importJob = viewModelScope.launch {
+                val track = tripStore.track(trip.id)
+                if (track != null) {
+                    show(trip, ImportedTrack(trip.name, trip.places, track))
+                } else {
+                    show(trip, null)
+                    val text = "Le tracé importé de ce trajet est illisible. Bifurk calcule un trajet entre ses deux extrémités."
+                    _state.update { it.copy(importing = ImportState.Message("Tracé illisible", text)) }
+                }
+            }
+        } else {
+            show(trip, null)
+        }
+    }
+
+    private fun show(trip: Trip, imported: ImportedTrack?) {
         stopSearching()
         val bike = catalog.bikes.find { it.id == trip.bikeId }
         // Points et vélo ensemble : un seul calcul, et le trajet n'apparaît pas comme modifié.
-        _state.update { it.withTrip(trip.places, trip.id, trip.summary?.variantId).copy(bike = bike ?: it.bike) }
+        _state.update {
+            it.withTrip(trip.places, trip.id, trip.summary?.variantId, imported, locked = imported != null)
+                .copy(bike = bike ?: it.bike, coloring = imported?.coloring() ?: it.coloring)
+        }
         bike?.let(::selectBike)
     }
 
@@ -280,13 +373,96 @@ class PlanningViewModel @Inject constructor(
         _state.update { it.withTrip(emptyList(), tripId = null, variantId = null) }
     }
 
+    /** Le type de voie est inconnu : la pente est tout ce que l'on peut colorer. */
+    private fun ImportedTrack.coloring() = RouteColoring.SLOPE.takeIf { track.points.any { it.ele != null } }
+
+    /** Lit un fichier GPX et l'affiche tel quel, après confirmation si un trajet non enregistré serait perdu. */
+    fun importGpx(uri: String) {
+        importJob?.cancel()
+        _state.update { it.copy(importing = ImportState.Reading) }
+        importJob = viewModelScope.launch {
+            val ready = try {
+                val file = gpxFiles.read(uri)
+                withContext(Dispatchers.Default) { GpxReader.read(file.bytes.inputStream()).let { ImportState.Confirm(it.toImported(file.name), it.trackCount) } }
+            } catch (e: GpxException) {
+                _state.update { it.copy(importing = ImportState.Message("Import impossible", e.message.orEmpty())) }
+                return@launch
+            } catch (e: IOException) {
+                val text = "Le fichier n'a pas pu être lu. Enregistrez-le sur le téléphone, puis importez-le depuis « Mes trajets »."
+                _state.update { it.copy(importing = ImportState.Message("Import impossible", text)) }
+                return@launch
+            }
+            restored.await()
+            tripsLoaded.await()
+            _state.first { it.bike != null }
+            if (_state.value.unsaved) _state.update { it.copy(importing = ready) } else show(ready)
+        }
+    }
+
+    /** @param ready import affiché par la fenêtre, déjà refermée quand elle confirme. */
+    fun confirmImport(ready: ImportState.Confirm) = show(ready)
+
+    fun closeImport() {
+        importJob?.cancel()
+        _state.update { it.copy(importing = ImportState.Idle) }
+    }
+
+    private fun show(ready: ImportState.Confirm) {
+        stopSearching()
+        val message = if (ready.trackCount > 1) {
+            ImportState.Message("Tracé importé", "Ce fichier contient ${ready.trackCount} tracés : seul le premier est affiché.")
+        } else {
+            ImportState.Idle
+        }
+        _state.update {
+            it.withTrip(ready.imported.places, tripId = null, variantId = null, ready.imported, locked = true)
+                .copy(importing = message, coloring = ready.imported.coloring() ?: it.coloring)
+        }
+    }
+
+    private fun GpxContent.toImported(fileName: String?): ImportedTrack {
+        val ends = listOf(points.first(), points.last()).map { p ->
+            val position = LatLon(p.lat, p.lon)
+            val near = Corridor.around(position, END_NAME_RADIUS_M)
+            val named = waypoints.mapNotNull { (name, at) -> near.locate(at)?.let { name to it.gapM } }.minByOrNull { it.second }
+            if (named != null) Place(named.first, "", position) else mapPlace(position)
+        }
+        val fallback = fileName?.substringBeforeLast('.')?.trim()?.take(100)?.ifEmpty { null } ?: "Trajet importé"
+        val length = ElevationAnalyzer.cumulativeDistances(points).last().roundToInt()
+        return ImportedTrack(name ?: fallback, ends, RoutedTrack(points, emptyList(), length))
+    }
+
+    /** Calcule les variantes de Bifurk entre quelques points du tracé importé, qui reste proposé à côté. */
+    fun recalculate() {
+        val imported = _state.value.imported ?: return
+        val kept = TrackSimplifier.simplify(imported.track.points, Stops.MAX, RECALCULATE_GAP_M)
+        val steps = kept.subList(1, kept.lastIndex).map { mapPlace(LatLon(it.lat, it.lon)) }
+        _state.update {
+            it.copy(
+                stops = Stops.of(listOf(imported.places.first()) + steps + imported.places.last()),
+                locked = false,
+                selectedVariant = catalog.variants.first(),
+                coloring = RouteColoring.SAFETY,
+                cursorM = null,
+            )
+        }
+    }
+
+    /** Revient au tracé du fichier, seul, par exemple si le calcul en ligne est refusé. */
+    fun showImported() {
+        _state.update { s ->
+            val imported = s.imported ?: return@update s
+            s.withTrip(imported.places, s.tripId, null, imported, locked = true).copy(coloring = imported.coloring() ?: s.coloring)
+        }
+    }
+
     /** Enregistre le trajet affiché comme nouveau trajet. */
     fun saveTrip(name: String) {
         val s = _state.value
         val bike = s.bike ?: return
         if (s.stops.waypoints() == null || name.isBlank()) return
         viewModelScope.launch {
-            val id = tripStore.create(name.trim(), s.stops.places(), bike.id, s.summary)
+            val id = tripStore.create(name.trim(), s.savedPlaces, bike.id, s.summary, s.savedTrack?.track)
             _state.update { it.copy(tripId = id) }
         }
     }
@@ -297,7 +473,7 @@ class PlanningViewModel @Inject constructor(
         val bike = s.bike ?: return
         val trip = s.openedTrip ?: return
         if (s.stops.waypoints() == null) return
-        viewModelScope.launch { tripStore.replace(trip.id, s.stops.places(), bike.id, s.summary) }
+        viewModelScope.launch { tripStore.replace(trip.id, s.savedPlaces, bike.id, s.summary, s.savedTrack?.track) }
     }
 
     fun renameTrip(id: Long, name: String) {
@@ -355,8 +531,8 @@ class PlanningViewModel @Inject constructor(
     private fun showRoute(route: RouteState) = _state.update { it.copy(route = route, cursorM = null) }
 
     /** Calcule toutes les variantes en parallèle ; chacune s'affiche dès qu'elle est prête. */
-    private suspend fun computeVariants(waypoints: List<LatLon>, bike: BikeType) = coroutineScope {
-        showRoute(RouteState.Variants(catalog.variants.map { VariantRoute(it, VariantState.Loading) }))
+    private suspend fun computeVariants(waypoints: List<LatLon>, bike: BikeType, imported: ImportedTrack?) = coroutineScope {
+        showRoute(RouteState.Variants(catalog.variants.map { VariantRoute(it, VariantState.Loading) } + listOfNotNull(imported?.toVariant(bike))))
         catalog.variants.forEach { variant ->
             launch {
                 val result = compute(waypoints, bike, variant)
@@ -367,6 +543,9 @@ class PlanningViewModel @Inject constructor(
             }
         }
     }
+
+    private fun ImportedTrack.toVariant(bike: BikeType) =
+        VariantRoute(IMPORTED, VariantState.Ready(track, analyzer.analyze(track, catalog.speeds(bike))))
 
     private suspend fun compute(waypoints: List<LatLon>, bike: BikeType, variant: RouteVariant): VariantState = try {
         val profile = catalog.resolve(variant, bike)
@@ -388,7 +567,7 @@ class PlanningViewModel @Inject constructor(
 
     /** Appui sur un tracé de la carte. */
     fun selectVariant(id: String) {
-        catalog.variants.find { it.id == id }?.let(::selectVariant)
+        (catalog.variants + IMPORTED).find { it.id == id }?.let(::selectVariant)
     }
 
     /** Repère placé depuis le profil, à [distanceM] du départ. */
@@ -414,7 +593,11 @@ class PlanningViewModel @Inject constructor(
         viewModelScope.launch { settings.saveConsents(settings.consents.first().copy(routing = true)) }
     }
 
+    /** Un tracé importé ne se modifie pas : l'écran propose de le recalculer. */
+    private fun changeStops(change: PlanningUiState.() -> PlanningUiState) = _state.update { if (it.locked) it else it.change() }
+
     fun edit(id: Long) {
+        if (_state.value.locked) return
         stopSearching()
         _state.update { it.copy(editing = id) }
     }
@@ -451,19 +634,19 @@ class PlanningViewModel @Inject constructor(
 
     /** Ajoute une étape avant l'arrivée et ouvre sa recherche. */
     fun addStep() {
-        if (!_state.value.stops.canAdd) return
+        if (_state.value.locked || !_state.value.stops.canAdd) return
         _state.update { it.copy(stops = it.stops.addStep()) }
         edit(_state.value.stops.items.let { it[it.lastIndex - 1].id })
     }
 
-    fun removeStop(id: Long) = _state.update { it.copy(stops = it.stops.remove(id)) }
+    fun removeStop(id: Long) = changeStops { copy(stops = stops.remove(id)) }
 
-    fun moveStop(from: Int, to: Int) = _state.update { it.copy(stops = it.stops.move(from, to)) }
+    fun moveStop(from: Int, to: Int) = changeStops { copy(stops = stops.move(from, to)) }
 
-    fun reverse() = _state.update { it.copy(stops = it.stops.reversed()) }
+    fun reverse() = changeStops { copy(stops = stops.reversed()) }
 
     /** Appui long sur la carte. */
-    fun addFromMap(position: LatLon) = _state.update { it.copy(stops = it.stops.addFromMap(mapPlace(position))) }
+    fun addFromMap(position: LatLon) = changeStops { copy(stops = stops.addFromMap(mapPlace(position))) }
 
     /**
      * Point du trajet qui suit [position] le long du tracé sélectionné ; `null` sans tracé.
@@ -484,21 +667,21 @@ class PlanningViewModel @Inject constructor(
      */
     fun pullRoute(from: LatLon, to: LatLon) {
         val next = stopAfter(from) ?: return
-        _state.update { s ->
-            val path = s.selectedRoute?.takeIf { to == from }?.let { TrackPath(it.track.points) }
+        changeStops {
+            val path = selectedRoute?.takeIf { to == from }?.let { TrackPath(it.track.points) }
             val position = path?.nearest(from)?.let(path::positionAt) ?: to
-            s.copy(stops = s.stops.insertBefore(next, mapPlace(position)))
+            copy(stops = stops.insertBefore(next, mapPlace(position)))
         }
     }
 
     /** Ajoute [place], proche du tracé sélectionné, là où le trajet passe devant. */
     fun addNearRoute(place: Place) {
         val next = stopAfter(place.position) ?: return
-        _state.update { it.copy(stops = it.stops.insertBefore(next, place)) }
+        changeStops { copy(stops = stops.insertBefore(next, place)) }
     }
 
     /** Marqueur déposé ailleurs sur la carte. */
-    fun moveMarker(id: Long, position: LatLon) = _state.update { it.copy(stops = it.stops.set(id, mapPlace(position))) }
+    fun moveMarker(id: Long, position: LatLon) = changeStops { copy(stops = stops.set(id, mapPlace(position))) }
 
     /** Passe de la recherche au placement du point au centre de la carte. */
     fun startPicking() {
@@ -569,5 +752,11 @@ class PlanningViewModel @Inject constructor(
     companion object {
         const val MIN_QUERY_LENGTH = 3
         const val DEBOUNCE_MS = 300L
+
+        /** Un point de repère du fichier donne son nom au départ ou à l'arrivée s'il en est à moins de 100 m. */
+        private const val END_NAME_RADIUS_M = 100.0
+
+        /** Une étape de plus ne sert à rien si le tracé simplifié passe déjà à moins de 300 m du vrai. */
+        private const val RECALCULATE_GAP_M = 300.0
     }
 }

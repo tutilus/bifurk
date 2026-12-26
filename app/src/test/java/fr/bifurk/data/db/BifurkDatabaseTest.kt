@@ -81,6 +81,22 @@ class BifurkDatabaseTest {
         assertEquals(places.size, left)
     }
 
+    @Test
+    fun `un tracé importé suit son trajet`() = runTest {
+        val track = RoutedTrack(listOf(TrackPoint(48.1, 2.1, 35.0), TrackPoint(48.2, 2.1, null)), emptyList(), 11_100)
+        val id = store.create("Loire", places.take(2), "VAE", null, track)
+        assertTrue(store.trips.first().single().imported)
+        assertEquals(track, store.track(id))
+        store.replace(id, places.take(2), "VAE", null, track.copy(lengthM = 5))
+        assertEquals(5, store.track(id)!!.lengthM)
+        store.replace(id, places, "VAE", null)
+        assertNull(store.track(id))
+        assertEquals(false, store.trips.first().single().imported)
+        store.delete(store.create("B", places, "VAE", null, track))
+        val left = withContext(Dispatchers.IO) { db.query("SELECT COUNT(*) FROM trip_track", null).use { it.moveToFirst(); it.getInt(0) } }
+        assertEquals(0, left)
+    }
+
     private suspend fun journeyTrips() = journeys.journeys.first().associate { j -> j.name to j.trips.map { it.name } }
 
     @Test
@@ -139,7 +155,7 @@ class BifurkDatabaseTest {
             old.version = 1
         }
         // Room compare le schéma obtenu à celui attendu, et refuse d'ouvrir la base s'il diffère.
-        val migrated = Room.databaseBuilder(app, BifurkDatabase::class.java, "v1.db").addMigrations(MIGRATION_1_2).build()
+        val migrated = Room.databaseBuilder(app, BifurkDatabase::class.java, "v1.db").addMigrations(*MIGRATIONS).build()
         try {
             val trips = RoomTripStore(migrated.trips())
             val found = trips.trips.first()

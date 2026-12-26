@@ -12,6 +12,8 @@ data class Trip(
     /** Voyage auquel il appartient, et sa place dedans ; `null` pour un trajet régulier. */
     val journeyId: Long? = null,
     val journeyRank: Int = 0,
+    /** Garde le tracé exact d'un fichier GPX, au lieu d'être calculé. */
+    val imported: Boolean = false,
 )
 
 /** Rappel affiché dans la liste des trajets. */
