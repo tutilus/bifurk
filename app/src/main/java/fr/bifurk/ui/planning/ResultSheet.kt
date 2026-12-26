@@ -81,6 +81,7 @@ internal fun ResultSheet(
     onColoring: (RouteColoring) -> Unit,
     sections: List<RouteSection>,
     water: WaterAlert?,
+    noCampsiteKm: Int?,
     cursorM: Double?,
     onCursor: (Double) -> Unit,
     onEnableRouting: () -> Unit,
@@ -137,7 +138,7 @@ internal fun ResultSheet(
                         item == null -> Unit
                         expanded -> {
                             VariantTabs(route.items, item.variant, onSelect)
-                            Detail(item, coloring, onColoring, sections, water, cursorM, onCursor, onExport)
+                            Detail(item, coloring, onColoring, sections, water, noCampsiteKm, cursorM, onCursor, onExport)
                             FailureActions(route, onRetry, onOpenSettings)
                         }
                         else -> Summary(item, coloring, water, cursorM)
@@ -290,6 +291,7 @@ private fun Detail(
     onColoring: (RouteColoring) -> Unit,
     sections: List<RouteSection>,
     water: WaterAlert?,
+    noCampsiteKm: Int?,
     cursorM: Double?,
     onCursor: (Double) -> Unit,
     onExport: () -> Unit,
@@ -312,6 +314,9 @@ private fun Detail(
         stats.classes.safeRatio?.let { Stat("Sécurisé", formatPercent(it)) }
     }
     water?.let { WaterAlertText(it) }
+    noCampsiteKm?.let {
+        Text("Pas de camping signalé à moins de $it\u00A0km de l'arrivée", style = BifurkType.body, color = c.brique)
+    }
     ColoringSwitch(coloring, onColoring)
     Shares(ready, coloring)
     if (elevation != null) {

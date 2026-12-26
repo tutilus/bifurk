@@ -3,12 +3,14 @@ package fr.bifurk.ui.poi
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import fr.bifurk.analysis.Corridor
 import fr.bifurk.analysis.DryStretch
 import fr.bifurk.analysis.dryStretches
 import fr.bifurk.data.poi.PoiStore
 import fr.bifurk.data.settings.ConsentStore
 import fr.bifurk.data.settings.PoiPreferences
 import fr.bifurk.data.settings.PoiPreferencesStore
+import fr.bifurk.model.LatLon
 import fr.bifurk.model.PoiCategory
 import fr.bifurk.model.RoutePoi
 import fr.bifurk.model.RoutedTrack
@@ -46,6 +48,8 @@ data class PoiUiState(
     val asking: Boolean = false,
     /** Présente dès que le fichier est sur le téléphone, même si les points sont masqués sur la carte. */
     val water: WaterAlert? = null,
+    /** Aucun camping à moins de ce nombre de kilomètres de l'arrivée ; `null` s'il n'y a rien à signaler. */
+    val noCampsiteKm: Int? = null,
 ) {
     val shown get() = status != PoiStatus.Hidden
 }
@@ -83,7 +87,7 @@ class PoiViewModel @Inject constructor(
         val age = store.age()
         if (!inputs.preferences.shown || track.isEmpty() || (age == null && !inputs.allowed)) {
             _state.update { it.copy(status = PoiStatus.Hidden, pois = emptyList(), selected = null) }
-            if (track.isNotEmpty() && age != null) checkWater(inputs)
+            if (track.isNotEmpty() && age != null) checkAlerts(inputs)
             return
         }
         _state.update { it.copy(status = PoiStatus.Loading(downloading = age == null), pois = emptyList(), selected = null) }
@@ -117,7 +121,31 @@ class PoiViewModel @Inject constructor(
             fail("Points d'intérêt illisibles. Réessayez.")
             return
         }
+        checkAlerts(inputs)
+    }
+
+    private suspend fun checkAlerts(inputs: PoiInputs) {
         checkWater(inputs)
+        checkCampsite(inputs)
+    }
+
+    /**
+     * Seulement pour un long trajet qui ne revient pas à son départ : sinon, on dort chez soi. Un fichier antérieur aux
+     * campings ne permet pas de conclure.
+     */
+    private suspend fun checkCampsite(inputs: PoiInputs) {
+        val km = inputs.preferences.campsiteKm
+        val category = store.categories.find { it.id == PoiCategory.CAMPSITE }
+        val track = inputs.track!!
+        val start = track.points.first().let { LatLon(it.lat, it.lon) }
+        val end = track.points.last().let { LatLon(it.lat, it.lon) }
+        val relevant = km > 0 && track.lengthM >= CAMPSITE_MIN_TRIP_M && Corridor.around(end, km * 1_000.0).locate(start) == null
+        val missing = try {
+            relevant && category != null && store.hasNear(end, km * 1_000, category) == false
+        } catch (e: IOException) {
+            false
+        }
+        _state.update { it.copy(noCampsiteKm = km.takeIf { missing }) }
     }
 
     /** Un fichier illisible n'est signalé que si l'on affiche les points : sans lui, il n'y a pas d'alerte. */
@@ -142,7 +170,7 @@ class PoiViewModel @Inject constructor(
 
     fun setTrack(track: RoutedTrack?) {
         // L'alerte d'une variante ne doit pas rester sous une autre.
-        if (track != this.track.value) _state.update { it.copy(water = null) }
+        if (track != this.track.value) _state.update { it.copy(water = null, noCampsiteKm = null) }
         this.track.value = track
     }
 
@@ -192,5 +220,6 @@ class PoiViewModel @Inject constructor(
 
     companion object {
         const val MAX_AGE_MS = 7 * 24 * 3_600_000L
+        const val CAMPSITE_MIN_TRIP_M = 50_000
     }
 }

@@ -3,8 +3,9 @@ package fr.bifurk.model
 /** Catégorie de `poi/categories.json` ; [name] désigne un point sans nom, [label] la catégorie entière. */
 data class PoiCategory(val id: String, val label: String, val name: String) {
     companion object {
-        /** Identifiant des points d'eau, qui servent aussi aux alertes. */
+        /** Identifiants des catégories qui servent aussi aux alertes. */
         const val WATER = "water"
+        const val CAMPSITE = "campsite"
     }
 }
 
