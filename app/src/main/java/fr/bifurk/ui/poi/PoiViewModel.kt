@@ -3,10 +3,13 @@ package fr.bifurk.ui.poi
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import fr.bifurk.analysis.DryStretch
+import fr.bifurk.analysis.dryStretches
 import fr.bifurk.data.poi.PoiStore
 import fr.bifurk.data.settings.ConsentStore
 import fr.bifurk.data.settings.PoiPreferences
 import fr.bifurk.data.settings.PoiPreferencesStore
+import fr.bifurk.model.PoiCategory
 import fr.bifurk.model.RoutePoi
 import fr.bifurk.model.RoutedTrack
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,12 +35,17 @@ sealed interface PoiStatus {
     data class Failed(val message: String) : PoiStatus
 }
 
+/** Portions sans eau potable à moins de [radiusM] mètres du trajet. */
+data class WaterAlert(val stretches: List<DryStretch>, val radiusM: Int)
+
 data class PoiUiState(
     val status: PoiStatus = PoiStatus.Hidden,
     val pois: List<RoutePoi> = emptyList(),
     val selected: RoutePoi? = null,
     /** Accord demandé avant le premier téléchargement. */
     val asking: Boolean = false,
+    /** Présente dès que le fichier est sur le téléphone, même si les points sont masqués sur la carte. */
+    val water: WaterAlert? = null,
 ) {
     val shown get() = status != PoiStatus.Hidden
 }
@@ -75,6 +83,7 @@ class PoiViewModel @Inject constructor(
         val age = store.age()
         if (!inputs.preferences.shown || track.isEmpty() || (age == null && !inputs.allowed)) {
             _state.update { it.copy(status = PoiStatus.Hidden, pois = emptyList(), selected = null) }
+            if (track.isNotEmpty() && age != null) checkWater(inputs)
             return
         }
         _state.update { it.copy(status = PoiStatus.Loading(downloading = age == null), pois = emptyList(), selected = null) }
@@ -106,13 +115,34 @@ class PoiViewModel @Inject constructor(
             _state.update { s -> s.copy(status = PoiStatus.Ready(radius), pois = found, selected = s.selected?.takeIf { it in found }) }
         } catch (e: IOException) {
             fail("Points d'intérêt illisibles. Réessayez.")
+            return
         }
+        checkWater(inputs)
+    }
+
+    /** Un fichier illisible n'est signalé que si l'on affiche les points : sans lui, il n'y a pas d'alerte. */
+    private suspend fun checkWater(inputs: PoiInputs) {
+        val (radius, gapKm) = inputs.preferences.run { radiusM to waterGapKm }
+        val category = store.categories.find { it.id == PoiCategory.WATER }
+        val stretches = if (gapKm == 0 || category == null) {
+            emptyList()
+        } else {
+            try {
+                val track = inputs.track!!
+                dryStretches(store.passes(track.points, radius, category), track.lengthM.toDouble(), gapKm * 1_000.0)
+            } catch (e: IOException) {
+                emptyList()
+            }
+        }
+        _state.update { it.copy(water = if (stretches.isEmpty()) null else WaterAlert(stretches, radius)) }
     }
 
     private fun fail(message: String) =
         _state.update { it.copy(status = PoiStatus.Failed(message), pois = emptyList(), selected = null) }
 
     fun setTrack(track: RoutedTrack?) {
+        // L'alerte d'une variante ne doit pas rester sous une autre.
+        if (track != this.track.value) _state.update { it.copy(water = null) }
         this.track.value = track
     }
 

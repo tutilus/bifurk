@@ -40,10 +40,33 @@ class Corridor(private val points: List<TrackPoint>, private val radiusM: Double
 
     /** @return `null` si la position est hors de la bande. */
     fun locate(position: LatLon): Hit? {
+        var best: Hit? = null
+        forEachNear(position) { _, hit -> if (hit.gapM < (best?.gapM ?: Double.MAX_VALUE)) best = hit }
+        return best
+    }
+
+    /**
+     * Tous les passages du tracé près de la position, dans l'ordre du trajet : deux pour un aller-retour. Les segments
+     * qui se suivent forment un seul passage, représenté par son point le plus proche.
+     */
+    fun passes(position: LatLon): List<Hit> {
+        val near = sortedMapOf<Int, Hit>()
+        forEachNear(position) { segment, hit -> near[segment] = hit }
+        val passes = mutableListOf<Hit>()
+        var previous = -1
+        for ((segment, hit) in near) {
+            if (passes.isEmpty() || segment != previous + 1) passes += hit
+            else if (hit.gapM < passes.last().gapM) passes[passes.lastIndex] = hit
+            previous = segment
+        }
+        return passes
+    }
+
+    /** Segments à moins de [radiusM] ; un segment à cheval sur plusieurs cases peut venir plusieurs fois. */
+    private inline fun forEachNear(position: LatLon, action: (Int, Hit) -> Unit) {
         val lonScale = cos(Math.toRadians(position.lat)) * METERS_PER_DEGREE
         val row = row(position.lat)
         val column = column(position.lon)
-        var best: Hit? = null
         for (r in row - 1..row + 1) for (c in column - 1..column + 1) {
             for (i in cells[key(r, c)] ?: continue) {
                 val ax = (points[i - 1].lon - position.lon) * lonScale
@@ -53,12 +76,9 @@ class Corridor(private val points: List<TrackPoint>, private val radiusM: Double
                 val square = dx * dx + dy * dy
                 val t = if (square == 0.0) 0.0 else (-(ax * dx + ay * dy) / square).coerceIn(0.0, 1.0)
                 val gap = hypot(ax + t * dx, ay + t * dy)
-                if (gap <= radiusM && (best == null || gap < best.gapM)) {
-                    best = Hit(distances[i - 1] + (distances[i] - distances[i - 1]) * t, gap)
-                }
+                if (gap <= radiusM) action(i, Hit(distances[i - 1] + (distances[i] - distances[i - 1]) * t, gap))
             }
         }
-        return best
     }
 
     private fun row(lat: Double) = floor(lat / latCell).toInt()

@@ -51,6 +51,19 @@ class CorridorTest {
     }
 
     @Test
+    fun `un aller-retour passe deux fois devant le même point`() {
+        val out = (0..100).map { TrackPoint(49.0, 2.0 + it * 0.002, null) }
+        val corridor = Corridor(out + out.reversed().drop(1), 500.0)
+        val total = 2 * 0.2 * 72_950.0
+        val passes = corridor.passes(LatLon(49.002, 2.05)).map { it.distanceM }
+        assertEquals(2, passes.size)
+        assertEquals(total / 8, passes[0], 30.0)
+        assertEquals(total * 7 / 8, passes[1], 30.0)
+        assertEquals("demi-tour : un seul passage", 1, corridor.passes(LatLon(49.002, 2.2)).size)
+        assertTrue(corridor.passes(LatLon(49.01, 2.05)).isEmpty())
+    }
+
+    @Test
     fun `un tracé vide ne contient rien`() {
         val empty = Corridor(emptyList(), 1_000.0)
         assertNull(empty.locate(LatLon(49.0, 2.0)))

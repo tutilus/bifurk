@@ -1,5 +1,6 @@
 package fr.bifurk.ui.poi
 
+import fr.bifurk.analysis.DryStretch
 import fr.bifurk.data.poi.PoiStore
 import fr.bifurk.data.settings.ConsentStore
 import fr.bifurk.data.settings.NetworkConsents
@@ -40,6 +41,11 @@ class PoiViewModelTest {
         var downloads = 0
         var broken = false
         var radius = 0
+        var passes = listOf<Double>()
+        override suspend fun passes(track: List<TrackPoint>, radiusM: Int, category: PoiCategory): List<Double> {
+            if (broken) throw IOException("illisible")
+            return passes
+        }
         override suspend fun age() = age
         override suspend fun download() {
             downloads++
@@ -128,6 +134,34 @@ class PoiViewModelTest {
         store.broken = false
         vm.retry()
         assertEquals(PoiStatus.Ready(500), vm.state.value.status)
+    }
+
+    @Test
+    fun `l'alerte sur l'eau vient même si les points sont masqués, selon le seuil`() = runTest {
+        store.passes = listOf(2_000.0)
+        val vm = viewModel()
+        assertNull("sans fichier, on ne sait rien", vm.state.value.water)
+        store.age = 0
+        preferences.updatePoiPreferences { it.copy(waterGapKm = 9) }
+        assertFalse(vm.state.value.shown)
+        assertEquals(WaterAlert(listOf(DryStretch(2_000.0, 11_000.0)), 500), vm.state.value.water)
+        preferences.updatePoiPreferences { it.copy(waterGapKm = 10) }
+        assertNull(vm.state.value.water)
+        store.passes = emptyList()
+        vm.toggle()
+        assertEquals(11_000.0, vm.state.value.water!!.stretches.single().lengthM, 0.0)
+        preferences.updatePoiPreferences { it.copy(waterGapKm = 0) }
+        assertNull(vm.state.value.water)
+    }
+
+    @Test
+    fun `l'alerte disparaît avec le trajet`() = runTest {
+        store.age = 0
+        preferences.updatePoiPreferences { it.copy(waterGapKm = 5) }
+        val vm = viewModel()
+        assertTrue(vm.state.value.water != null)
+        vm.setTrack(null)
+        assertNull(vm.state.value.water)
     }
 
     @Test

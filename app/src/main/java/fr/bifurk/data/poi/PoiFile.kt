@@ -26,25 +26,37 @@ internal class PoiFile private constructor(
 ) {
     /** Points de [wanted] dans la bande, dans l'ordre du trajet. */
     fun around(corridor: Corridor, wanted: Set<PoiCategory>): List<RoutePoi> {
-        val kept = BooleanArray(categories.size) { categories[it] in wanted }
         val found = mutableListOf<RoutePoi>()
+        forEachCandidate(corridor, wanted) { i, position ->
+            corridor.locate(position)?.let { found += RoutePoi(poi(i, position), it.distanceM, it.gapM) }
+        }
+        return found.sortedBy { it.distanceM }
+    }
+
+    /** Distances depuis le départ où le trajet passe près d'un point de [category], points incertains exclus. */
+    fun passes(corridor: Corridor, category: PoiCategory): List<Double> {
+        val found = mutableListOf<Double>()
+        forEachCandidate(corridor, setOf(category)) { i, position ->
+            if (text[details[i]] != UNCERTAIN) corridor.passes(position).mapTo(found) { it.distanceM }
+        }
+        return found.sorted()
+    }
+
+    private inline fun forEachCandidate(corridor: Corridor, wanted: Set<PoiCategory>, action: (Int, LatLon) -> Unit) {
+        val kept = BooleanArray(categories.size) { categories[it] in wanted }
         for (i in kinds.indices) {
             val kind = kinds[i].toInt()
             if (kind < 0 || !kept[kind]) continue
             val lat = lats[i] / UNITS
             val lon = lons[i] / UNITS
-            if (!corridor.mayContain(lat, lon)) continue
-            val position = LatLon(lat, lon)
-            val hit = corridor.locate(position) ?: continue
-            found += RoutePoi(poi(i, categories[kind], position), hit.distanceM, hit.gapM)
+            if (corridor.mayContain(lat, lon)) action(i, LatLon(lat, lon))
         }
-        return found.sortedBy { it.distanceM }
     }
 
-    private fun poi(index: Int, category: PoiCategory, position: LatLon): Poi {
+    private fun poi(index: Int, position: LatLon): Poi {
         val start = details[index]
         val (uncertain, name, hours) = String(text, start, text.lineEnd(start) - start, Charsets.UTF_8).split('\t')
-        return Poi(category, position, name.ifEmpty { null }, hours.ifEmpty { null }, uncertain == "?")
+        return Poi(categories[kinds[index].toInt()], position, name.ifEmpty { null }, hours.ifEmpty { null }, uncertain == "?")
     }
 
     companion object {
@@ -52,6 +64,7 @@ internal class PoiFile private constructor(
         private const val VERSION = "1"
         private const val UNITS = 1e5
         private const val TAB = '\t'.code.toByte()
+        private const val UNCERTAIN = '?'.code.toByte()
         private const val NEWLINE = '\n'.code.toByte()
 
         /** Ligne la plus courte : trois nombres d'un chiffre, cinq tabulations et la fin de ligne, parfois absente. */

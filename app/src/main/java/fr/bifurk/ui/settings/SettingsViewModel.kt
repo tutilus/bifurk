@@ -50,6 +50,9 @@ data class SettingsUiState(
     /** Distance autour du trajet, telle que saisie. */
     val poiRadius: String = "",
     val poiRadiusError: String? = null,
+    /** Distance sans eau avant une alerte, telle que saisie. */
+    val waterGap: String = "",
+    val waterGapError: String? = null,
 )
 
 @HiltViewModel
@@ -71,8 +74,8 @@ class SettingsViewModel @Inject constructor(
             _state.update { it.copy(url = server.url.ifBlank { suggestedUrl() }, apiKey = server.apiKey) }
         }
         viewModelScope.launch {
-            val radius = poiPreferences.poiPreferences.first().radiusM
-            _state.update { it.copy(poiRadius = radius.toString()) }
+            val saved = poiPreferences.poiPreferences.first()
+            _state.update { it.copy(poiRadius = saved.radiusM.toString(), waterGap = saved.waterGapKm.toString()) }
             poiPreferences.poiPreferences.collect { p -> _state.update { it.copy(poiHidden = p.hidden) } }
         }
         viewModelScope.launch {
@@ -93,6 +96,15 @@ class SettingsViewModel @Inject constructor(
         val error = if (radius == null) "Saisissez une distance de ${range.first} à ${range.last} m." else null
         _state.update { it.copy(poiRadius = text, poiRadiusError = error) }
         if (radius != null) viewModelScope.launch { poiPreferences.updatePoiPreferences { it.copy(radiusM = radius) } }
+    }
+
+    /** Enregistrée dès qu'elle est valable. */
+    fun onWaterGapChange(text: String) {
+        val range = PoiPreferences.WATER_GAP_RANGE
+        val gap = text.trim().toIntOrNull()?.takeIf { it in range }
+        val error = if (gap == null) "Saisissez une distance de ${range.first} à ${range.last} km." else null
+        _state.update { it.copy(waterGap = text, waterGapError = error) }
+        if (gap != null) viewModelScope.launch { poiPreferences.updatePoiPreferences { it.copy(waterGapKm = gap) } }
     }
 
     fun setConsents(consents: NetworkConsents) {
