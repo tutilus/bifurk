@@ -217,7 +217,8 @@ de voie déjà trouvé.
   - Les autres tracés restent en gris, à toucher pour les choisir. Le cadrage porte sur l'ensemble des
     tracés et sur l'écran, panneaux réduits : ouvrir un panneau ne rétrécit pas le trajet.
 - **Points d'intérêt** : `poi/build.py` produit un fichier pour toute la France, que `FilePoiStore` télécharge
-  (`BuildConfig.POI_URL`) et relit au fil de l'eau à chaque recherche, sans le garder en mémoire.
+  (`BuildConfig.POI_URL`) et lit une seule fois : les positions restent en mémoire, sous une forme
+  compacte (environ 9 Mo) qu'Android peut reprendre s'il en manque. Une recherche parcourt tous les points.
   - `Corridor` range les segments du tracé dans une grille et donne, pour un point proche, sa distance au tracé et au départ.
   - `PoiViewModel`, à part de `PlanningViewModel`, suit la variante sélectionnée, l'accord, les catégories et la distance.
   - `PoiLayers` laisse MapLibre regrouper les points jusqu'au zoom 13. Les couleurs restent neutres : seule l'icône

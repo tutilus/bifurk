@@ -3,8 +3,10 @@ package fr.bifurk.analysis
 import fr.bifurk.model.LatLon
 import fr.bifurk.model.TrackPoint
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CorridorTest {
@@ -44,9 +46,14 @@ class CorridorTest {
             val expected = wide.locate(position)!!.gapM
             val hit = narrow.locate(position)
             if (expected <= 300.0) assertEquals(expected, hit!!.gapM, 1e-6) else assertNull(hit)
+            if (hit != null) assertTrue(narrow.mayContain(position.lat, position.lon))
         }
     }
 
     @Test
-    fun `un tracé vide ne contient rien`() = assertNull(Corridor(emptyList(), 1_000.0).locate(LatLon(49.0, 2.0)))
+    fun `un tracé vide ne contient rien`() {
+        val empty = Corridor(emptyList(), 1_000.0)
+        assertNull(empty.locate(LatLon(49.0, 2.0)))
+        assertFalse(empty.mayContain(49.0, 2.0))
+    }
 }

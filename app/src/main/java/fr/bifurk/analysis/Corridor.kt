@@ -20,6 +20,8 @@ class Corridor(private val points: List<TrackPoint>, private val radiusM: Double
     // Un degré de longitude est le plus court à la latitude la plus haute : la case y a la bonne largeur.
     private val lonCell = latCell / cos(Math.toRadians(points.maxOfOrNull { abs(it.lat) } ?: 0.0)).coerceAtLeast(0.01)
     private val cells = HashMap<Long, MutableList<Int>>()
+    private val latRange = points.map { it.lat }.rangeWithin(latCell)
+    private val lonRange = points.map { it.lon }.rangeWithin(lonCell)
 
     init {
         for (i in 1..points.lastIndex) {
@@ -32,6 +34,9 @@ class Corridor(private val points: List<TrackPoint>, private val radiusM: Double
             }
         }
     }
+
+    /** Écarte sans calcul les positions hors du rectangle qui entoure la bande ; [locate] fait le vrai tri. */
+    fun mayContain(lat: Double, lon: Double) = lat in latRange && lon in lonRange
 
     /** @return `null` si la position est hors de la bande. */
     fun locate(position: LatLon): Hit? {
@@ -59,6 +64,10 @@ class Corridor(private val points: List<TrackPoint>, private val radiusM: Double
     private fun row(lat: Double) = floor(lat / latCell).toInt()
     private fun column(lon: Double) = floor(lon / lonCell).toInt()
     private fun key(row: Int, column: Int) = (row.toLong() shl 32) or (column.toLong() and 0xFFFFFFFFL)
+
+    /** Un tracé vide donne un intervalle vide. */
+    private fun List<Double>.rangeWithin(margin: Double): ClosedFloatingPointRange<Double> =
+        if (isEmpty()) 1.0..0.0 else (min() - margin)..(max() + margin)
 
     private companion object {
         const val METERS_PER_DEGREE = 111_195.0

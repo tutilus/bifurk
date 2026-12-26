@@ -100,6 +100,29 @@ class FilePoiStoreTest {
     }
 
     @Test
+    fun `le fichier n'est lu qu'une fois, et une mise à jour remplace les points`() = runTest {
+        serve(content)
+        store.download()
+        val file = File(tmp.root, "poi/f.gz")
+        val other = FilePoiStore(NetworkModule.provideOkHttp(), server.url("/poi.gz").toString(), file, categories) { time }
+        assertEquals(2, other.around(track, 1_000, categories.toSet()).size)
+        file.writeText("abîmé")
+        assertEquals(2, other.around(track, 1_000, categories.toSet()).size)
+        serve(content.replace("Café du Port", "Café du Pont"))
+        other.download()
+        assertEquals("Café du Pont", other.around(track, 1_000, categories.toSet()).last().poi.title)
+    }
+
+    @Test
+    fun `une ligne abîmée fait échouer le téléchargement`() = runTest {
+        for (line in listOf("0\t1\t2\t\t", "0\t1", "0\t1x\t2\t\t\t", "0\t\t2\t\t\t", "9\t1\t2\t\t\t", "")) {
+            serve("bifurk-poi\t1\t2026-12-25\t1\twater\n$line\n")
+            assertDownloadFails()
+        }
+        assertNull(store.age())
+    }
+
+    @Test
     fun `les catégories livrées sont lisibles`() =
         assertEquals(listOf("water", "restaurant", "bakery", "cafe", "toilets"), categories.map { it.id })
 }
