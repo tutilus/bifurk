@@ -114,6 +114,10 @@ fun TripsScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val c = BifurkTheme.colors
     var dialog by remember { mutableStateOf<TripDialog?>(null) }
+    val pickGpx = rememberGpxPicker {
+        viewModel.importGpx(it)
+        onBack()
+    }
     BackHandler(onBack = onBack)
 
     fun leaveCurrent(action: () -> Unit) {
@@ -139,6 +143,12 @@ fun TripsScreen(
                     )
                 }
             }
+            item(key = "import") {
+                OutlinedButton(onClick = pickGpx, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text("Importer un fichier GPX", style = BifurkType.label)
+                }
+            }
+
             fun tripRow(trip: Trip, journey: Journey?) = item(key = "trip-${trip.id}") {
                 val rank = journey?.trips?.indexOf(trip)
                 TripRow(
@@ -224,7 +234,7 @@ fun TripsScreen(
         null -> Unit
         TripDialog.Save -> NameDialog(
             title = "Enregistrer le trajet",
-            initial = state.stops.items.mapNotNull { it.place }.let { "${it.first().title} – ${it.last().title}" },
+            initial = state.suggestedName,
             onConfirm = viewModel::saveTrip,
             onClose = close,
         )
@@ -301,7 +311,7 @@ private fun TripRow(trip: Trip, number: Int?, onOpen: () -> Unit, actions: List<
     ) {
         Column(Modifier.weight(1f)) {
             Text(if (number == null) trip.name else "$number. ${trip.name}", style = BifurkType.subtitle, color = c.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(describe(trip.places), style = BifurkType.bodySm, color = c.inkMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(describe(trip.places) + if (trip.imported) " · tracé importé" else "", style = BifurkType.bodySm, color = c.inkMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
             trip.summary?.let { s ->
                 val ascent = s.ascentM?.let { " · D+\u00A0${formatElevation(it)}" }.orEmpty()
                 Text("${formatDuration(s.durationS)} · ${formatDistance(s.distanceM)}$ascent", style = BifurkType.bodySm, color = c.ink)
@@ -435,7 +445,7 @@ private fun NameDialog(title: String, initial: String, onConfirm: (String) -> Un
 }
 
 @Composable
-private fun ConfirmDialog(title: String, text: String, action: String, onConfirm: () -> Unit, onClose: () -> Unit) {
+internal fun ConfirmDialog(title: String, text: String, action: String, onConfirm: () -> Unit, onClose: () -> Unit) {
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(title, style = BifurkType.title) },

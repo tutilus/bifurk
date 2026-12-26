@@ -1,15 +1,19 @@
 package fr.bifurk.data.export
 
+import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import fr.bifurk.gpx.GpxException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import javax.inject.Inject
@@ -21,7 +25,13 @@ interface GpxFiles {
 
     /** Prépare un fichier temporaire à partager. @return son adresse. @throws IOException */
     suspend fun share(fileName: String, content: String): String
+
+    /** Lit un fichier choisi, ou reçu d'une autre application. @throws IOException */
+    suspend fun read(uri: String): ReceivedFile
 }
+
+/** @property name nom du fichier, si l'application d'origine le donne. */
+class ReceivedFile(val name: String?, val bytes: ByteArray)
 
 class AndroidGpxFiles @Inject constructor(@ApplicationContext private val context: Context) : GpxFiles {
     override suspend fun save(uri: String, content: String) = withContext(Dispatchers.IO) {
@@ -44,7 +54,38 @@ class AndroidGpxFiles @Inject constructor(@ApplicationContext private val contex
         FileProvider.getUriForFile(context, "${context.packageName}.files", file).toString()
     }
 
+    override suspend fun read(uri: String): ReceivedFile = withContext(Dispatchers.IO) {
+        val source = Uri.parse(uri)
+        // Une autre application ne doit pas pouvoir désigner un fichier privé de Bifurk (« file:// »).
+        if (source.scheme != ContentResolver.SCHEME_CONTENT) throw IOException("adresse refusée")
+        try {
+            val stream = context.contentResolver.openInputStream(source) ?: throw IOException("document inaccessible")
+            val bytes = stream.use { input ->
+                val out = ByteArrayOutputStream()
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    out.write(buffer, 0, count)
+                    if (out.size() > MAX_READ) throw GpxException("Ce fichier est trop gros (plus de ${MAX_READ / 1_000_000} Mo).")
+                }
+                out.toByteArray()
+            }
+            val name = context.contentResolver.query(source, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                if (it.moveToFirst() && !it.isNull(0)) it.getString(0) else null
+            }
+            ReceivedFile(name, bytes)
+        } catch (e: IOException) {
+            throw e
+        } catch (e: RuntimeException) {
+            // Permission expirée, ou application d'origine défaillante.
+            throw IOException(e)
+        }
+    }
+
     private companion object {
+        const val MAX_READ = 30_000_000
+
         /** Déclaré dans `res/xml/shared_files.xml`. */
         const val SHARED_FOLDER = "gpx"
     }

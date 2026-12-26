@@ -109,7 +109,7 @@ private fun LatLng.toLatLon() = LatLon(latitude, longitude)
  * @param onRoutePull point tiré du tracé sélectionné par un appui long puis un glissement (endroit saisi, endroit
  *   déposé) ; si `null`, l'appui long sur le tracé est celui de la carte ;
  * @param markerAfter marqueur qui suit un endroit du tracé sélectionné, pour relier le point tiré à ses voisins ;
- * @param onMarkerMoved marqueur déposé ailleurs, après un glisser-déposer.
+ * @param onMarkerMoved marqueur déposé ailleurs, après un glisser-déposer, si [markersMovable].
  */
 @Composable
 fun BifurkMap(
@@ -135,6 +135,7 @@ fun BifurkMap(
     onRoutePull: ((LatLon, LatLon) -> Unit)? = null,
     markerAfter: (LatLon) -> Long? = { null },
     onMarkerMoved: (Long, LatLon) -> Unit = { _, _ -> },
+    markersMovable: Boolean = true,
     initialCenter: LatLng = LatLng(48.8566, 2.3522),
     initialZoom: Double = 11.0,
 ) {
@@ -146,6 +147,7 @@ fun BifurkMap(
     val currentOnLongPress by rememberUpdatedState(onLongPress)
     val currentOnRoutePull by rememberUpdatedState(onRoutePull)
     val currentMarkerAfter by rememberUpdatedState(markerAfter)
+    val currentMarkersMovable by rememberUpdatedState(markersMovable)
     val currentOnMarkerMoved by rememberUpdatedState(onMarkerMoved)
     val currentMarkers by rememberUpdatedState(markers)
     val currentOnRouteTap by rememberUpdatedState(onRouteTap)
@@ -195,7 +197,7 @@ fun BifurkMap(
                     map = map,
                     radius = 24 * density.density,
                     slop = ViewConfiguration.get(context).scaledTouchSlop,
-                    markers = { currentMarkers },
+                    markers = { if (currentMarkersMovable) currentMarkers else emptyList() },
                     markerAfter = { currentMarkerAfter(it) },
                     onPreview = { shown, links ->
                         style?.showMarkers(shown)

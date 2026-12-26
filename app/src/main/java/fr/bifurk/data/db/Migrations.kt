@@ -23,3 +23,16 @@ internal val MIGRATION_1_2 = object : Migration(1, 2) {
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_trip_journey_id` ON `trip` (`journey_id`)")
     }
 }
+
+/** Tracés importés, gardés avec leur trajet. */
+internal val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `trip` ADD COLUMN `imported` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `trip_track` (`trip_id` INTEGER NOT NULL, `track` BLOB NOT NULL, PRIMARY KEY(`trip_id`), " +
+                "FOREIGN KEY(`trip_id`) REFERENCES `trip`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        )
+    }
+}
+
+internal val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3)

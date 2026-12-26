@@ -92,6 +92,11 @@ fun PlanningScreen(
     val pois = remember(poi.pois) { poi.pois.map { MapPoi(it.poi.position, PoiIcons.key(it.poi)) } }
     val selectedPoi = poi.selected.takeIf { idle }
     BackHandler(enabled = selectedPoi != null) { poiViewModel.closeCard() }
+    var recalculating by rememberSaveable { mutableStateOf(false) }
+    if (recalculating) RecalculateDialog(viewModel::recalculate) { recalculating = false }
+    // Un tracé importé ne se modifie qu'après un nouveau calcul.
+    fun change(action: () -> Unit) = if (state.locked) recalculating = true else action()
+
     var listing by rememberSaveable { mutableStateOf(false) }
     if (listing && poi.pois.isNotEmpty()) {
         PoiListDialog(
@@ -183,12 +188,13 @@ fun PlanningScreen(
                     state.picking != null -> Unit
                     complete && !state.stops.canAdd ->
                         Toast.makeText(context, "${Stops.MAX} points au plus : retirez une étape pour en ajouter une.", Toast.LENGTH_LONG).show()
-                    else -> viewModel.addFromMap(it)
+                    else -> change { viewModel.addFromMap(it) }
                 }
             },
-            onRoutePull = if (state.picking == null && state.stops.canAdd) viewModel::pullRoute else null,
+            onRoutePull = if (state.picking == null && state.stops.canAdd && !state.locked) viewModel::pullRoute else null,
             markerAfter = viewModel::stopAfter,
             onMarkerMoved = viewModel::moveMarker,
+            markersMovable = !state.locked,
             modifier = Modifier.fillMaxSize(),
         )
         val panelModifier = Modifier
@@ -209,8 +215,10 @@ fun PlanningScreen(
                 item = selectedPoi,
                 canAdd = state.stops.canAdd,
                 onAdd = {
-                    viewModel.addNearRoute(Place(selectedPoi.poi.title, "", selectedPoi.poi.position))
-                    poiViewModel.closeCard()
+                    change {
+                        viewModel.addNearRoute(Place(selectedPoi.poi.title, "", selectedPoi.poi.position))
+                        poiViewModel.closeCard()
+                    }
                 },
                 onClose = poiViewModel::closeCard,
                 modifier = Modifier
@@ -240,6 +248,8 @@ fun PlanningScreen(
                 onOpenSettings = onOpenSettings,
                 onRetry = viewModel::retryRoute,
                 onExport = { exporting = true },
+                onRecalculate = if (state.locked) ({ recalculating = true }) else null,
+                onShowImported = if (state.imported != null && !state.locked) viewModel::showImported else null,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
@@ -293,11 +303,11 @@ fun PlanningScreen(
                 bikes = state.bikes,
                 bike = state.bike,
                 onBike = viewModel::selectBike,
-                onEdit = viewModel::edit,
-                onAddStep = viewModel::addStep,
-                onRemove = viewModel::removeStop,
-                onMove = viewModel::moveStop,
-                onReverse = viewModel::reverse,
+                onEdit = { change { viewModel.edit(it) } },
+                onAddStep = { change(viewModel::addStep) },
+                onRemove = { change { viewModel.removeStop(it) } },
+                onMove = { from, to -> change { viewModel.moveStop(from, to) } },
+                onReverse = { change(viewModel::reverse) },
                 onOpenSettings = onOpenSettings,
                 onOpenTrips = onOpenTrips,
                 onCollapse = { open = OpenPanel.NONE },

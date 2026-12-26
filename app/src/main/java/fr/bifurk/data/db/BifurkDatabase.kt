@@ -11,7 +11,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
-@Database(entities = [TripEntity::class, WaypointEntity::class, JourneyEntity::class, CachedRouteEntity::class], version = 2)
+@Database(entities = [TripEntity::class, WaypointEntity::class, TripTrackEntity::class, JourneyEntity::class, CachedRouteEntity::class], version = 3)
 abstract class BifurkDatabase : RoomDatabase() {
     abstract fun trips(): TripDao
     abstract fun journeys(): JourneyDao
@@ -25,7 +25,7 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): BifurkDatabase =
-        Room.databaseBuilder(context, BifurkDatabase::class.java, "bifurk.db").addMigrations(MIGRATION_1_2).build()
+        Room.databaseBuilder(context, BifurkDatabase::class.java, "bifurk.db").addMigrations(*MIGRATIONS).build()
 
     @Provides
     fun provideTripDao(database: BifurkDatabase): TripDao = database.trips()

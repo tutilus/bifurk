@@ -69,7 +69,8 @@ internal fun tripTitles(names: List<String>): List<String> = listOf(
  * Ouvert : le choix de la variante et tout son détail. Les demandes (consentement, serveur) et les
  * échecs communs s'affichent dans les deux cas.
  *
- * @param places noms des points du trajet, dans l'ordre.
+ * @param places noms des points du trajet, dans l'ordre ;
+ * @param onRecalculate présent quand seul un tracé importé est affiché ; [onShowImported], quand on peut y revenir.
  */
 @Composable
 internal fun ResultSheet(
@@ -92,6 +93,8 @@ internal fun ResultSheet(
     onOpenSettings: () -> Unit,
     onRetry: () -> Unit,
     onExport: () -> Unit,
+    onRecalculate: (() -> Unit)?,
+    onShowImported: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     if (route == RouteState.Idle) return
@@ -127,10 +130,12 @@ internal fun ResultSheet(
                 RouteState.NeedsConsent -> {
                     Message("Le calcul en ligne est désactivé. Il envoie le départ et l'arrivée à votre serveur de routage.")
                     ActionButton("Activer le calcul en ligne", onEnableRouting)
+                    onShowImported?.let { ReturnToImported(it) }
                 }
                 RouteState.NeedsServer -> {
                     Message("Aucun serveur de routage n'est réglé.")
                     ActionButton("Régler le serveur", onOpenSettings)
+                    onShowImported?.let { ReturnToImported(it) }
                 }
                 is RouteState.Variants -> {
                     val item = route.items.find { it.variant == selected }
@@ -141,8 +146,8 @@ internal fun ResultSheet(
                         }
                         item == null -> Unit
                         expanded -> {
-                            VariantTabs(route.items, item.variant, onSelect)
-                            Detail(item, coloring, onColoring, sections, water, noCampsiteKm, pois, onListPois, cursorM, onCursor, onExport)
+                            if (route.items.size > 1) VariantTabs(route.items, item.variant, onSelect)
+                            Detail(item, coloring, onColoring, sections, water, noCampsiteKm, pois, onListPois, cursorM, onCursor, onExport, onRecalculate)
                             FailureActions(route, onRetry, onOpenSettings)
                         }
                         else -> Summary(item, coloring, water, cursorM)
@@ -301,6 +306,7 @@ private fun Detail(
     cursorM: Double?,
     onCursor: (Double) -> Unit,
     onExport: () -> Unit,
+    onRecalculate: (() -> Unit)?,
 ) {
     val c = BifurkTheme.colors
     val ready = item.state as? VariantState.Ready
@@ -322,6 +328,12 @@ private fun Detail(
     water?.let { WaterAlertText(it) }
     noCampsiteKm?.let {
         Text("Pas de camping signalé à moins de $it\u00A0km de l'arrivée", style = BifurkType.body, color = c.brique)
+    }
+    if (item.variant == IMPORTED && coloring != RouteColoring.SLOPE) {
+        Text("Types de voie inconnus : le fichier GPX ne les contient pas.", style = BifurkType.bodySm, color = c.inkMuted)
+    }
+    onRecalculate?.let {
+        Button(onClick = it, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Recalculer avec Bifurk", style = BifurkType.label) }
     }
     ColoringSwitch(coloring, onColoring)
     Shares(ready, coloring)
@@ -408,6 +420,10 @@ private fun FailureActions(route: RouteState.Variants, onRetry: () -> Unit, onOp
         }
     }
 }
+
+@Composable
+private fun ReturnToImported(onClick: () -> Unit) =
+    TextButton(onClick = onClick, modifier = Modifier.heightIn(min = 48.dp)) { Text("Revenir au tracé importé", style = BifurkType.label) }
 
 @Composable
 private fun ActionButton(label: String, onClick: () -> Unit) =

@@ -3,6 +3,7 @@ package fr.bifurk.ui.planning
 import fr.bifurk.analysis.RouteAnalyzer
 import fr.bifurk.analysis.SegmentClassifier
 import fr.bifurk.data.export.GpxFiles
+import fr.bifurk.data.export.ReceivedFile
 import fr.bifurk.data.geocoding.Geocoder
 import fr.bifurk.data.geocoding.GeocodingException
 import fr.bifurk.data.location.LocationException
@@ -17,7 +18,9 @@ import fr.bifurk.data.settings.ConsentStore
 import fr.bifurk.data.settings.RoutingServer
 import fr.bifurk.data.settings.RoutingServerStore
 import fr.bifurk.data.trips.CurrentTrip
+import fr.bifurk.data.trips.CurrentImport
 import fr.bifurk.data.trips.CurrentTripStore
+import fr.bifurk.data.trips.ImportStore
 import fr.bifurk.data.trips.TripStore
 import fr.bifurk.gpx.GpxOptions
 import fr.bifurk.model.RouteRequest
@@ -120,15 +123,18 @@ class PlanningViewModelTest {
     private class FakeTrips : TripStore {
         override val trips = MutableStateFlow<List<Trip>>(emptyList())
         private var nextId = 1L
-        override suspend fun create(name: String, places: List<Place>, bikeId: String, summary: TripSummary?): Long {
-            trips.value = listOf(Trip(nextId, name, places, bikeId, summary)) + trips.value
+        val tracks = mutableMapOf<Long, RoutedTrack>()
+        override suspend fun track(id: Long) = tracks[id]
+        override suspend fun create(name: String, places: List<Place>, bikeId: String, summary: TripSummary?, track: RoutedTrack?): Long {
+            trips.value = listOf(Trip(nextId, name, places, bikeId, summary, imported = track != null)) + trips.value
+            track?.let { tracks[nextId] = it }
             return nextId++
         }
         private fun change(id: Long, f: (Trip) -> Trip) {
             trips.value = trips.value.map { if (it.id == id) f(it) else it }
         }
-        override suspend fun replace(id: Long, places: List<Place>, bikeId: String, summary: TripSummary?) =
-            change(id) { it.copy(places = places, bikeId = bikeId, summary = summary) }
+        override suspend fun replace(id: Long, places: List<Place>, bikeId: String, summary: TripSummary?, track: RoutedTrack?) =
+            change(id) { it.copy(places = places, bikeId = bikeId, summary = summary, imported = track != null) }
         override suspend fun setSummary(id: Long, summary: TripSummary) = change(id) { it.copy(summary = summary) }
         override suspend fun rename(id: Long, name: String) = change(id) { it.copy(name = name) }
         override suspend fun delete(id: Long) {
@@ -154,6 +160,15 @@ class PlanningViewModelTest {
             save(fileName, content)
             return "content://$fileName"
         }
+        override suspend fun read(uri: String) =
+            ReceivedFile("Balade.gpx", (written[uri] ?: throw IOException("absent")).toByteArray())
+    }
+    private val imports = object : ImportStore {
+        var current: CurrentImport? = null
+        override suspend fun load() = current
+        override suspend fun save(current: CurrentImport?) {
+            this.current = current
+        }
     }
     private var locate: () -> LatLon = { throw LocationException("désactivée") }
     private val locations = object : LocationSource {
@@ -174,7 +189,7 @@ class PlanningViewModelTest {
 
     private suspend fun viewModel(geocoding: Boolean = true, routing: Boolean = true): PlanningViewModel {
         settings.saveConsents(NetworkConsents(geocoding = geocoding, routing = routing, answered = true))
-        return PlanningViewModel(geocoder, settings, servers, engine, catalog, analyzer, locations, bikeStore, trips, current, gpxFiles)
+        return PlanningViewModel(geocoder, settings, servers, engine, catalog, analyzer, locations, bikeStore, trips, current, gpxFiles, imports)
     }
 
     private fun PlanningViewModel.choose(start: Place, end: Place) {
@@ -722,5 +737,107 @@ class PlanningViewModelTest {
         gpxFiles.broken = true
         vm.saveGpx("content://doc", GpxOptions())
         assertTrue("écriture refusée", vm.exportResult() is ExportState.Failed)
+    }
+
+    /** Tracé en équerre : 11 km vers le nord, puis 7 km vers l'est. */
+    private fun square(name: String? = "Loire") = (0..100).map { 48.0 + it * 0.001 to 2.0 }.plus((1..100).map { 48.1 to 2.0 + it * 0.001 })
+        .joinToString("", "<gpx><wpt lat=\"48.0001\" lon=\"2.0\"><name>Gare</name></wpt><trk>${name?.let { "<name>$it</name>" }.orEmpty()}<trkseg>", "</trkseg></trk></gpx>") {
+            (lat, lon) -> "<trkpt lat=\"$lat\" lon=\"$lon\"><ele>35</ele></trkpt>"
+        }
+
+    /** La lecture quitte le répartiteur de test : on attend son résultat. */
+    private suspend fun PlanningViewModel.import(content: String): ImportState {
+        gpxFiles.written["content://gpx"] = content
+        importGpx("content://gpx")
+        return state.first { it.importing != ImportState.Reading }.importing
+    }
+
+    @Test
+    fun `un tracé importé s'affiche tel quel, sans réseau ni accord, et ne se modifie pas`() = scope.runTest {
+        val vm = viewModel(routing = false)
+        assertEquals(ImportState.Idle, vm.import(square()))
+        advanceUntilIdle()
+        val s = vm.state.value
+        assertEquals(listOf("Gare", "Point 48.1000, 2.1000"), s.stops.items.map { it.place?.title })
+        assertEquals(listOf(IMPORTED), (s.route as RouteState.Variants).items.map { it.variant })
+        assertEquals(201, s.selectedRoute!!.track.points.size)
+        assertEquals(18_550.0, s.selectedRoute!!.stats.distanceM.toDouble(), 100.0)
+        assertNull(s.selectedRoute!!.stats.classes.safeRatio)
+        assertEquals("Loire" to RouteColoring.SLOPE, s.exportName to s.coloring)
+        vm.reverse(); vm.addStep(); vm.edit(vm.first); vm.removeStop(vm.last); vm.addFromMap(cloud.position)
+        vm.moveMarker(vm.first, cloud.position); vm.pullRoute(LatLon(48.05, 2.0), cloud.position); vm.addNearRoute(cloud)
+        advanceUntilIdle()
+        assertEquals(s.stops, vm.state.value.stops)
+        assertTrue(engine.requests.isEmpty())
+        // Remplacer un import non enregistré se confirme ; la fenêtre se ferme avant de confirmer.
+        val ready = vm.import(square(name = null)) as ImportState.Confirm
+        vm.closeImport()
+        vm.confirmImport(ready)
+        assertEquals("Balade", vm.state.value.suggestedName)
+    }
+
+    @Test
+    fun `recalculer suit la forme du tracé et garde l'original pour comparer`() = scope.runTest {
+        val vm = viewModel()
+        vm.import(square())
+        advanceUntilIdle()
+        vm.recalculate()
+        advanceUntilIdle()
+        val s = vm.state.value
+        assertEquals("un seul coude, une seule étape", 3, s.stops.items.size)
+        assertEquals(LatLon(48.1, 2.0), s.stops.items[1].place?.position)
+        assertEquals(listOf(sure, breve, IMPORTED), (s.route as RouteState.Variants).items.map { it.variant })
+        assertEquals(sure, s.selectedVariant)
+        vm.reverse()
+        assertTrue(s.stops != vm.state.value.stops)
+        vm.selectVariant(IMPORTED.id)
+        assertEquals("Loire", vm.state.value.suggestedName)
+        vm.showImported()
+        assertTrue(vm.state.value.locked)
+        assertEquals(2, vm.state.value.stops.items.size)
+    }
+
+    @Test
+    fun `un tracé importé s'enregistre, se rouvre et survit au redémarrage`() = scope.runTest {
+        val vm = viewModel()
+        vm.import(square())
+        advanceUntilIdle()
+        val again = viewModel()
+        advanceUntilIdle()
+        assertTrue(again.state.value.locked && again.state.value.unsaved)
+        assertEquals(IMPORTED, again.state.value.selectedVariant)
+        again.saveTrip("Mon import")
+        advanceUntilIdle()
+        val trip = again.state.value.openedTrip!!
+        assertTrue(trip.imported && !again.state.value.unsaved)
+        again.newTrip()
+        advanceUntilIdle()
+        assertNull(imports.current)
+        assertEquals(sure, again.state.value.selectedVariant)
+        again.openTrip(trip)
+        advanceUntilIdle()
+        assertEquals(201, again.state.value.selectedRoute!!.track.points.size)
+        assertTrue(!again.state.value.unsaved)
+        again.recalculate()
+        advanceUntilIdle()
+        assertTrue("variante de Bifurk : autre trajet", again.state.value.unsaved)
+        assertEquals(2, engine.requests.size)
+    }
+
+    @Test
+    fun `un import refusé ou impossible laisse le trajet en place`() = scope.runTest {
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.choose(gare, cloud)
+        advanceUntilIdle()
+        assertTrue(vm.import("<kml/>") is ImportState.Message)
+        vm.closeImport()
+        vm.importGpx("content://absent")
+        assertTrue(vm.state.first { it.importing != ImportState.Reading }.importing is ImportState.Message)
+        assertTrue(vm.import(square()) is ImportState.Confirm)
+        vm.closeImport()
+        advanceUntilIdle()
+        assertEquals(listOf(gare, cloud), vm.state.value.stops.items.map { it.place })
+        assertNull(vm.state.value.imported)
     }
 }

@@ -77,6 +77,12 @@ created_at, updated_at          lat, lon     REAL
 variant_id, distance_m, duration_s, ascent_m   (rappel de la variante choisie, ou NULL)
 uid           TEXT, unique      (UUID, pour une future synchronisation)
 journey_id    FK → journey (SET NULL), journey_rank INT   (voyage et place dedans, ou NULL)
+imported      BOOL              (tracé venu d'un fichier, dans trip_track)
+
+trip_track
+─────────────────────────
+trip_id       PK, FK → trip (CASCADE)
+track         BLOB (`TrackCodec`)
 
 journey
 ─────────────────────────
@@ -104,7 +110,7 @@ computed_at, used_at
 
 - **DataStore** : consentements, serveur et clé, vélo, affichage des points d'intérêt, et trajet en cours
   (`CurrentTripStore`), enregistré ou non, repris à l'ouverture.
-- **Fichiers** : points d'intérêt de France ; GPX partagé, temporaire, dans le cache.
+- **Fichiers** : points d'intérêt de France ; tracé importé affiché, même non enregistré (`ImportStore`) ; GPX partagé, temporaire, dans le cache.
 
 ## 4. Routage
 
@@ -225,6 +231,10 @@ de voie déjà trouvé.
     chiffres, coloration en icônes (`RouteColoring`), profil et légende de la variante sélectionnée.
   - Les autres tracés restent en gris, à toucher pour les choisir. Le cadrage porte sur l'ensemble des
     tracés et sur l'écran, panneaux réduits : ouvrir un panneau ne rétrécit pas le trajet.
+- **Import GPX** : `GpxReader` (SAX) refuse les DTD et limite les tailles, car le fichier vient d'ailleurs ; seules les adresses
+  `content://` sont acceptées. `PlanningUiState.locked` : le tracé est seul affiché et ses points ne se modifient pas.
+  `recalculate` en tire des étapes par `TrackSimplifier` ; le tracé devient la variante `IMPORTED`, à côté des autres.
+  - Le manifeste accepte les types GPX, et les types vagues (XML, octet-stream) si l'adresse finit par `.gpx`, ou en partage.
 - **Points d'intérêt** : `poi/build.py` produit un fichier pour toute la France, que `FilePoiStore` télécharge
   (`BuildConfig.POI_URL`) et lit une seule fois : les positions restent en mémoire, sous une forme
   compacte (environ 9 Mo) qu'Android peut reprendre s'il en manque. Une recherche parcourt tous les points.

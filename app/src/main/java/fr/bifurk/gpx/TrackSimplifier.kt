@@ -10,12 +10,17 @@ import kotlin.math.hypot
  * point le plus éloigné du tracé simplifié, jusqu'à la limite. L'altitude n'est pas prise en compte.
  */
 object TrackSimplifier {
+    private const val METERS_PER_DEGREE = 111_195.0
+
     private class Span(val from: Int, val to: Int, val farthest: Int, val gap: Double)
 
-    /** @return au plus [maxPoints] points de [points], dans l'ordre, départ et arrivée compris. */
-    fun simplify(points: List<TrackPoint>, maxPoints: Int): List<TrackPoint> {
+    /**
+     * @param minGapM s'arrête plus tôt, dès que le tracé simplifié passe à moins de cette distance de tous les points.
+     * @return au plus [maxPoints] points de [points], dans l'ordre, départ et arrivée compris.
+     */
+    fun simplify(points: List<TrackPoint>, maxPoints: Int, minGapM: Double = 0.0): List<TrackPoint> {
         require(maxPoints >= 2) { "il faut garder au moins le départ et l'arrivée" }
-        if (points.size <= maxPoints) return points
+        if (points.size <= maxPoints && minGapM == 0.0) return points
         // Repère plan : l'échelle des longitudes varie peu sur la longueur d'un trajet à vélo.
         val scale = cos(Math.toRadians(points[points.size / 2].lat))
         val x = DoubleArray(points.size) { points[it].lon * scale }
@@ -40,7 +45,7 @@ object TrackSimplifier {
         }
         add(0, points.lastIndex)
         repeat(maxPoints - 2) {
-            val span = queue.poll() ?: return@repeat
+            val span = queue.poll()?.takeIf { it.gap * METERS_PER_DEGREE >= minGapM } ?: return@repeat
             keep[span.farthest] = true
             add(span.from, span.farthest)
             add(span.farthest, span.to)

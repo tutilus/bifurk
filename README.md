@@ -147,6 +147,16 @@ Données et publication : [`poi/`](poi/README.md).
 - Les fichiers suivent le schéma GPX 1.1. L'import dans Bryton Active fonctionne ; la lecture sur le
   compteur S800 n'est pas garantie.
 
+## Importer un GPX
+
+- « Importer un fichier GPX » dans « Mes trajets », ou depuis une autre application : ouvrir ou partager le fichier avec Bifurk.
+- Le tracé s'affiche tel quel, sans calcul ni réseau, avec sa distance, son profil altimétrique et les points d'intérêt
+  autour. Un GPX ne contient pas les types de voie : ni cyclabilité, ni part sécurisée. Il s'enregistre comme un trajet.
+- « Recalculer avec Bifurk », dans le détail, garde jusqu'à dix points du tracé et calcule les variantes entre eux. Le tracé
+  importé reste proposé à côté, sous le nom « Importé », pour comparer.
+- D'un fichier à plusieurs tracés, seul le premier est lu. Les points de repère ne sont pas importés, sauf comme nom du
+  départ et de l'arrivée.
+
 ## Limites connues
 
 - En thème sombre, le fond de carte reste clair (style OpenFreeMap « liberty ») : les tracés, prévus
