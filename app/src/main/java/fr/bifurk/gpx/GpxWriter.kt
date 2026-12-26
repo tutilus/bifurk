@@ -56,7 +56,10 @@ object GpxWriter {
             append("      <license>https://www.openstreetmap.org/copyright</license>\n    </copyright>\n")
             append("    <time>${time.truncatedTo(ChronoUnit.SECONDS)}</time>\n  </metadata>\n")
             // Ordre imposé par le schéma : wpt, puis rte, puis trk.
-            if (options.stops) places.forEach { waypoint(it.position, it.title, it.detail) }
+            if (options.stops) places.forEachIndexed { i, place ->
+                // Une coche dans Bryton Active : l'étape se distingue du départ, de l'arrivée et des points d'intérêt.
+                waypoint(place.position, place.title, place.detail, "Checkpoint".takeIf { i in 1 until places.lastIndex })
+            }
             pois.forEach { poi ->
                 val detail = listOfNotNull("Potabilité non indiquée".takeIf { poi.uncertain }, poi.hours).joinToString(" – ")
                 // L'icône de l'eau potable tromperait sur un robinet incertain ; tous les compteurs ne montrent pas la description.

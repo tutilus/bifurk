@@ -76,6 +76,7 @@ private sealed interface TripDialog {
     data class NewJourney(val trip: Trip? = null) : TripDialog
     data class RenameJourney(val journey: Journey) : TripDialog
     data class DeleteJourney(val journey: Journey) : TripDialog
+    data class ExportJourney(val journey: Journey) : TripDialog
 
     /** Le trajet en cours, non enregistré, va être remplacé. */
     data class Replace(val action: () -> Unit) : TripDialog
@@ -172,8 +173,16 @@ fun TripsScreen(
                         journey = journey,
                         open = open,
                         onToggle = { openJourney = journey.id.takeIf { !open } },
-                        actions = listOf(
+                        actions = listOfNotNull(
                             "Renommer" to { dialog = TripDialog.RenameJourney(journey) },
+                            if (journey.trips.isEmpty()) {
+                                null
+                            } else {
+                                "Exporter en GPX" to {
+                                    journeysViewModel.prepareExport()
+                                    dialog = TripDialog.ExportJourney(journey)
+                                }
+                            },
                             (if (journey.archived) "Désarchiver" else "Archiver") to { journeysViewModel.setArchived(journey.id, !journey.archived) },
                             "Supprimer" to { dialog = TripDialog.DeleteJourney(journey) },
                         ),
@@ -252,6 +261,22 @@ fun TripsScreen(
         is TripDialog.NewJourney -> NameDialog("Nouveau voyage", "", { journeysViewModel.create(it, d.trip?.id) }, close)
         is TripDialog.RenameJourney ->
             NameDialog("Renommer le voyage", d.journey.name, { journeysViewModel.rename(d.journey.id, it) }, close)
+        is TripDialog.ExportJourney -> {
+            val export by journeysViewModel.export.collectAsStateWithLifecycle()
+            val canAddPois by journeysViewModel.canAddPois.collectAsStateWithLifecycle()
+            JourneyExportDialog(
+                journey = d.journey,
+                state = export,
+                canAddPois = canAddPois,
+                onSave = { folder, withPois -> journeysViewModel.saveGpx(d.journey, folder, withPois) },
+                onShare = { journeysViewModel.shareGpx(d.journey, it) },
+                onShareFailed = journeysViewModel::shareFailed,
+                onClose = {
+                    close()
+                    journeysViewModel.closeExport()
+                },
+            )
+        }
         is TripDialog.DeleteJourney -> DeleteJourneyDialog(d.journey, { journeysViewModel.delete(d.journey.id, it) }, close)
         is TripDialog.Replace -> ConfirmDialog(
             "Abandonner le trajet en cours ?", "Ses derniers changements ne sont pas enregistrés.", "Abandonner", d.action, close,
