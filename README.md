@@ -20,8 +20,6 @@ Sans ordinateur ni adb, sur un téléphone `arm64` (Android 8 ou plus récent) :
 Mise à jour : installer le nouvel APK par-dessus l'ancien ; les trajets et les réglages sont conservés. L'application
 [Obtainium](https://github.com/ImranR98/Obtainium) peut signaler les nouvelles versions à partir de l'adresse du dépôt.
 
-Une version de développement antérieure, nommée « Bifurk », doit d'abord être désinstallée, ce qui **efface ses trajets**.
-
 ## Prérequis
 
 1. Installer [Nix](https://nixos.org/download/) et activer les flakes
