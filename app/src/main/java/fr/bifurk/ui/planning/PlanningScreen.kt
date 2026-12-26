@@ -218,6 +218,7 @@ fun PlanningScreen(
                 onColoring = viewModel::setColoring,
                 sections = sections,
                 water = poi.water,
+                noCampsiteKm = poi.noCampsiteKm,
                 cursorM = state.cursorM,
                 onCursor = viewModel::setCursor,
                 onEnableRouting = viewModel::enableRouting,

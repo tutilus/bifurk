@@ -1,7 +1,7 @@
 # Points d'intérêt
 
 `build.py` extrait d'OpenStreetMap, par [Overpass](https://overpass-api.de/), les points d'intérêt de toute la France
-(outre-mer compris) dans un seul fichier d'environ 2,5 Mo. L'application le télécharge, puis cherche elle-même
+(outre-mer compris) dans un seul fichier d'environ 2,6 Mo. L'application le télécharge, puis cherche elle-même
 autour du trajet : aucun trajet n'est envoyé, et la recherche marche hors ligne.
 
 ```sh
@@ -22,6 +22,8 @@ task poi:build                    # écrit build/poi-france.tsv.gz
 - `exclude` : tags qui écartent un point. Les accès privés le sont toujours.
 - `min_count` : en dessous, la réponse d'Overpass est jugée incomplète et rien n'est publié.
 - Une nouvelle catégorie demande aussi une icône dans `PoiIcons` ; sinon, elle s'affiche avec une épingle.
+- Une application plus récente que son fichier n'y trouve pas les nouvelles catégories : elle ne doit pas en conclure qu'il
+  n'y a aucun point (`PoiStore.hasNear` rend alors `null`).
 
 ## Format
 

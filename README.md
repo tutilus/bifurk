@@ -105,8 +105,8 @@ serveur de routage, comme point du trajet.
 
 ## Points d'intérêt
 
-- Bouton à l'épingle, à droite de la carte : affiche ou masque les points d'eau, restaurants, boulangeries, cafés
-  et toilettes publiques autour de la variante sélectionnée.
+- Bouton à l'épingle, à droite de la carte : affiche ou masque les points d'eau, restaurants, boulangeries, cafés,
+  toilettes publiques et campings autour de la variante sélectionnée.
 - De loin, ils sont regroupés en zones avec leur nombre ; toucher une zone zoome dessus.
 - Toucher un point ouvre sa fiche : distance depuis le départ, distance au tracé (à vol d'oiseau), horaires s'ils sont
   connus, et « Ajouter comme étape ».
@@ -115,7 +115,9 @@ serveur de routage, comme point du trajet.
 - **Alerte sur l'eau** : le résultat signale les portions de 30 km ou plus sans eau potable (seuil réglable, 0 pour ne
   plus être prévenu). Elle marche aussi quand les points sont masqués, une fois le fichier téléchargé. Les robinets à la
   potabilité inconnue ne comptent pas.
-- La première fois, l'application demande votre accord pour télécharger le fichier de toute la France (environ 2,5 Mo),
+- **Alerte sur les campings** : le détail signale l'absence de camping à moins de 5 km de l'arrivée (réglable, 0 pour ne
+  plus être prévenu), pour un trajet de 50 km ou plus qui ne revient pas à son départ.
+- La première fois, l'application demande votre accord pour télécharger le fichier de toute la France (environ 2,6 Mo),
   qui sert ensuite hors ligne et se met à jour au plus une fois par semaine. Le trajet n'est jamais envoyé.
 
 Données et publication : [`poi/`](poi/README.md).

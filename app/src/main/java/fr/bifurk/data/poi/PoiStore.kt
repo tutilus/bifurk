@@ -2,6 +2,7 @@ package fr.bifurk.data.poi
 
 import fr.bifurk.analysis.Corridor
 import fr.bifurk.data.net.await
+import fr.bifurk.model.LatLon
 import fr.bifurk.model.PoiCategory
 import fr.bifurk.model.RoutePoi
 import fr.bifurk.model.TrackPoint
@@ -35,6 +36,9 @@ interface PoiStore {
      * Un aller-retour passe deux fois devant le même. Les points incertains ne comptent pas.
      */
     suspend fun passes(track: List<TrackPoint>, radiusM: Int, category: PoiCategory): List<Double>
+
+    /** Y a-t-il un point de [category] à moins de [radiusM] mètres ? `null` si le fichier est antérieur à la catégorie. */
+    suspend fun hasNear(position: LatLon, radiusM: Int, category: PoiCategory): Boolean?
 }
 
 class FilePoiStore(
@@ -87,6 +91,9 @@ class FilePoiStore(
             val points = load()
             points.passes(Corridor(track, radiusM.toDouble()), category)
         }
+
+    override suspend fun hasNear(position: LatLon, radiusM: Int, category: PoiCategory): Boolean? =
+        withContext(Dispatchers.Default) { load().hasAny(Corridor.around(position, radiusM.toDouble()), category) }
 
     private suspend fun load(): PoiFile = mutex.withLock {
         loaded?.get() ?: withContext(Dispatchers.IO) { PoiFile.read(file.inputStream(), categories) }.also { loaded = SoftReference(it) }

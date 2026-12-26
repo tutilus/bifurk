@@ -150,6 +150,17 @@ private fun PoiSection(state: SettingsUiState, viewModel: SettingsViewModel) {
             textStyle = BifurkType.body,
             modifier = Modifier.fillMaxWidth(),
         )
+        OutlinedTextField(
+            value = state.campsite,
+            onValueChange = viewModel::onCampsiteChange,
+            label = { Text("Alerte sans camping (km)") },
+            singleLine = true,
+            isError = state.campsiteError != null,
+            supportingText = { Text(state.campsiteError ?: "Prévient s'il n'y en a pas à cette distance de l'arrivée, pour un trajet de 50 km ou plus. 0 : jamais.") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+            textStyle = BifurkType.body,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 

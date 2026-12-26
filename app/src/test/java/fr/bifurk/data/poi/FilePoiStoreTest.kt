@@ -1,6 +1,7 @@
 package fr.bifurk.data.poi
 
 import fr.bifurk.data.net.NetworkModule
+import fr.bifurk.model.LatLon
 import fr.bifurk.model.TrackPoint
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
@@ -92,6 +93,19 @@ class FilePoiStoreTest {
     }
 
     @Test
+    fun `un fichier sans la catégorie ne dit pas qu'il n'y a rien`() = runTest {
+        val campsite = categories.first { it.id == "campsite" }
+        val end = LatLon(46.83, 3.56)
+        serve(content)
+        store.download()
+        assertNull(store.hasNear(end, 5_000, campsite))
+        serve(content.replace("cafe", "campsite"))
+        store.download()
+        assertEquals(true, store.hasNear(end, 5_000, campsite))
+        assertEquals(false, store.hasNear(end, 500, campsite))
+    }
+
+    @Test
     fun `une mise à jour ratée garde le fichier précédent et son ancienneté`() = runTest {
         serve(content)
         store.download()
@@ -135,5 +149,5 @@ class FilePoiStoreTest {
 
     @Test
     fun `les catégories livrées sont lisibles`() =
-        assertEquals(listOf("water", "restaurant", "bakery", "cafe", "toilets"), categories.map { it.id })
+        assertEquals(listOf("water", "restaurant", "bakery", "cafe", "toilets", "campsite"), categories.map { it.id })
 }

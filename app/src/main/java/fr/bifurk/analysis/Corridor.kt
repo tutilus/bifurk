@@ -89,7 +89,11 @@ class Corridor(private val points: List<TrackPoint>, private val radiusM: Double
     private fun List<Double>.rangeWithin(margin: Double): ClosedFloatingPointRange<Double> =
         if (isEmpty()) 1.0..0.0 else (min() - margin)..(max() + margin)
 
-    private companion object {
-        const val METERS_PER_DEGREE = 111_195.0
+    companion object {
+        private const val METERS_PER_DEGREE = 111_195.0
+
+        /** Disque autour d'une position : la bande d'un tracé réduit à un point. */
+        fun around(center: LatLon, radiusM: Double): Corridor =
+            TrackPoint(center.lat, center.lon, null).let { Corridor(listOf(it, it), radiusM) }
     }
 }

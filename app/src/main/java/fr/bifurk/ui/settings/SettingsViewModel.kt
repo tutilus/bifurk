@@ -53,6 +53,9 @@ data class SettingsUiState(
     /** Distance sans eau avant une alerte, telle que saisie. */
     val waterGap: String = "",
     val waterGapError: String? = null,
+    /** Distance de l'arrivée où chercher un camping, telle que saisie. */
+    val campsite: String = "",
+    val campsiteError: String? = null,
 )
 
 @HiltViewModel
@@ -75,7 +78,13 @@ class SettingsViewModel @Inject constructor(
         }
         viewModelScope.launch {
             val saved = poiPreferences.poiPreferences.first()
-            _state.update { it.copy(poiRadius = saved.radiusM.toString(), waterGap = saved.waterGapKm.toString()) }
+            _state.update {
+                it.copy(
+                    poiRadius = saved.radiusM.toString(),
+                    waterGap = saved.waterGapKm.toString(),
+                    campsite = saved.campsiteKm.toString(),
+                )
+            }
             poiPreferences.poiPreferences.collect { p -> _state.update { it.copy(poiHidden = p.hidden) } }
         }
         viewModelScope.launch {
@@ -105,6 +114,15 @@ class SettingsViewModel @Inject constructor(
         val error = if (gap == null) "Saisissez une distance de ${range.first} à ${range.last} km." else null
         _state.update { it.copy(waterGap = text, waterGapError = error) }
         if (gap != null) viewModelScope.launch { poiPreferences.updatePoiPreferences { it.copy(waterGapKm = gap) } }
+    }
+
+    /** Enregistrée dès qu'elle est valable. */
+    fun onCampsiteChange(text: String) {
+        val range = PoiPreferences.CAMPSITE_RANGE
+        val distance = text.trim().toIntOrNull()?.takeIf { it in range }
+        val error = if (distance == null) "Saisissez une distance de ${range.first} à ${range.last} km." else null
+        _state.update { it.copy(campsite = text, campsiteError = error) }
+        if (distance != null) viewModelScope.launch { poiPreferences.updatePoiPreferences { it.copy(campsiteKm = distance) } }
     }
 
     fun setConsents(consents: NetworkConsents) {

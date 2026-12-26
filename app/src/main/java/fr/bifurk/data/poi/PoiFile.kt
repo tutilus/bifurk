@@ -16,6 +16,8 @@ import java.util.zip.GZIPInputStream
  */
 internal class PoiFile private constructor(
     private val categories: List<PoiCategory>,
+    /** Celles que contient le fichier : un fichier ancien n'a pas les plus récentes. */
+    private val present: Set<PoiCategory>,
     private val text: ByteArray,
     /** Place dans [categories], ou -1 si l'application ne connaît pas la catégorie. */
     private val kinds: ByteArray,
@@ -40,6 +42,13 @@ internal class PoiFile private constructor(
             if (text[details[i]] != UNCERTAIN) corridor.passes(position).mapTo(found) { it.distanceM }
         }
         return found.sorted()
+    }
+
+    /** Y a-t-il un point de [category] dans la bande ? `null` si le fichier ne connaît pas la catégorie. */
+    fun hasAny(corridor: Corridor, category: PoiCategory): Boolean? {
+        if (category !in present) return null
+        forEachCandidate(corridor, setOf(category)) { _, position -> if (corridor.locate(position) != null) return true }
+        return false
     }
 
     private inline fun forEachCandidate(corridor: Corridor, wanted: Set<PoiCategory>, action: (Int, LatLon) -> Unit) {
@@ -80,6 +89,7 @@ internal class PoiFile private constructor(
             val header = String(text, 0, headerEnd, Charsets.UTF_8).split('\t')
             if (header.size < 5 || header[0] != MAGIC || header[1] != VERSION) throw IOException("format inconnu")
             val known = header[4].split(',').map { id -> categories.indexOfFirst { it.id == id }.toByte() }
+            val present = known.mapNotNull { categories.getOrNull(it.toInt()) }.toSet()
             val count = header[3].toIntOrNull()
             if (count == null || count !in 0..text.size / MIN_LINE) throw IOException("fichier incomplet")
 
@@ -101,7 +111,7 @@ internal class PoiFile private constructor(
                 if (cursor.skipLine() < 2) throw IOException("ligne ${i + 2} illisible")
             }
             if (cursor.position < text.size) throw IOException("fichier incomplet")
-            return PoiFile(categories, text, kinds, lats, lons, details)
+            return PoiFile(categories, present, text, kinds, lats, lons, details)
         }
 
         private fun ByteArray.lineEnd(start: Int): Int {

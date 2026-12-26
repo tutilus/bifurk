@@ -40,5 +40,13 @@
     "osm": [{ "tags": "amenity=toilets" }],
     "exclude": ["access=customers"],
     "min_count": 22000
+  },
+  {
+    "id": "campsite",
+    "label": "Campings",
+    "name": "Camping",
+    "osm": [{ "tags": "tourism=camp_site" }],
+    "exclude": ["tents=no", "group_only=yes", "scout=yes"],
+    "min_count": 6500
   }
 ]

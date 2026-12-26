@@ -36,12 +36,14 @@ class PoiViewModelTest {
     private val track = RoutedTrack(listOf(TrackPoint(48.0, 2.0, null), TrackPoint(48.1, 2.0, null)), emptyList(), 11_000)
 
     private inner class FakeStore : PoiStore {
-        override val categories = listOf(water, cafe)
+        override val categories = listOf(water, cafe, PoiCategory("campsite", "Campings", "Camping"))
         var age: Long? = null
         var downloads = 0
         var broken = false
         var radius = 0
         var passes = listOf<Double>()
+        var campsite: Boolean? = false
+        override suspend fun hasNear(position: LatLon, radiusM: Int, category: PoiCategory) = campsite
         override suspend fun passes(track: List<TrackPoint>, radiusM: Int, category: PoiCategory): List<Double> {
             if (broken) throw IOException("illisible")
             return passes
@@ -152,6 +154,27 @@ class PoiViewModelTest {
         assertEquals(11_000.0, vm.state.value.water!!.stretches.single().lengthM, 0.0)
         preferences.updatePoiPreferences { it.copy(waterGapKm = 0) }
         assertNull(vm.state.value.water)
+    }
+
+    @Test
+    fun `l'alerte sur les campings ne vient que pour un long trajet, avec un fichier qui les connaît`() = runTest {
+        store.age = 0
+        val vm = viewModel()
+        assertNull("trajet court", vm.state.value.noCampsiteKm)
+        val far = RoutedTrack(listOf(TrackPoint(48.0, 2.0, null), TrackPoint(48.6, 2.0, null)), emptyList(), 67_000)
+        vm.setTrack(far)
+        assertEquals(5, vm.state.value.noCampsiteKm)
+        vm.setTrack(far.copy(points = far.points + far.points.first()))
+        assertNull("boucle", vm.state.value.noCampsiteKm)
+        store.campsite = null
+        vm.setTrack(far)
+        assertNull("fichier ancien", vm.state.value.noCampsiteKm)
+        store.campsite = true
+        preferences.updatePoiPreferences { it.copy(campsiteKm = 8) }
+        assertNull("camping proche", vm.state.value.noCampsiteKm)
+        store.campsite = false
+        preferences.updatePoiPreferences { it.copy(campsiteKm = 0) }
+        assertNull("désactivée", vm.state.value.noCampsiteKm)
     }
 
     @Test
