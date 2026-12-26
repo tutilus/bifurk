@@ -138,7 +138,8 @@ Données et publication : [`poi/`](poi/README.md).
 - « Trace » par défaut ; « Itinéraire » si le compteur ne lit pas la trace. Le départ, les étapes et l'arrivée sont
   ajoutés comme points de repère, sauf si vous décochez la case.
 - « Ajouter les points d'intérêt affichés » exporte aussi, comme points de repère, ceux que montre la carte : réglez les
-  catégories et la distance pour en limiter le nombre. Bryton Active les montre dans son menu POI.
+  catégories et la distance pour en limiter le nombre. Bryton Active les montre dans son
+  menu POI : une goutte pour l'eau, une fourchette pour manger, un groupe de personnes pour les toilettes et les campings.
 - Au-delà de 2 000 points, l'export propose d'alléger le tracé.
 - Les fichiers suivent le schéma GPX 1.1. L'import dans Bryton Active fonctionne ; la lecture sur le
   compteur S800 n'est pas garantie.

@@ -1,7 +1,10 @@
 package fr.bifurk.model
 
-/** Catégorie de `poi/categories.json` ; [name] désigne un point sans nom, [label] la catégorie entière. */
-data class PoiCategory(val id: String, val label: String, val name: String) {
+/**
+ * Catégorie de `poi/categories.json` ; [name] désigne un point sans nom, [label] la catégorie entière ; [gpxType] et
+ * [gpxSymbol] la décrivent dans un fichier GPX.
+ */
+data class PoiCategory(val id: String, val label: String, val name: String, val gpxType: String? = null, val gpxSymbol: String? = null) {
     companion object {
         /** Identifiants des catégories qui servent aussi aux alertes. */
         const val WATER = "water"
