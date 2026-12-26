@@ -2,6 +2,7 @@ package fr.bifurk.ui.planning
 
 import fr.bifurk.analysis.RouteAnalyzer
 import fr.bifurk.analysis.SegmentClassifier
+import fr.bifurk.data.export.GpxFile
 import fr.bifurk.data.export.GpxFiles
 import fr.bifurk.data.export.ReceivedFile
 import fr.bifurk.data.geocoding.Geocoder
@@ -160,6 +161,8 @@ class PlanningViewModelTest {
             save(fileName, content)
             return "content://$fileName"
         }
+        override suspend fun shareAll(files: List<GpxFile>) = files.map { share(it.name, it.content) }
+        override suspend fun saveAll(folder: String, files: List<GpxFile>) = files.forEach { save("$folder/${it.name}", it.content) }
         override suspend fun read(uri: String) =
             ReceivedFile("Balade.gpx", (written[uri] ?: throw IOException("absent")).toByteArray())
     }

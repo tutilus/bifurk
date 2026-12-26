@@ -3,6 +3,7 @@ package fr.bifurk.data.export
 import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
 import dagger.Binds
@@ -24,11 +25,22 @@ interface GpxFiles {
     suspend fun save(uri: String, content: String)
 
     /** Prépare un fichier temporaire à partager. @return son adresse. @throws IOException */
-    suspend fun share(fileName: String, content: String): String
+    suspend fun share(fileName: String, content: String): String = shareAll(listOf(GpxFile(fileName, content))).single()
+
+    /** Prépare plusieurs fichiers temporaires à partager ensemble. @return leurs adresses. @throws IOException */
+    suspend fun shareAll(files: List<GpxFile>): List<String>
+
+    /**
+     * Crée les fichiers dans un dossier choisi par l'utilisateur ; un nom déjà pris est complété, rien n'est remplacé.
+     * @throws IOException
+     */
+    suspend fun saveAll(folder: String, files: List<GpxFile>)
 
     /** Lit un fichier choisi, ou reçu d'une autre application. @throws IOException */
     suspend fun read(uri: String): ReceivedFile
 }
+
+data class GpxFile(val name: String, val content: String)
 
 /** @property name nom du fichier, si l'application d'origine le donne. */
 class ReceivedFile(val name: String?, val bytes: ByteArray)
@@ -44,14 +56,32 @@ class AndroidGpxFiles @Inject constructor(@ApplicationContext private val contex
         }
     }
 
-    override suspend fun share(fileName: String, content: String): String = withContext(Dispatchers.IO) {
-        // Un seul fichier partagé à la fois : le précédent est effacé.
+    override suspend fun shareAll(files: List<GpxFile>): List<String> = withContext(Dispatchers.IO) {
+        // Un seul partage à la fois : le précédent est effacé.
         val folder = File(context.cacheDir, SHARED_FOLDER)
         folder.deleteRecursively()
         if (!folder.mkdirs()) throw IOException("dossier de partage inaccessible")
-        val file = File(folder, fileName)
-        file.writeText(content)
-        FileProvider.getUriForFile(context, "${context.packageName}.files", file).toString()
+        files.map { (name, content) ->
+            val file = File(folder, name)
+            file.writeText(content)
+            FileProvider.getUriForFile(context, "${context.packageName}.files", file).toString()
+        }
+    }
+
+    override suspend fun saveAll(folder: String, files: List<GpxFile>) = withContext(Dispatchers.IO) {
+        try {
+            val tree = Uri.parse(folder)
+            val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+            files.forEach { (name, content) ->
+                val uri = DocumentsContract.createDocument(context.contentResolver, parent, GPX_MIME, name)
+                    ?: throw IOException("document non créé")
+                save(uri.toString(), content)
+            }
+        } catch (e: IOException) {
+            throw e
+        } catch (e: RuntimeException) {
+            throw IOException(e)
+        }
     }
 
     override suspend fun read(uri: String): ReceivedFile = withContext(Dispatchers.IO) {
@@ -84,6 +114,7 @@ class AndroidGpxFiles @Inject constructor(@ApplicationContext private val contex
     }
 
     private companion object {
+        const val GPX_MIME = "application/gpx+xml"
         const val MAX_READ = 30_000_000
 
         /** Déclaré dans `res/xml/shared_files.xml`. */

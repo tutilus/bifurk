@@ -100,6 +100,8 @@ serveur de routage, comme point du trajet.
   un trajet enregistré.
 - **Voyages** : « Nouveau voyage », puis « Mettre dans un voyage… » dans le menu ⋮ d'un trajet. Un trajet appartient à un
   seul voyage ; « Avancer » et « Reculer » changent son ordre. Le voyage affiche la durée, la distance et la montée totales.
+- « Exporter en GPX », dans le menu ⋮ d'un voyage : un fichier par trajet, numérotés dans l'ordre (« Loire 01 – Tonnerre –
+  Cravant.gpx »), à enregistrer dans un dossier ou à partager ensemble. Les trajets jamais calculés le sont à ce moment-là.
 - Un voyage terminé s'archive. En le supprimant, vous choisissez de garder ou non ses trajets.
 - Le trajet en cours est retrouvé à la réouverture de l'application, même sans l'enregistrer.
 - Un trajet déjà calculé s'affiche sans interroger le serveur pendant 7 jours. Si le serveur est
@@ -142,7 +144,7 @@ Données et publication : [`poi/`](poi/README.md).
   ajoutés comme points de repère, sauf si vous décochez la case.
 - « Ajouter les points d'intérêt affichés » exporte aussi, comme points de repère, ceux que montre la carte : réglez les
   catégories et la distance pour en limiter le nombre. Bryton Active les montre dans son
-  menu POI : une goutte pour l'eau, une fourchette pour manger, un groupe de personnes pour les toilettes et les campings.
+  menu POI : une coche pour les étapes, une goutte pour l'eau, une fourchette pour manger, un groupe de personnes pour les toilettes et les campings.
 - Au-delà de 2 000 points, l'export propose d'alléger le tracé.
 - Les fichiers suivent le schéma GPX 1.1. L'import dans Bryton Active fonctionne ; la lecture sur le
   compteur S800 n'est pas garantie.

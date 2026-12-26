@@ -70,7 +70,7 @@ internal fun ExportDialog(
     }
     LaunchedEffect(export) {
         if (export is ExportState.ReadyToShare) {
-            if (context.shareGpx(export.uri)) onClose() else onShareFailed()
+            if (context.shareGpx(listOf(export.uri))) onClose() else onShareFailed()
         }
     }
 
@@ -143,7 +143,7 @@ private fun FormatRow(label: String, detail: String, selected: Boolean, onSelect
 }
 
 @Composable
-private fun CheckRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun CheckRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(checked, role = Role.Checkbox, onValueChange = onChange),
         verticalAlignment = Alignment.CenterVertically,
@@ -154,16 +154,19 @@ private fun CheckRow(label: String, checked: Boolean, onChange: (Boolean) -> Uni
     }
 }
 
-private fun Context.shareGpx(address: String): Boolean {
-    val uri = Uri.parse(address)
-    val send = Intent(Intent.ACTION_SEND)
-        .setType(GPX_MIME)
-        .putExtra(Intent.EXTRA_STREAM, uri)
+internal fun Context.shareGpx(addresses: List<String>): Boolean {
+    val uris = addresses.map(Uri::parse)
+    val send = if (uris.size == 1) {
+        Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris.single())
+    } else {
+        Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
+    }
+    send.setType(GPX_MIME)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     // Le sélecteur transmet l'autorisation de lecture par le ClipData.
-    send.clipData = ClipData.newRawUri(null, uri)
+    send.clipData = ClipData.newRawUri(null, uris.first()).apply { uris.drop(1).forEach { addItem(ClipData.Item(it)) } }
     return try {
-        startActivity(Intent.createChooser(send, "Partager le fichier GPX"))
+        startActivity(Intent.createChooser(send, if (uris.size > 1) "Partager les fichiers GPX" else "Partager le fichier GPX"))
         true
     } catch (_: ActivityNotFoundException) {
         false

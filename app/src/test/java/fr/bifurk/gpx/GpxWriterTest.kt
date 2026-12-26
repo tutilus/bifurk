@@ -68,6 +68,7 @@ class GpxWriterTest {
         assertEquals(-1.0, track.last().textContent.toDouble(), 0.0)
         assertEquals(3, doc.all("wpt").size)
         assertEquals("Gare de Lyon", doc.all("wpt").first().getElementsByTagName("name").item(0).textContent)
+        assertEquals("l'étape seule a une catégorie", listOf(1), doc.all("wpt").indices.filter { doc.all("wpt")[it].getElementsByTagName("type").length > 0 })
         assertEquals("2026-12-23T18:42:07Z", doc.all("time").single().textContent)
     }
 
