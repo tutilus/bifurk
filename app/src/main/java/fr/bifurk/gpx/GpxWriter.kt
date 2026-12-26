@@ -59,7 +59,10 @@ object GpxWriter {
             if (options.stops) places.forEach { waypoint(it.position, it.title, it.detail) }
             pois.forEach { poi ->
                 val detail = listOfNotNull("Potabilité non indiquée".takeIf { poi.uncertain }, poi.hours).joinToString(" – ")
-                waypoint(poi.position, poi.title, detail, poi.category.name)
+                // L'icône de l'eau potable tromperait sur un robinet incertain ; tous les compteurs ne montrent pas la description.
+                val title = if (poi.uncertain) "${poi.title} (à vérifier)" else poi.title
+                val known = poi.category.takeIf { !poi.uncertain }
+                waypoint(poi.position, title, detail, known?.gpxType ?: poi.category.name, known?.gpxSymbol)
             }
             when (options.format) {
                 GpxFormat.TRACK -> {
@@ -77,9 +80,10 @@ object GpxWriter {
         }
     }
 
-    private fun StringBuilder.waypoint(position: LatLon, name: String, detail: String, type: String? = null) {
+    private fun StringBuilder.waypoint(position: LatLon, name: String, detail: String, type: String? = null, symbol: String? = null) {
         append("  <wpt ${position(position.lat, position.lon)}>\n    <name>${escape(name)}</name>\n")
         if (detail.isNotBlank()) append("    <desc>${escape(detail)}</desc>\n")
+        if (symbol != null) append("    <sym>${escape(symbol)}</sym>\n")
         if (type != null) append("    <type>${escape(type)}</type>\n")
         append("  </wpt>\n")
     }

@@ -79,20 +79,23 @@ class GpxWriterTest {
     }
 
     @Test
-    fun `les points d'intérêt suivent les étapes, avec leur catégorie`() {
-        val water = PoiCategory("water", "Points d'eau", "Point d'eau")
+    fun `les points d'intérêt suivent les étapes, avec leur catégorie et leur symbole`() {
+        val water = PoiCategory("water", "Points d'eau", "Point d'eau", "Water", "Drinking Water")
         val pois = listOf(
             Poi(water, LatLon(48.85, 2.31), uncertain = true),
-            Poi(PoiCategory("cafe", "Cafés", "Café"), LatLon(48.85, 2.29), "Chez <Zoé>", "Mo-Fr 08:00-18:00"),
+            Poi(PoiCategory("cafe", "Cafés", "Café", "Cafe", "Restaurant"), LatLon(48.85, 2.29), "Chez <Zoé>", "Mo-Fr 08:00-18:00"),
         )
         for (format in GpxFormat.entries) for (stops in listOf(true, false)) {
             val gpx = GpxWriter.write("Trajet", points, places, GpxOptions(format, stops), time, pois)
             validate(gpx)
             val found = parse(gpx).all("wpt").takeLast(2).map { w ->
-                listOf("name", "desc", "type").map { w.getElementsByTagName(it).item(0).textContent }
+                listOf("name", "desc", "sym", "type").map { w.getElementsByTagName(it).item(0)?.textContent }
             }
             assertEquals(
-                listOf(listOf("Point d'eau", "Potabilité non indiquée", "Point d'eau"), listOf("Chez <Zoé>", "Mo-Fr 08:00-18:00", "Café")),
+                listOf(
+                    listOf("Point d'eau (à vérifier)", "Potabilité non indiquée", null, "Point d'eau"),
+                    listOf("Chez <Zoé>", "Mo-Fr 08:00-18:00", "Restaurant", "Cafe"),
+                ),
                 found,
             )
         }

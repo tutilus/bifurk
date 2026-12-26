@@ -3,6 +3,8 @@
     "id": "water",
     "label": "Points d'eau",
     "name": "Point d'eau",
+    "gpx_type": "Water",
+    "gpx_symbol": "Drinking Water",
     "osm": [
       { "tags": "amenity=drinking_water" },
       { "tags": "amenity=water_point" },
@@ -16,6 +18,8 @@
     "id": "restaurant",
     "label": "Restaurants",
     "name": "Restaurant",
+    "gpx_type": "Restaurant",
+    "gpx_symbol": "Restaurant",
     "osm": [{ "tags": "amenity=restaurant" }],
     "min_count": 70000
   },
@@ -23,6 +27,8 @@
     "id": "bakery",
     "label": "Boulangeries",
     "name": "Boulangerie",
+    "gpx_type": "Food",
+    "gpx_symbol": "Shopping Center",
     "osm": [{ "tags": "shop=bakery" }],
     "min_count": 20000
   },
@@ -30,6 +36,8 @@
     "id": "cafe",
     "label": "Cafés",
     "name": "Café",
+    "gpx_type": "Cafe",
+    "gpx_symbol": "Restaurant",
     "osm": [{ "tags": "amenity=cafe" }],
     "min_count": 12000
   },
@@ -37,6 +45,8 @@
     "id": "toilets",
     "label": "Toilettes publiques",
     "name": "Toilettes publiques",
+    "gpx_type": "Rest Area",
+    "gpx_symbol": "Restroom",
     "osm": [{ "tags": "amenity=toilets" }],
     "exclude": ["access=customers"],
     "min_count": 22000
@@ -45,6 +55,8 @@
     "id": "campsite",
     "label": "Campings",
     "name": "Camping",
+    "gpx_type": "Rest Area",
+    "gpx_symbol": "Campground",
     "osm": [{ "tags": "tourism=camp_site" }],
     "exclude": ["tents=no", "group_only=yes", "scout=yes"],
     "min_count": 6500

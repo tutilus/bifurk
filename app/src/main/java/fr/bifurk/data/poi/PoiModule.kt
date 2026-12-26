@@ -8,6 +8,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import fr.bifurk.BuildConfig
 import fr.bifurk.model.PoiCategory
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
@@ -16,10 +17,16 @@ import javax.inject.Singleton
 
 /** Entrée de `categories.json` ; les autres champs ne servent qu'à l'extraction. */
 @Serializable
-private data class CategoryEntry(val id: String, val label: String, val name: String)
+private data class CategoryEntry(
+    val id: String,
+    val label: String,
+    val name: String,
+    @SerialName("gpx_type") val gpxType: String? = null,
+    @SerialName("gpx_symbol") val gpxSymbol: String? = null,
+)
 
 internal fun parsePoiCategories(json: Json, text: String): List<PoiCategory> =
-    json.decodeFromString<List<CategoryEntry>>(text).map { PoiCategory(it.id, it.label, it.name) }
+    json.decodeFromString<List<CategoryEntry>>(text).map { PoiCategory(it.id, it.label, it.name, it.gpxType, it.gpxSymbol) }
 
 @Module
 @InstallIn(SingletonComponent::class)

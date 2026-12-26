@@ -148,6 +148,8 @@ class FilePoiStoreTest {
     }
 
     @Test
-    fun `les catégories livrées sont lisibles`() =
+    fun `les catégories livrées sont lisibles, avec un symbole pour l'export`() {
+        assertTrue(categories.all { it.gpxType != null && it.gpxSymbol != null })
         assertEquals(listOf("water", "restaurant", "bakery", "cafe", "toilets", "campsite"), categories.map { it.id })
+    }
 }
