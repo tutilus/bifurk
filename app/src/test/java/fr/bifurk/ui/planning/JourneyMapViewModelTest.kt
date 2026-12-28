@@ -257,6 +257,23 @@ class JourneyMapViewModelTest {
     }
 
     @Test
+    fun `bouger le départ d'une balade bouge aussi son arrivée`() = scope.runTest {
+        val (home, far) = place("Maison", 48.0) to place("Loin", 48.5)
+        fun trip(id: Long, vararg p: Place) = Trip(id, "J$id", p.toList(), "CLASSIC", TripSummary("SHORT", 1, 1, 1), 1, id.toInt(), arrival = StopKind.AUTO)
+        for (trips in listOf(listOf(trip(1, home, far), trip(2, far, home)), listOf(trip(1, home, far, home)))) {
+            stored.value = trips
+            val vm = viewModel()
+            vm.open(1)
+            advanceUntilIdle()
+            assertEquals(1, vm.state.value.markers.count { it.position == home.position })
+            vm.moveStop(0, LatLon(47.9, 2.0))
+            advanceUntilIdle()
+            assertEquals(listOf(47.9, 47.9), listOf(stored.value.first().places.first(), stored.value.last().places.last()).map { it.position.lat })
+            assertEquals("l'arrêt du milieu n'est pas fixé pour autant", StopKind.AUTO, stored.value.first().arrival)
+        }
+    }
+
+    @Test
     fun `lieu où dormir, puis nom choisi`() = scope.runTest {
         val vm = twoStages()
         advanceUntilIdle()

@@ -21,6 +21,7 @@
   altimétrique et part de voies sûres.
 - **Prépare un voyage de plusieurs jours** : tracez le parcours, choisissez combien de kilomètres faire par jour, et Bifurk le découpe
   en étapes. Vous décidez ensuite où dormir : camping proche, lieu réservé ou bivouac.
+- **Propose des balades** : donnez un départ et une distance, il cherche des boucles qui y reviennent.
 - **Montre ce qu'il y a en route** : points d'eau, restaurants, boulangeries, cafés, toilettes et campings. Il prévient des longues
   portions sans eau potable.
 - **Exporte en GPX** vers votre compteur ou une autre application, et importe vos fichiers GPX.
@@ -54,7 +55,7 @@ Pour mettre à jour, installez la nouvelle version par-dessus l'ancienne : vos t
 
 ## Premier voyage
 
-1. Dans l'onglet **Voyages**, touchez « Créer un voyage » et donnez le départ et l'arrivée.
+1. Dans l'onglet **Voyages**, touchez « Créer un voyage ou une balade » et donnez le départ et l'arrivée.
 2. Ajustez le chemin, puis touchez « Découper en étapes ».
 3. Réglez les kilomètres par jour. Glissez un arrêt pour le déplacer, ou touchez-le pour choisir où dormir.
 4. Touchez « Créer le voyage ». Le menu ⋮ du voyage, dans la liste, exporte un fichier GPX par étape.

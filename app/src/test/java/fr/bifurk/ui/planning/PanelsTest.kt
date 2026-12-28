@@ -36,6 +36,12 @@ class PanelsTest {
     }
 
     @Test
+    fun `direction d'une boucle`() = assertEquals(
+        listOf("Vers le nord", "Vers le nord-est", "Vers le sud-est", "Vers le sud", "Vers le sud-ouest", "Vers le nord-ouest"),
+        listOf(0, 60, 120, 180, 240, 300).map(::loopLabel),
+    )
+
+    @Test
     fun `historique par ancienneté`() {
         val day = 24 * 3_600_000L
         val now = 100 * day + day / 2

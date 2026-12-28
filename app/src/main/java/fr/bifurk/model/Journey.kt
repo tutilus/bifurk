@@ -12,6 +12,9 @@ data class Journey(
     /** Distance voulue par jour, au dernier découpage. */
     val kmPerDay: Int? = null,
 ) {
+    /** Balade : elle revient à son départ. */
+    val loop: Boolean get() = trips.isNotEmpty() && trips.first().places.first().position == trips.last().places.last().position
+
     val totals: JourneyTotals
         get() {
             val known = trips.mapNotNull { it.summary }

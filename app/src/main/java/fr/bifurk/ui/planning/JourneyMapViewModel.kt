@@ -74,7 +74,7 @@ data class JourneyMapState(
             }
             return numbers + stop(0, trips.first().places.first().position, MarkerKind.START) + trips.mapIndexed { i, trip ->
                 stop(i + 1L, trip.places.last().position, if (i == trips.lastIndex) MarkerKind.END else MarkerKind.STEP)
-            }
+            }.let { if (journey?.loop == true) it.dropLast(1) else it }
         }
 
     /** Entre deux étapes qui ne se suivent pas : fin de la première et début de la seconde. */
@@ -95,6 +95,13 @@ data class JourneyMapState(
 
     /** Étapes changées si l'arrêt [marker] passe à [place], sans changer leurs autres points. */
     fun movedStop(marker: Long, place: Place): List<Trip> {
+        // Départ d'une balade : c'est aussi son arrivée, parfois dans la même étape.
+        if (marker == 0L && journey?.loop == true) {
+            val first = trips.first().let { it.withPlaces(listOf(place) + it.places.drop(1)) }
+            val last = if (trips.size == 1) first else trips.last()
+            val closed = last.withPlaces(last.places.dropLast(1) + place)
+            return if (trips.size == 1) listOf(closed) else listOf(first, closed)
+        }
         val before = trips.getOrNull(marker.toInt() - 1)
         val after = trips.getOrNull(marker.toInt())?.takeIf { before == null || StagePlanner.joined(before, it) }
         return listOfNotNull(
@@ -184,7 +191,7 @@ class JourneyMapViewModel @Inject constructor(
         val s = _state.value
         val moved = s.slidStop(marker, position, toleranceM) ?: s.movedStop(marker, mapPlace(position))
         if (moved.isEmpty() || moved.any { it.imported }) return
-        val fixed = moved.mapIndexed { i, trip -> if (i == 0 && moved.size == 2) trip.copy(arrival = StopKind.FIXED) else trip }
+        val fixed = moved.mapIndexed { i, trip -> if (i == 0 && s.around(marker) != null) trip.copy(arrival = StopKind.FIXED) else trip }
         change("Arrêt déplacé.", marker to position) { trips ->
             val ready = fixed.map { router.recomputed(it) }
             trips.map { trip -> ready.find { it.id == trip.id } ?: trip }

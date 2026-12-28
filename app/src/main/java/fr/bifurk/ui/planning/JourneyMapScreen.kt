@@ -159,7 +159,7 @@ fun JourneyMapScreen(
             onEmptyTap = viewModel::clearSelection,
             topInset = safe.calculateTopPadding(),
             bottomInset = sheetHeight,
-            framePadding = PaddingValues(start = 40.dp, end = 64.dp, top = safe.calculateTopPadding() + 32.dp, bottom = sheetHeight + 32.dp),
+            framePadding = PaddingValues(start = 40.dp, end = 88.dp, top = safe.calculateTopPadding() + 32.dp, bottom = sheetHeight + 32.dp),
             modifier = Modifier.fillMaxSize(),
         )
         IconButton(
