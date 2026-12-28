@@ -34,8 +34,8 @@ Le VPS fait tourner des quadlets Podman, versionnés dans le dépôt privé de c
 Ce dépôt-ci ne fournit que l'image, `ghcr.io/tutilus/bifurk-brouter` : BRouter, profils de Bifurk et script de
 mise à jour des segments.
 
-- **Publier une version** : fusionner la demande préparée par release-please (voir « Versions » dans le README
-  principal) ; l'image est alors construite, essayée et publiée. Un changement de profil n'arrive donc sur le VPS
+- **Publier une version** : fusionner la demande préparée par release-please (voir « Versions » dans
+  [`docs/DEVELOPPEMENT.md`](../docs/DEVELOPPEMENT.md)) ; l'image est alors construite, essayée et publiée. Un changement de profil n'arrive donc sur le VPS
   qu'avec une nouvelle version. En local : `task server:image`.
 - **Segments** : la même image, lancée avec `/opt/bifurk/update-segments.sh /opt/bifurk/tiles-france.txt`, les
   télécharge dans le volume `/segments4`. BRouter lit ce volume, sans redémarrage après une mise à jour.

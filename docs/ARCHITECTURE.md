@@ -319,4 +319,4 @@ dans les réglages :
 | gpx.xsd (Topografix) | Schéma de test | Libre d'usage |
 | Atkinson Hyperlegible Next | Police | SIL OFL 1.1 |
 
-Limites connues : voir le [README](../README.md#limites-connues).
+Limites connues : voir le [guide d'utilisation](GUIDE.md#limites-connues).
