@@ -21,6 +21,9 @@ sealed class RoutingException(message: String, cause: Throwable? = null) : Excep
     class OutOfArea(detail: String) :
         RoutingException("Ce trajet sort de la zone couverte par le serveur de routage ($detail).")
 
+    /** Le serveur limite le nombre de calculs par minute (429). */
+    class TooManyRequests : RoutingException("Le serveur reçoit trop de demandes. Réessayez dans un instant.")
+
     /** Le serveur a répondu par une erreur. */
     class Server(message: String) : RoutingException(message)
 

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -28,10 +29,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -62,12 +66,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.bifurk.model.TripSummary
 import fr.bifurk.ui.format.formatDistance
 import fr.bifurk.ui.format.formatDuration
+import fr.bifurk.ui.format.formatElevation
 import fr.bifurk.ui.map.BifurkMap
+import fr.bifurk.ui.map.MapMarker
+import fr.bifurk.ui.map.MarkerKind
 import fr.bifurk.ui.map.OtherRoute
 import fr.bifurk.ui.map.RouteLine
 import fr.bifurk.ui.theme.BifurkIcons
 import fr.bifurk.ui.theme.BifurkTheme
 import fr.bifurk.ui.theme.BifurkType
+import kotlin.math.roundToInt
 
 private fun TripSummary.short() = "${formatDistance(distanceM)} · ${formatDuration(durationS)}"
 
@@ -87,7 +95,7 @@ fun JourneyDraftScreen(
     var leaving by remember { mutableStateOf(false) }
     if (leaving) {
         val (title, text) = if (state.journey == null) {
-            "Abandonner ce voyage ?" to "Il n'est pas encore créé."
+            if (state.loop) "Abandonner cette balade ?" to "Elle n'est pas encore créée." else "Abandonner ce voyage ?" to "Il n'est pas encore créé."
         } else {
             "Abandonner le découpage ?" to "Le voyage reste tel qu'il est enregistré."
         }
@@ -97,7 +105,8 @@ fun JourneyDraftScreen(
         when {
             state.editing != null || state.picking != null -> viewModel.cancelPoint()
             state.step == DraftStep.STAGES -> viewModel.goTo(DraftStep.PATH)
-            state.step == DraftStep.PATH && state.journey == null -> viewModel.goTo(DraftStep.POINTS)
+            state.step == DraftStep.LOOPS -> viewModel.goTo(DraftStep.POINTS)
+            state.step == DraftStep.PATH && state.journey == null -> viewModel.leavePath()
             state.journey != null || state.stops.items.any { it.place != null } -> leaving = true
             else -> onBack()
         }
@@ -106,6 +115,8 @@ fun JourneyDraftScreen(
 
     if (state.step == DraftStep.POINTS && state.picking == null) {
         PointsStep(state, viewModel, ::back)
+    } else if (state.step == DraftStep.LOOPS) {
+        LoopsStep(state, viewModel, tilesAllowed, ::back)
     } else {
         MapStep(state, viewModel, tilesAllowed, ::back, onSaved)
     }
@@ -143,14 +154,22 @@ private fun PointsStep(state: JourneyDraftState, viewModel: JourneyDraftViewMode
         Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) { Icon(BifurkIcons.Back, contentDescription = "Retour", tint = c.ink) }
             Column(Modifier.weight(1f)) {
-                Text("Nouveau voyage", style = BifurkType.titleLg, color = c.ink)
+                Text(if (state.loop) "Nouvelle balade" else "Nouveau voyage", style = BifurkType.titleLg, color = c.ink)
                 Text("1 sur 3 : les points", style = BifurkType.bodySm, color = c.inkMuted)
             }
             state.bike?.let { BikePicker(state.bikes, it, viewModel::selectBike) }
         }
         Column(Modifier.weight(1f).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Où commence et où finit votre voyage ?", style = BifurkType.body, color = c.inkMuted)
-            StopList(
+            Row(Modifier.fillMaxWidth().background(c.surfaceSunken, MaterialTheme.shapes.medium).padding(3.dp)) {
+                ModeTab("Voyage", !state.loop) { viewModel.setLoop(false) }
+                ModeTab("Balade", state.loop) { viewModel.setLoop(true) }
+            }
+            Text(
+                if (state.loop) "Une boucle, qui revient à son départ." else "Où commence et où finit votre voyage ?",
+                style = BifurkType.body,
+                color = c.inkMuted,
+            )
+            if (state.loop) LoopPoints(state, viewModel) else StopList(
                 state.stops,
                 viewModel::editPoint,
                 viewModel::removePoint,
@@ -162,10 +181,182 @@ private fun PointsStep(state: JourneyDraftState, viewModel: JourneyDraftViewMode
                 Text("Passer par…", style = BifurkType.label, modifier = Modifier.padding(start = 8.dp))
             }
             Spacer(Modifier.weight(1f))
-            Button(onClick = { viewModel.goTo(DraftStep.PATH) }, enabled = state.complete, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                Text("Tracer le parcours", style = BifurkType.label)
+            Button(onClick = viewModel::trace, enabled = state.complete, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                Text(if (state.loop && state.stops.items.size == 2) "Proposer des boucles" else "Tracer le parcours", style = BifurkType.label)
             }
         }
+    }
+}
+
+@Composable
+private fun RowScope.ModeTab(label: String, selected: Boolean, onClick: () -> Unit) {
+    val c = BifurkTheme.colors
+    Box(
+        Modifier
+            .weight(1f)
+            .heightIn(min = 48.dp)
+            .clip(MaterialTheme.shapes.medium)
+            .background(if (selected) c.surfaceRaised else c.surfaceSunken)
+            .selectable(selected, role = Role.RadioButton, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Text(label, style = BifurkType.label, color = c.ink) }
+}
+
+/** Départ et passages d'une balade ; sans passage, la distance voulue. */
+@Composable
+private fun LoopPoints(state: JourneyDraftState, viewModel: JourneyDraftViewModel) {
+    val c = BifurkTheme.colors
+    val stops = state.stops
+    Column(Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        stops.items.dropLast(1).forEachIndexed { i, stop ->
+            val label = if (i == 0) "Départ et arrivée" else stops.label(stop.id)
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(MaterialTheme.shapes.medium).background(c.surfaceSunken)
+                    .clickable(role = Role.Button, onClickLabel = "Modifier") { viewModel.editPoint(stop.id) }
+                    .padding(start = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                StopMark(stops.role(stop.id), i)
+                Text(
+                    stop.place?.title ?: "$label : adresse ou lieu",
+                    style = BifurkType.body,
+                    color = if (stop.place != null) c.ink else c.inkMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (i > 0) {
+                    IconButton(onClick = { viewModel.removePoint(stop.id) }, modifier = Modifier.size(48.dp)) {
+                        Icon(BifurkIcons.Clear, contentDescription = "Retirer : $label", tint = c.inkMuted)
+                    }
+                }
+            }
+        }
+    }
+    if (stops.items.size == 2) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Distance souhaitée", style = BifurkType.subtitle, color = c.ink)
+                Text("Ou choisissez où passer", style = BifurkType.bodySm, color = c.inkMuted)
+            }
+            KmStepper(state.loopKm, "de kilomètres", viewModel::setLoopKm)
+        }
+    }
+}
+
+/** @param what ce que l'on compte, après « Plus » ou « Moins », pour les lecteurs d'écran. */
+@Composable
+private fun KmStepper(km: Int, what: String, onChange: (Int) -> Unit) {
+    val c = BifurkTheme.colors
+    val range = JourneyDraftState.KM_RANGE
+    Row(Modifier.border(1.dp, c.lineStrong, MaterialTheme.shapes.medium), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = { onChange(km - JourneyDraftState.STEP_KM) }, enabled = km > range.first, modifier = Modifier.size(48.dp)) {
+            Icon(BifurkIcons.Remove, contentDescription = "Moins $what", tint = c.ink)
+        }
+        Text("$km\u00A0km", style = BifurkType.subtitle, color = c.ink, textAlign = TextAlign.Center, modifier = Modifier.widthIn(min = 64.dp))
+        IconButton(onClick = { onChange(km + JourneyDraftState.STEP_KM) }, enabled = km < range.last, modifier = Modifier.size(48.dp)) {
+            Icon(BifurkIcons.Add, contentDescription = "Plus $what", tint = c.ink)
+        }
+    }
+}
+
+/** « Vers le sud-est » : où la boucle s'éloigne du départ. */
+internal fun loopLabel(bearing: Int): String =
+    "Vers " + listOf("le nord", "le nord-est", "l'est", "le sud-est", "le sud", "le sud-ouest", "l'ouest", "le nord-ouest")[((bearing + 22) % 360) / 45]
+
+/** Boucles proposées, à choisir sur la carte ou dans la liste. */
+@Composable
+private fun LoopsStep(state: JourneyDraftState, viewModel: JourneyDraftViewModel, tilesAllowed: Boolean, onBack: () -> Unit) {
+    val c = BifurkTheme.colors
+    val density = LocalDensity.current
+    val safe = WindowInsets.safeDrawing.asPaddingValues()
+    var sheetHeight by remember { mutableStateOf(0.dp) }
+    var barHeight by remember { mutableStateOf(0.dp) }
+    val found = state.loops as? LoopsState.Found
+    val chosen = found?.loops?.getOrNull(found.selected)
+    val lines = remember(chosen, c) { listOfNotNull(chosen?.let { RouteLine(it.path.positions, c.sapin) }) }
+    val others = remember(found) {
+        found?.loops.orEmpty().withIndex().filter { it.index != found?.selected }.map { (i, loop) -> OtherRoute("$i", loop.path.positions) }
+    }
+    val markers = remember(state.stops.start) { listOfNotNull(state.stops.start.place?.let { MapMarker(0, it.position, MarkerKind.START, movable = false) }) }
+    Box(Modifier.fillMaxSize()) {
+        BifurkMap(
+            tilesAllowed = tilesAllowed,
+            markers = markers,
+            markersMovable = false,
+            route = lines,
+            otherRoutes = others,
+            onRouteTap = { viewModel.selectLoop(it.toInt()) },
+            topInset = safe.calculateTopPadding() + barHeight,
+            bottomInset = sheetHeight,
+            framePadding = PaddingValues(start = 40.dp, end = 88.dp, top = safe.calculateTopPadding() + barHeight + 32.dp, bottom = sheetHeight + 32.dp),
+            modifier = Modifier.fillMaxSize(),
+        )
+        Row(
+            Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = safe.calculateTopPadding())
+                .onSizeChanged { barHeight = with(density) { it.height.toDp() } }
+                .padding(start = 12.dp, end = 12.dp, top = 8.dp)
+                .fillMaxWidth()
+                .background(c.surfaceRaised, MaterialTheme.shapes.large)
+                .border(1.dp, c.line, MaterialTheme.shapes.large)
+                .padding(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) { Icon(BifurkIcons.Back, contentDescription = "Retour", tint = c.ink) }
+            Column(Modifier.weight(1f)) {
+                Text("Choisir une boucle", style = BifurkType.subtitle, color = c.ink)
+                Text("Environ ${state.loopKm}\u00A0km depuis ${state.stops.start.place?.title}", style = BifurkType.bodySm, color = c.inkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        Sheet(0.5f, { sheetHeight = it }) {
+            if (!state.routingAllowed) {
+                Text("Le calcul envoie le départ, et des points autour, à votre serveur de routage.", style = BifurkType.body, color = c.ink)
+                TextButton(onClick = viewModel::enableLoops, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Activer le calcul en ligne", style = BifurkType.label)
+                }
+            } else when (val loops = state.loops) {
+                LoopsState.Searching -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    CircularProgressIndicator(Modifier.size(20.dp), color = c.sapin, strokeWidth = 2.dp)
+                    Text("Recherche de boucles…", style = BifurkType.body, color = c.inkMuted)
+                }
+                is LoopsState.Failed -> {
+                    Text(loops.message, style = BifurkType.body, color = c.brique)
+                    TextButton(onClick = viewModel::findLoops, modifier = Modifier.heightIn(min = 48.dp)) { Text("Réessayer", style = BifurkType.label) }
+                }
+                is LoopsState.Found -> {
+                    if (loops.loops.isEmpty()) {
+                        Text("Aucune boucle de cette distance ici. Changez la distance, ou choisissez où passer.", style = BifurkType.body, color = c.ink)
+                    }
+                    loops.loops.forEachIndexed { i, loop -> LoopRow(loop, i == loops.selected) { viewModel.selectLoop(i) } }
+                    Button(onClick = viewModel::useLoop, enabled = chosen != null, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                        Text("Ajuster cette boucle", style = BifurkType.label)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LoopRow(loop: DraftLoop, selected: Boolean, onClick: () -> Unit) {
+    val c = BifurkTheme.colors
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .background(if (selected) c.sapinSoft else c.surfaceRaised)
+            .border(1.dp, if (selected) c.sapin else c.lineStrong, MaterialTheme.shapes.medium)
+            .selectable(selected, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+    ) {
+        Text(loopLabel(loop.loop.bearing), style = BifurkType.subtitle, color = c.ink)
+        val ascent = loop.summary.ascentM?.let { " · D+\u00A0${formatElevation(it)}" }.orEmpty()
+        Text(loop.summary.short() + ascent, style = BifurkType.bodySm, color = c.ink)
+        val repeated = (loop.loop.repeated * 100).roundToInt()
+        Text(if (repeated == 0) "Aucune route faite deux fois" else "$repeated\u00A0% fait deux fois", style = BifurkType.bodySm, color = c.inkMuted)
     }
 }
 
@@ -221,7 +412,7 @@ private fun MapStep(state: JourneyDraftState, viewModel: JourneyDraftViewModel, 
             onCenterChange = viewModel::onMapMoved,
             topInset = safe.calculateTopPadding() + barHeight,
             bottomInset = sheetHeight,
-            framePadding = PaddingValues(start = 40.dp, end = 64.dp, top = safe.calculateTopPadding() + barHeight + 32.dp, bottom = sheetHeight + 32.dp),
+            framePadding = PaddingValues(start = 40.dp, end = 88.dp, top = safe.calculateTopPadding() + barHeight + 32.dp, bottom = sheetHeight + 32.dp),
             modifier = Modifier.fillMaxSize(),
         )
         val top = Modifier
@@ -317,12 +508,16 @@ private fun PathSheet(state: JourneyDraftState, viewModel: JourneyDraftViewModel
         }
     }
     val ready = state.route != null && state.selected !in state.computing && !state.saving
-    Button(onClick = { viewModel.goTo(DraftStep.STAGES) }, enabled = ready, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-        Text("Découper en étapes", style = BifurkType.label)
+    val split = { viewModel.goTo(DraftStep.STAGES) }
+    val save = { viewModel.save(onSaved) }
+    // Une balade tient le plus souvent en une journée, un voyage non.
+    val day = state.loop && state.journey == null
+    Button(onClick = if (day) save else split, enabled = ready, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+        Text(if (day) "Créer la balade" else "Découper en étapes", style = BifurkType.label)
     }
     if (state.journey == null) {
-        TextButton(onClick = { viewModel.save(onSaved) }, enabled = ready, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            Text("Créer sans découper", style = BifurkType.label)
+        TextButton(onClick = if (day) split else save, enabled = ready, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Text(if (day) "Découper en plusieurs jours" else "Créer sans découper", style = BifurkType.label)
         }
     }
 }
@@ -331,7 +526,6 @@ private fun PathSheet(state: JourneyDraftState, viewModel: JourneyDraftViewModel
 private fun ColumnScope.StagesSheet(state: JourneyDraftState, viewModel: JourneyDraftViewModel, tint: (Int) -> Color, onStay: (Int) -> Unit, onSaved: (Long) -> Unit) {
     val c = BifurkTheme.colors
     val stages = state.stages
-    val step = JourneyDraftState.STEP_KM
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Par jour, environ", style = BifurkType.subtitle, color = c.ink)
@@ -343,15 +537,7 @@ private fun ColumnScope.StagesSheet(state: JourneyDraftState, viewModel: Journey
             }
             Text(text, style = BifurkType.bodySm, color = c.inkMuted)
         }
-        Row(Modifier.border(1.dp, c.lineStrong, MaterialTheme.shapes.medium), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { viewModel.setKmPerDay(state.kmPerDay - step) }, enabled = state.kmPerDay > JourneyDraftState.KM_RANGE.first, modifier = Modifier.size(48.dp)) {
-                Icon(BifurkIcons.Remove, contentDescription = "Moins de kilomètres par jour", tint = c.ink)
-            }
-            Text("${state.kmPerDay}\u00A0km", style = BifurkType.subtitle, color = c.ink, textAlign = TextAlign.Center, modifier = Modifier.widthIn(min = 64.dp))
-            IconButton(onClick = { viewModel.setKmPerDay(state.kmPerDay + step) }, enabled = state.kmPerDay < JourneyDraftState.KM_RANGE.last, modifier = Modifier.size(48.dp)) {
-                Icon(BifurkIcons.Add, contentDescription = "Plus de kilomètres par jour", tint = c.ink)
-            }
-        }
+        KmStepper(state.kmPerDay, "de kilomètres par jour", viewModel::setKmPerDay)
     }
     HorizontalDivider(color = c.line)
     LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -388,7 +574,7 @@ private fun ColumnScope.StagesSheet(state: JourneyDraftState, viewModel: Journey
     }
     Text("Glissez un arrêt, ou touchez-le pour choisir où dormir. Le cadenas le garde quand vous changez les kilomètres.", style = BifurkType.bodySm, color = c.inkMuted)
     Button(onClick = { viewModel.save(onSaved) }, enabled = state.canSave, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-        Text(if (state.journey == null) "Créer le voyage" else "Enregistrer le découpage", style = BifurkType.label)
+        Text(if (state.journey == null) (if (state.loop) "Créer la balade" else "Créer le voyage") else "Enregistrer le découpage", style = BifurkType.label)
     }
 }
 

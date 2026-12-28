@@ -6,6 +6,7 @@ Pour installer Bifurk et faire un premier trajet, commencez par la [présentatio
 - [Comparer les variantes](#comparer-les-variantes)
 - [Retrouver ses trajets](#retrouver-ses-trajets)
 - [Préparer un voyage](#préparer-un-voyage)
+- [Faire une balade](#faire-une-balade)
 - [Choisir où dormir](#choisir-où-dormir)
 - [Points d'intérêt](#points-dintérêt)
 - [Exporter en GPX](#exporter-en-gpx)
@@ -13,7 +14,7 @@ Pour installer Bifurk et faire un premier trajet, commencez par la [présentatio
 - [Hors connexion](#hors-connexion)
 - [Limites connues](#limites-connues)
 
-L'écran a trois onglets : **Carte** pour le trajet en cours, **Trajets** pour les précédents, **Voyages** pour ceux de plusieurs jours.
+L'écran a trois onglets : **Carte** pour le trajet en cours, **Trajets** pour les précédents, **Voyages** pour ceux de plusieurs jours et les balades.
 
 ## Tracer un trajet
 
@@ -46,7 +47,7 @@ L'écran a trois onglets : **Carte** pour le trajet en cours, **Trajets** pour l
 
 ## Préparer un voyage
 
-« Créer un voyage », dans l'onglet **Voyages**, se fait en trois temps. Vous pouvez aussi partir d'un trajet existant : « Continuer en
+« Créer un voyage ou une balade », dans l'onglet **Voyages**, se fait en trois temps. Vous pouvez aussi partir d'un trajet existant : « Continuer en
 voyage » en fait la première étape.
 
 1. **Les points** : départ, arrivée et, si vous voulez, des lieux de passage. Trente points au plus.
@@ -74,6 +75,20 @@ arrêts est alors envoyée au service Photon, à 1 km près. Les lieux que vous 
 Une étape importée d'un fichier GPX ne se coupe pas, et empêche de redécouper le voyage.
 
 Un voyage terminé s'archive depuis la liste. En le supprimant, vous choisissez de garder ou non ses étapes comme trajets.
+
+## Faire une balade
+
+Une balade revient à son départ. Touchez « Créer un voyage ou une balade », choisissez « Balade », puis donnez le départ.
+
+- **Avec une distance** : « Proposer des boucles » en cherche jusqu'à trois, dans des directions différentes et à 20 % près au plus.
+  Chacune indique la part du parcours faite deux fois. Touchez-en une pour la voir, puis « Ajuster cette boucle ».
+- **Avec des lieux** : « Passer par… » trace la boucle par les endroits que vous choisissez. Avec un seul lieu, le retour reprend
+  souvent le même chemin : ajoutez-en un second, ou tirez le tracé.
+
+Vous pouvez ensuite tirer le tracé pour passer ailleurs. « Créer la balade » la garde en une journée, « Découper en plusieurs jours » la
+découpe comme un voyage. Déplacer le départ déplace aussi l'arrivée.
+
+Bifurk ne trouve pas toujours : au bord de la mer ou au fond d'une vallée, essayez une autre distance ou choisissez les lieux.
 
 ## Choisir où dormir
 

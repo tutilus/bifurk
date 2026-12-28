@@ -97,6 +97,12 @@ class RemoteBRouterEngineTest {
     }
 
     @Test
+    fun `429 signifie trop de demandes`() = runTest {
+        server.enqueue(MockResponse().setResponseCode(429).setBody("Too Many Requests"))
+        expect<RoutingException.TooManyRequests> { engine.route(request) }
+    }
+
+    @Test
     fun `zone non couverte`() = runTest {
         server.enqueue(MockResponse().setResponseCode(400).setBody("datafile E10_N40.rd5 not found"))
         val e = expect<RoutingException.OutOfArea> { engine.route(request) }

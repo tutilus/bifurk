@@ -95,6 +95,7 @@ class RemoteBRouterEngine(
         internal fun serverError(code: Int, body: String): RoutingException {
             val text = body.trim().take(200)
             return when {
+                code == 429 -> RoutingException.TooManyRequests()
                 text.contains("datafile") && text.contains("not found") ->
                     RoutingException.OutOfArea(text.substringAfter("datafile ").substringBefore(" not found"))
                 text.contains("not mapped") -> RoutingException.OutOfArea("point trop loin d'une voie connue")

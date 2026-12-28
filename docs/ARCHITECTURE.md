@@ -242,6 +242,10 @@ de voie déjà trouvé.
   - `StagePlanner` découpe un tracé en étapes et, à l'inverse, retrouve les points du voyage à partir d'elles : un arrêt `AUTO`
     disparaît, un `VIA` reste un lieu de passage, un `FIXED` reste un arrêt. `JourneyDraftViewModel` s'en sert pour créer un voyage
     et pour le redécouper ; le parcours entier est calculé en une requête, et les chiffres d'une étape viennent de sa portion.
+  - Une balade est un voyage dont l'arrivée est le départ (`Journey.loop`) : rien de plus n'est enregistré. `LoopFinder` essaie
+    6 directions, avec 3 points sur un cercle puis 2 s'il manque des boucles : 18 à 39 calculs au plus, trois à la fois et sans passer
+    par le cache. Il ralentit si le serveur limite le débit (429). Il garde les
+    boucles les moins répétées, puis ramène les points tombés dans une impasse à son entrée.
   - `StopNamer` remplace un nom provisoire (« Arrêt au km 52 ») par la commune, avec un accord à part (`stopNames`). Un lieu choisi
     n'est jamais envoyé. `Stay.private` : logement et bivouac, absents d'un GPX sauf demande (`GpxOptions.stays`).
   - Un changement (`JourneyMapViewModel.change`) calcule d'abord les étapes touchées, puis les enregistre toutes, ou aucune.

@@ -103,9 +103,9 @@ class JourneysViewModel @Inject constructor(
     fun joinNeighbours(journey: Journey, stage: Trip, places: List<Place>) {
         val i = journey.trips.indexOfFirst { it.id == stage.id }
         if (i < 0) return
-        val before = journey.trips.getOrNull(i - 1)?.takeIf { StagePlanner.joined(it, stage) && it.places.last() != places.first() }
+        val before = (journey.trips.getOrNull(i - 1) ?: journey.trips.last().takeIf { journey.loop && it.id != stage.id })?.takeIf { StagePlanner.joined(it, stage) && it.places.last() != places.first() }
             ?.let { it.withPlaces(it.places.dropLast(1) + places.first()) }
-        val after = journey.trips.getOrNull(i + 1)?.takeIf { StagePlanner.joined(stage, it) && it.places.first() != places.last() }
+        val after = (journey.trips.getOrNull(i + 1) ?: journey.trips.first().takeIf { journey.loop && it.id != stage.id })?.takeIf { StagePlanner.joined(stage, it) && it.places.first() != places.last() }
             ?.let { it.withPlaces(listOf(places.last()) + it.places.drop(1)) }
         viewModelScope.launch {
             listOfNotNull(before, after).filterNot { it.imported }.forEach { trip ->

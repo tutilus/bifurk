@@ -11,6 +11,8 @@ import fr.bifurk.analysis.TrackPath
 import fr.bifurk.analysis.slice
 import fr.bifurk.data.geocoding.Geocoder
 import fr.bifurk.data.location.LocationSource
+import fr.bifurk.data.routing.Loop
+import fr.bifurk.data.routing.LoopFinder
 import fr.bifurk.data.routing.ProfileCatalog
 import fr.bifurk.data.routing.RoutingEngine
 import fr.bifurk.data.routing.RoutingException
@@ -34,6 +36,7 @@ import fr.bifurk.model.TripSummary
 import fr.bifurk.ui.map.MapMarker
 import fr.bifurk.ui.map.MarkerKind
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,12 +51,25 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
+import kotlin.math.abs
 
-/** Création d'un voyage : ses points, son chemin, puis ses étapes. */
-enum class DraftStep { POINTS, PATH, STAGES }
+/** Création d'un voyage : ses points, son chemin, puis ses étapes. Pour une balade sans passage choisi, [LOOPS] en propose. */
+enum class DraftStep { POINTS, LOOPS, PATH, STAGES }
 
 /** Tracé d'une variante. */
 class DraftRoute(val track: RoutedTrack, val path: TrackPath, val summary: TripSummary)
+
+/** Boucle proposée, et ses chiffres. */
+class DraftLoop(val loop: Loop, val path: TrackPath, val summary: TripSummary)
+
+/** Recherche de boucles. */
+sealed interface LoopsState {
+    data object Searching : LoopsState
+
+    /** @property loops vide si aucune ne convient. */
+    data class Found(val loops: List<DraftLoop>, val selected: Int = 0) : LoopsState
+    data class Failed(val message: String) : LoopsState
+}
 
 data class DraftStage(val plan: StagePlan, val summary: TripSummary)
 
@@ -62,6 +78,7 @@ data class DraftPlan(val route: DraftRoute, val stops: Stops, val nights: Set<Lo
 
 /**
  * @property journey voyage redécoupé, ou `null` pour un nouveau ;
+ * @property loop balade : l'arrivée est le départ ; [loopKm] : distance voulue, sans lieu de passage ;
  * @property nights points où l'utilisateur veut s'arrêter, et [pinned] ceux d'entre eux que le découpage avait proposés ;
  * @property routes variantes calculées ; pendant un calcul, les précédentes restent affichées ;
  * @property namesAllowed accord pour chercher la commune des arrêts ;
@@ -71,6 +88,9 @@ data class JourneyDraftState(
     val step: DraftStep = DraftStep.POINTS,
     val journey: Journey? = null,
     val stops: Stops = Stops(max = Stops.MAX_JOURNEY),
+    val loop: Boolean = false,
+    val loopKm: Int = DEFAULT_LOOP_KM,
+    val loops: LoopsState = LoopsState.Searching,
     val nights: Set<Long> = emptySet(),
     val pinned: Set<Long> = emptySet(),
     val editing: Long? = null,
@@ -118,7 +138,8 @@ data class JourneyDraftState(
                 StopRole.STEP -> MarkerKind.STEP
                 StopRole.END -> MarkerKind.END
             }
-            stop.place?.let { MapMarker(stop.id, it.position, kind) }
+            // Au même endroit que le départ, l'arrivée d'une balade le cacherait.
+            stop.place?.takeUnless { loop && kind == MarkerKind.END }?.let { MapMarker(stop.id, it.position, kind) }
         }
 
     /** Étapes numérotées, et arrêts : leur identifiant est `STOP + rang`. */
@@ -133,13 +154,14 @@ data class JourneyDraftState(
                 val last = i == stages.lastIndex
                 MapMarker(STOP + i, s.plan.places.last().position, if (last) MarkerKind.END else MarkerKind.STEP, movable = !last)
             }
-            return numbers + MapMarker(0, stages.first().plan.places.first().position, MarkerKind.START, movable = false) + ends
+            return numbers + MapMarker(0, stages.first().plan.places.first().position, MarkerKind.START, movable = false) + if (loop) ends.dropLast(1) else ends
         }
 
     companion object {
         const val STOP = 1_000L
         const val DEFAULT_KM = 50
         const val STEP_KM = 5
+        const val DEFAULT_LOOP_KM = 30
         val KM_RANGE = 10..200
     }
 }
@@ -157,6 +179,7 @@ class JourneyDraftViewModel @Inject constructor(
     private val bikeStore: BikeStore,
     private val store: JourneyStore,
     private val namer: StopNamer,
+    private val loopFinder: LoopFinder,
 ) : ViewModel() {
     private var sessions = 0
     private var names = emptyMap<LatLon, String>()
@@ -173,7 +196,7 @@ class JourneyDraftViewModel @Inject constructor(
         start()
         viewModelScope.launch {
             combine(
-                _state.map { Triple(it.session, it.stops.waypoints().takeIf { _ -> it.step != DraftStep.POINTS }, it.bike) }.distinctUntilChanged(),
+                _state.map { Triple(it.session, it.stops.waypoints().takeIf { _ -> it.step == DraftStep.PATH || it.step == DraftStep.STAGES }, it.bike) }.distinctUntilChanged(),
                 settings.consents.map { it.routing }.distinctUntilChanged(),
                 retries,
             ) { (session, waypoints, bike), allowed, retry -> DraftInputs(session, waypoints, bike, allowed, retry) }.collectLatest(::compute)
@@ -207,6 +230,76 @@ class JourneyDraftViewModel @Inject constructor(
         }
     }
 
+    /** Voyage de A à B, ou balade qui revient à son départ. Le départ et les passages restent. */
+    fun setLoop(loop: Boolean) = _state.update { s ->
+        if (s.loop == loop) s else s.copy(loop = loop, stops = s.stops.set(s.stops.end.id, if (loop) s.stops.start.place else null))
+    }
+
+    fun setLoopKm(km: Int) = _state.update { it.copy(loopKm = km.coerceIn(JourneyDraftState.KM_RANGE)) }
+
+    private var loopJob: Job? = null
+
+    /** Cherche des boucles de la distance voulue depuis le départ. */
+    fun findLoops() {
+        loopJob?.cancel()
+        val s = _state.value
+        val start = s.stops.start.place ?: return
+        val variant = s.selected ?: return
+        val bike = s.bike ?: return
+        _state.update { it.copy(step = DraftStep.LOOPS, loops = LoopsState.Searching) }
+        loopJob = viewModelScope.launch {
+            val allowed = settings.consents.first().routing
+            _state.update { it.copy(routingAllowed = allowed) }
+            if (!allowed) return@launch
+            val found = try {
+                val loops = loopFinder.find(start.position, s.loopKm * 1000.0, catalog.resolve(variant, bike))
+                withContext(Dispatchers.Default) {
+                    LoopsState.Found(loops.map { DraftLoop(it, TrackPath(it.track.points), summarize(it.track, variant, bike)) })
+                }
+            } catch (e: RoutingException) {
+                LoopsState.Failed(e.message.orEmpty())
+            }
+            _state.update { it.copy(loops = found) }
+        }
+    }
+
+    fun enableLoops() {
+        viewModelScope.launch {
+            settings.saveConsents(settings.consents.first().copy(routing = true))
+            findLoops()
+        }
+    }
+
+    /** Retour depuis le chemin : aux boucles proposées si l'une d'elles a été choisie, sinon aux points. */
+    fun leavePath() = _state.update { s ->
+        val start = s.stops.start.place
+        if (s.loop && s.loops is LoopsState.Found && s.loops.loops.isNotEmpty() && start != null) {
+            s.copy(step = DraftStep.LOOPS, stops = Stops.of(listOf(start, start), Stops.MAX_JOURNEY), nights = emptySet(), pinned = emptySet())
+        } else {
+            s.copy(step = DraftStep.POINTS)
+        }
+    }
+
+    fun selectLoop(index: Int) = _state.update { s -> (s.loops as? LoopsState.Found)?.let { s.copy(loops = it.copy(selected = index)) } ?: s }
+
+    /** Garde la boucle choisie : ses lieux de passage deviennent ceux de la balade. */
+    fun useLoop() = _state.update { s ->
+        val chosen = (s.loops as? LoopsState.Found)?.let { it.loops.getOrNull(it.selected) } ?: return@update s
+        val start = s.stops.start.place ?: return@update s
+        val stops = Stops.of(listOf(start) + chosen.loop.through.map(::mapPlace) + start, Stops.MAX_JOURNEY)
+        s.copy(step = DraftStep.PATH, stops = stops, routes = emptyMap(), plan = null)
+    }
+
+    /** Depuis les points : le parcours, ou d'abord des boucles à choisir. */
+    fun trace() {
+        val s = _state.value
+        if (s.loop && s.stops.items.size == 2) findLoops() else {
+            // Des passages choisis à la main : « Retour » ne doit pas montrer d'anciennes boucles.
+            _state.update { it.copy(loops = LoopsState.Searching) }
+            goTo(DraftStep.PATH)
+        }
+    }
+
     /** Commence un nouveau voyage, ou prolonge un trajet : [first] en devient la première étape. */
     fun start(first: List<Place> = emptyList()) {
         search.reset()
@@ -228,6 +321,7 @@ class JourneyDraftViewModel @Inject constructor(
         _state.value = blank().copy(
             step = DraftStep.STAGES,
             journey = journey,
+            loop = journey.loop,
             stops = stops,
             nights = stops.items.filterIndexed { i, _ -> points[i].night }.map { it.id }.toSet(),
             selected = catalog.variants.find { it.id == trips.first().summary?.variantId } ?: catalog.variants.first(),
@@ -268,6 +362,7 @@ class JourneyDraftViewModel @Inject constructor(
         val bike = bike ?: return null
         val variant = selected ?: return null
         if (route.path.lengthM <= 0) return null
+        if (loop && stops.items.size == 2) return null
         val points = stops.items.mapNotNull { stop -> stop.place?.let { JourneyPoint(it, stop.id in nights) } }
         if (points.size < 2) return null
         val stages = StagePlanner.plan(points, route.path, kmPerDay * 1000.0)
@@ -278,6 +373,11 @@ class JourneyDraftViewModel @Inject constructor(
 
     fun editPoint(id: Long) {
         search.reset()
+        // Près des points déjà choisis, sinon de la dernière carte vue : un même nom existe souvent ailleurs.
+        val items = _state.value.stops.items
+        val index = items.indexOfFirst { it.id == id }
+        val near = items.withIndex().filter { it.value.place != null }.minByOrNull { abs(it.index - index) }
+        search.center = near?.value?.place?.position ?: mapCenter
         _state.update { it.copy(editing = id) }
     }
 
@@ -294,7 +394,7 @@ class JourneyDraftViewModel @Inject constructor(
 
     fun choose(place: Place) {
         search.reset()
-        _state.update { s -> s.editing?.let { s.copy(stops = s.stops.set(it, place), editing = null) } ?: s }
+        _state.update { s -> s.editing?.let { s.withPlace(it, place).copy(editing = null) } ?: s }
     }
 
     /** Referme la recherche ou la carte ; un lieu ajouté mais jamais choisi disparaît. */
@@ -314,7 +414,7 @@ class JourneyDraftViewModel @Inject constructor(
 
     fun confirmPick() {
         val center = mapCenter ?: return
-        _state.update { s -> s.picking?.let { s.copy(stops = s.stops.set(it, mapPlace(center)), picking = null) } ?: s }
+        _state.update { s -> s.picking?.let { s.withPlace(it, mapPlace(center)).copy(picking = null) } ?: s }
     }
 
     fun useMyLocation() = search.locate(::choose)
@@ -370,7 +470,13 @@ class JourneyDraftViewModel @Inject constructor(
         _state.update { it.copy(stops = it.stops.insertBefore(next, mapPlace(to))) }
     }
 
-    fun movePathPoint(id: Long, position: LatLon) = _state.update { it.copy(stops = it.stops.set(id, mapPlace(position))) }
+    fun movePathPoint(id: Long, position: LatLon) = _state.update { it.withPlace(id, mapPlace(position)) }
+
+    /** Le départ d'une balade est aussi son arrivée. */
+    private fun JourneyDraftState.withPlace(id: Long, place: Place): JourneyDraftState {
+        val changed = stops.set(id, place)
+        return copy(stops = if (loop && id == stops.start.id) changed.set(stops.end.id, place) else changed)
+    }
 
     // --- Étapes
 
@@ -446,12 +552,12 @@ class JourneyDraftViewModel @Inject constructor(
             // Les arrêts pas encore nommés le sont maintenant, si l'accord est donné.
             val named = namer.name(parts).mapIndexed { i, trip ->
                 val same = old.find { it.places.first() == trip.places.first() && it.places.last() == trip.places.last() }
-                trip.copy(id = old.getOrNull(i)?.id ?: 0, name = same?.name ?: stageName(trip.places))
+                trip.copy(id = old.getOrNull(i)?.id ?: 0, name = same?.name ?: if (s.loop && parts.size == 1) loopName(trip.places) else stageName(trip.places))
             }
             val stages = if (old.isEmpty()) named else StagePlanner.carryNotes(old, named)
             val km = s.kmPerDay.takeUnless { whole }
             val id = if (s.journey == null) {
-                store.create(stageName(s.stops.items.mapNotNull { it.place }), stages, km)
+                store.create(s.stops.items.mapNotNull { it.place }.let { if (s.loop) loopName(it) else stageName(it) }, stages, km)
             } else {
                 store.replaceStages(s.journey.id, stages, km)
                 s.journey.id
@@ -465,3 +571,6 @@ class JourneyDraftViewModel @Inject constructor(
         const val NAMES_DELAY_MS = 600L
     }
 }
+
+/** Nom proposé pour une balade. */
+internal fun loopName(places: List<Place>) = "Balade depuis ${places.first().title}"

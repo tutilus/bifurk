@@ -77,7 +77,7 @@ fun JourneysScreen(onOpen: (Long) -> Unit, onNew: () -> Unit, viewModel: Journey
             }
             if (active.isEmpty()) {
                 item(key = "none") {
-                    Text("Un voyage va d'un lieu à un autre, découpé en étapes selon la distance par jour.", style = BifurkType.body, color = c.inkMuted)
+                    Text("Un voyage va d'un lieu à un autre, découpé en étapes selon la distance par jour. Une balade revient à son départ.", style = BifurkType.body, color = c.inkMuted)
                 }
             }
             rows(active)
@@ -92,7 +92,7 @@ fun JourneysScreen(onOpen: (Long) -> Unit, onNew: () -> Unit, viewModel: Journey
         }
         Button(onClick = onNew, modifier = Modifier.padding(16.dp).fillMaxWidth().heightIn(min = 52.dp)) {
             Icon(BifurkIcons.Add, contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(20.dp))
-            Text("Créer un voyage", style = BifurkType.label)
+            Text("Créer un voyage ou une balade", style = BifurkType.label)
         }
     }
 
@@ -136,7 +136,7 @@ private fun JourneyRow(journey: Journey, onOpen: () -> Unit, actions: List<Pair<
     ) {
         Column(Modifier.weight(1f)) {
             Text(journey.name, style = BifurkType.subtitle, color = c.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(describe(journey), style = BifurkType.bodySm, color = c.ink)
+            Text((if (journey.loop) "Balade · " else "") + describe(journey), style = BifurkType.bodySm, color = c.ink)
             NoteText(journey.note)
         }
         ActionsMenu(journey.name, actions)

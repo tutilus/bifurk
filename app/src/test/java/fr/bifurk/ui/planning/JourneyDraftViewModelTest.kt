@@ -5,6 +5,7 @@ import fr.bifurk.analysis.SegmentClassifier
 import fr.bifurk.data.geocoding.Geocoder
 import fr.bifurk.data.location.LocationSource
 import fr.bifurk.data.net.NetworkModule
+import fr.bifurk.data.routing.LoopFinder
 import fr.bifurk.data.routing.ProfileCatalog
 import fr.bifurk.data.routing.RoutingEngine
 import fr.bifurk.data.routing.RoutingException
@@ -109,6 +110,7 @@ class JourneyDraftViewModelTest {
         },
         store,
         StopNamer(geocoder, settings),
+        LoopFinder(engine),
     ).also { opened += it }
 
     @Before
@@ -211,6 +213,74 @@ class JourneyDraftViewModelTest {
         assertEquals(Stay.CAMPSITE, trips[1].places.first().stay)
         vm.start()
         assertTrue("l'accord vaut pour les voyages suivants", vm.state.value.namesAllowed)
+    }
+
+    @Test
+    fun `la recherche est orientée vers les points déjà choisis`() = runTest(timeout = 10.seconds) {
+        val vm = viewModel()
+        val (start, end) = vm.state.value.stops.let { it.start.id to it.end.id }
+        vm.editPoint(start)
+        assertEquals(null, vm.search.center)
+        vm.choose(a)
+        vm.editPoint(end)
+        assertEquals(a.position, vm.search.center)
+        vm.choose(b)
+        vm.editPoint(end)
+        assertEquals("le point modifié d'abord", b.position, vm.search.center)
+    }
+
+    @Test
+    fun `balade, une boucle choisie puis ajustée`() = runTest(timeout = 10.seconds) {
+        // Le moteur d'essai annonce toujours 120 km.
+        val vm = viewModel()
+        vm.setLoop(true)
+        vm.setLoopKm(120)
+        vm.editPoint(vm.state.value.stops.start.id); vm.choose(a)
+        assertTrue("un seul point suffit", vm.state.value.complete)
+        vm.trace()
+        val found = vm.state.first { it.loops is LoopsState.Found }
+        assertEquals(DraftStep.LOOPS, found.step)
+        assertEquals(3, (found.loops as LoopsState.Found).loops.size)
+        vm.selectLoop(1)
+        vm.useLoop()
+        var s = vm.state.first { it.route != null && it.computing.isEmpty() }
+        assertEquals(DraftStep.PATH, s.step)
+        assertEquals("l'arrivée ne cache pas le départ", 1, s.pathMarkers.count { it.position == a.position })
+        val moved = at(5.0)
+        vm.movePathPoint(s.stops.start.id, moved)
+        s = vm.state.first { it.computing.isEmpty() && it.route != null }
+        assertEquals("le départ est aussi l'arrivée", listOf(moved, moved), s.stops.waypoints()!!.let { listOf(it.first(), it.last()) })
+        vm.save {}
+        val journey = store.journeys.first { it.isNotEmpty() }.single()
+        assertTrue(journey.loop)
+        assertTrue(journey.name.startsWith("Balade depuis Point") && journey.trips.single().name == journey.name)
+        vm.leavePath()
+        assertEquals("retour aux boucles", DraftStep.LOOPS, vm.state.value.step)
+        assertEquals(2, vm.state.value.stops.items.size)
+        vm.setLoop(false)
+        assertEquals("un voyage va ailleurs", null, vm.state.value.stops.end.place)
+    }
+
+    @Test
+    fun `balade par des lieux choisis, sur plusieurs jours`() = runTest(timeout = 10.seconds) {
+        val vm = viewModel()
+        vm.setLoop(true)
+        vm.editPoint(vm.state.value.stops.start.id); vm.choose(a)
+        vm.addPoint(); vm.choose(b)
+        vm.trace()
+        assertEquals(DraftStep.PATH, vm.state.value.step)
+        vm.state.first { it.route != null && it.computing.isEmpty() }
+        vm.goTo(DraftStep.STAGES)
+        vm.setKmPerDay(80)
+        val s = vm.ready { it.stages.size > 1 }
+        assertEquals(a.position to a.position, s.stages.first().plan.places.first().position to s.stages.last().plan.places.last().position)
+        vm.save {}
+        val journey = store.journeys.first { it.isNotEmpty() }.single()
+        assertTrue(journey.loop && journey.trips.size == s.stages.size)
+        vm.edit(journey)
+        assertTrue(vm.state.value.loop)
+        vm.leavePath()
+        assertEquals("pas d'anciennes boucles", DraftStep.POINTS, vm.state.value.step)
     }
 
     @Test
