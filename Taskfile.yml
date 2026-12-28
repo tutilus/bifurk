@@ -121,7 +121,7 @@ tasks:
     desc: Publie l'image (réservé à la CI, lors d'une version)
     preconditions:
       - sh: '[ -n "$CI" ]'
-        msg: "Les images sont publiées par GitHub Actions : voir « Versions » dans README.md."
+        msg: "Les images sont publiées par GitHub Actions : voir « Versions » dans docs/DEVELOPPEMENT.md."
     cmds:
       - "{{.CONTAINER_ENGINE}} push {{.IMAGE}}:{{.VERSION}}"
       - "{{.CONTAINER_ENGINE}} push {{.IMAGE}}:latest"

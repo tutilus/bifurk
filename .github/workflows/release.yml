@@ -67,7 +67,7 @@ jobs:
       - name: Restore the signing key
         run: |
           if [ -z "$KEY" ] || [ -z "$PASSWORD" ]; then
-            echo "::error::Secrets APK_KEY et APK_KEY_PASSWORD absents : voir « Versions » dans README.md."
+            echo "::error::Secrets APK_KEY et APK_KEY_PASSWORD absents : voir « Versions » dans docs/DEVELOPPEMENT.md."
             exit 1
           fi
           mkdir -p "$BIFURK_SIGNING_DIR"
