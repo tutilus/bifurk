@@ -1,0 +1,12 @@
+# Seul le calcul d'itinéraire est exposé, avec la clé. Le reste, dont l'envoi de profils, n'existe pas.
+{$BIFURK_DOMAIN} {
+	handle /brouter {
+		basic_auth {
+			bifurk {$BIFURK_KEY_HASH}
+		}
+		reverse_proxy brouter:17777
+	}
+	handle {
+		respond 404
+	}
+}

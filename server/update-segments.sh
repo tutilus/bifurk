@@ -6,7 +6,7 @@
 #   ./update-segments.sh tiles-france.txt
 #   ./update-segments.sh E0_N45 E5_N45   # tuiles explicites
 #
-# Sur le VPS, il est lancé chaque semaine dans l'image du serveur (voir server/README.md).
+# Présent aussi dans l'image du serveur, pour ses mises à jour (voir server/README.md).
 set -euo pipefail
 cd "$(dirname "$0")"
 
