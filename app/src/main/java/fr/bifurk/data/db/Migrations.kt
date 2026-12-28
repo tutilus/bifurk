@@ -35,4 +35,28 @@ internal val MIGRATION_2_3 = object : Migration(2, 3) {
     }
 }
 
-internal val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+/** Remarques sur les voyages et les trajets. */
+internal val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `trip` ADD COLUMN `note` TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE `journey` ADD COLUMN `note` TEXT NOT NULL DEFAULT ''")
+    }
+}
+
+/** Découpage des voyages. Les arrêts existants ont été choisis un par un : ils sont fixes. */
+internal val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `trip` ADD COLUMN `arrival` TEXT NOT NULL DEFAULT 'FIXED'")
+        db.execSQL("ALTER TABLE `journey` ADD COLUMN `km_per_day` INTEGER")
+    }
+}
+
+/** Historique des trajets, et lieux où l'on dort. Les trajets déjà enregistrés l'ont été exprès : ils sont conservés. */
+internal val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `trip` ADD COLUMN `pinned` INTEGER NOT NULL DEFAULT 1")
+        db.execSQL("ALTER TABLE `waypoint` ADD COLUMN `stay` TEXT")
+    }
+}
+
+internal val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)

@@ -25,7 +25,7 @@ import fr.bifurk.ui.theme.BifurkType
 
 /** Bandeau du mode « Choisir sur la carte » : consigne, puis validation ou abandon. */
 @Composable
-fun PickBanner(label: String, onConfirm: () -> Unit, onCancel: () -> Unit, modifier: Modifier = Modifier) {
+fun PickBanner(label: String, onConfirm: () -> Unit, onCancel: () -> Unit, modifier: Modifier = Modifier, note: String? = null) {
     val c = BifurkTheme.colors
     Column(
         modifier
@@ -36,6 +36,7 @@ fun PickBanner(label: String, onConfirm: () -> Unit, onCancel: () -> Unit, modif
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("$label : déplacez la carte pour amener le lieu sous le repère.", style = BifurkType.body, color = c.ink)
+        note?.let { Text(it, style = BifurkType.bodySm, color = c.inkMuted) }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(onClick = onConfirm, modifier = Modifier.heightIn(min = 48.dp)) { Text("Valider", style = BifurkType.label) }
             OutlinedButton(onClick = onCancel, modifier = Modifier.heightIn(min = 48.dp)) { Text("Annuler", style = BifurkType.label) }

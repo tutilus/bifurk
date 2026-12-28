@@ -51,6 +51,7 @@ internal fun ExportDialog(
     name: String,
     pointCount: Int,
     pois: List<Poi>,
+    hasStays: Boolean,
     export: ExportState,
     onSave: (String, GpxOptions, List<Poi>) -> Unit,
     onShare: (GpxOptions, List<Poi>) -> Unit,
@@ -62,9 +63,10 @@ internal fun ExportDialog(
     var format by rememberSaveable { mutableStateOf(GpxFormat.TRACK) }
     var stops by rememberSaveable { mutableStateOf(true) }
     var withPois by rememberSaveable { mutableStateOf(false) }
+    var stays by rememberSaveable { mutableStateOf(false) }
     val exportedPois = if (withPois) pois else emptyList()
     var light by rememberSaveable { mutableStateOf(false) }
-    val options = GpxOptions(format, stops, if (light && pointCount > LIGHT_POINTS) LIGHT_POINTS else null)
+    val options = GpxOptions(format, stops, if (light && pointCount > LIGHT_POINTS) LIGHT_POINTS else null, stays)
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(GPX_MIME)) { uri ->
         if (uri != null) onSave(uri.toString(), options, exportedPois)
     }
@@ -95,6 +97,7 @@ internal fun ExportDialog(
                     FormatRow("Itinéraire", "À essayer si le compteur ne lit pas la trace.", format == GpxFormat.ROUTE) { format = GpxFormat.ROUTE }
                 }
                 CheckRow("Ajouter le départ, les étapes et l'arrivée", stops) { stops = it }
+                if (hasStays) CheckRow("Ajouter les logements et bivouacs. Même sans cela, le tracé y mène.", stays) { stays = it }
                 if (pois.isNotEmpty()) {
                     CheckRow("Ajouter les points d'intérêt affichés (${pois.size})", withPois) { withPois = it }
                 }

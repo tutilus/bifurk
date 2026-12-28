@@ -24,6 +24,7 @@ class SettingsRepository @Inject constructor(
             routing = p[ROUTING] ?: false,
             poi = p[POI] ?: false,
             answered = p[ANSWERED] ?: false,
+            stopNames = p[STOP_NAMES] ?: false,
         )
     }
 
@@ -33,6 +34,7 @@ class SettingsRepository @Inject constructor(
             p[GEOCODING] = consents.geocoding
             p[ROUTING] = consents.routing
             p[POI] = consents.poi
+            p[STOP_NAMES] = consents.stopNames
             p[ANSWERED] = true
         }
     }
@@ -79,6 +81,7 @@ class SettingsRepository @Inject constructor(
         val MAP_TILES = booleanPreferencesKey("consent_map_tiles")
         val GEOCODING = booleanPreferencesKey("consent_geocoding")
         val ROUTING = booleanPreferencesKey("consent_routing")
+        val STOP_NAMES = booleanPreferencesKey("consent_stop_names")
         val POI = booleanPreferencesKey("consent_poi")
         val POI_SHOWN = booleanPreferencesKey("poi_shown")
         val POI_HIDDEN = stringSetPreferencesKey("poi_hidden")

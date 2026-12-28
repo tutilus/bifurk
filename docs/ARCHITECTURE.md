@@ -73,11 +73,15 @@ trip                            waypoint
 id            PK                trip_id      PK, FK → trip (CASCADE)
 name                            position     PK, INT (0 = départ, le plus grand = arrivée)
 bike_id       TEXT              title, detail TEXT
+                                stay         TEXT ou NULL (`Stay` : camping, logement, bivouac)
 created_at, updated_at          lat, lon     REAL
 variant_id, distance_m, duration_s, ascent_m   (rappel de la variante choisie, ou NULL)
 uid           TEXT, unique      (UUID, pour une future synchronisation)
 journey_id    FK → journey (SET NULL), journey_rank INT   (voyage et place dedans, ou NULL)
 imported      BOOL              (tracé venu d'un fichier, dans trip_track)
+note          TEXT              (remarque, vide s'il n'y en a pas)
+arrival       TEXT              (`StopKind` : pourquoi l'étape s'arrête là)
+pinned        BOOL              (faux : historique, limité à 50)
 
 trip_track
 ─────────────────────────
@@ -88,7 +92,8 @@ journey
 ─────────────────────────
 id            PK
 uid           TEXT, unique
-name, archived, created_at, updated_at
+name, archived, note, created_at, updated_at
+km_per_day    INT ou NULL       (dernier découpage)
 
 cached_route
 ─────────────────────────────────
@@ -231,6 +236,17 @@ de voie déjà trouvé.
     chiffres, coloration en icônes (`RouteColoring`), profil et légende de la variante sélectionnée.
   - Les autres tracés restent en gris, à toucher pour les choisir. Le cadrage porte sur l'ensemble des
     tracés et sur l'écran, panneaux réduits : ouvrir un panneau ne rétrécit pas le trajet.
+- **Voyage entier** : `TripRouter` retrouve le tracé d'un trajet enregistré sans l'afficher, pour l'export (`JourneyExporter`)
+  et la carte (`JourneyMapScreen`). Un trajet impossible à calculer arrête l'export, mais pas la carte.
+  - Une étape d'un voyage est un trajet enregistré : elle s'ouvre, s'exporte et se met en cache comme les autres.
+  - `StagePlanner` découpe un tracé en étapes et, à l'inverse, retrouve les points du voyage à partir d'elles : un arrêt `AUTO`
+    disparaît, un `VIA` reste un lieu de passage, un `FIXED` reste un arrêt. `JourneyDraftViewModel` s'en sert pour créer un voyage
+    et pour le redécouper ; le parcours entier est calculé en une requête, et les chiffres d'une étape viennent de sa portion.
+  - `StopNamer` remplace un nom provisoire (« Arrêt au km 52 ») par la commune, avec un accord à part (`stopNames`). Un lieu choisi
+    n'est jamais envoyé. `Stay.private` : logement et bivouac, absents d'un GPX sauf demande (`GpxOptions.stays`).
+  - Un changement (`JourneyMapViewModel.change`) calcule d'abord les étapes touchées, puis les enregistre toutes, ou aucune.
+  - Remplacer le trajet affiché ne demande rien : `PlanningViewModel.recordCurrent` le garde dans l'historique.
+  - Le trajet affiché sur l'écran principal suit sa version enregistrée, sauf s'il a des changements en cours.
 - **Import GPX** : `GpxReader` (SAX) refuse les DTD et limite les tailles, car le fichier vient d'ailleurs ; seules les adresses
   `content://` sont acceptées. `PlanningUiState.locked` : le tracé est seul affiché et ses points ne se modifient pas.
   `recalculate` en tire des étapes par `TrackSimplifier` ; le tracé devient la variante `IMPORTED`, à côté des autres.

@@ -15,6 +15,7 @@ import kotlin.math.hypot
  * @param markerAfter marqueur qui suit un endroit du tracé ;
  * @param onPreview marqueurs à dessiner pendant le geste, et trait qui relie le point déplacé à ses voisins ;
  * @param onDrop marqueur déposé, seulement s'il a bougé de plus de [slop] pixels ;
+ * @param onTap marqueur touché sans être déplacé ;
  * @param onPull point tiré du tracé, de l'endroit saisi à celui où il est déposé (le même s'il n'a pas bougé).
  */
 internal class MarkerDrag(
@@ -25,6 +26,7 @@ internal class MarkerDrag(
     private val markerAfter: (LatLon) -> Long?,
     private val onPreview: (List<MapMarker>, List<LatLon>) -> Unit,
     private val onDrop: (Long, LatLon) -> Unit,
+    private val onTap: (Long) -> Unit,
     private val onPull: (LatLon, LatLon) -> Unit,
 ) : View.OnTouchListener {
     private class Grab(val marker: MapMarker, val downX: Float, val downY: Float, val dx: Float, val dy: Float) {
@@ -75,6 +77,8 @@ internal class MarkerDrag(
                     val position = g.positionAt(event)
                     onPreview(markers().moved(g.marker.id, position), emptyList())
                     onDrop(g.marker.id, position)
+                } else {
+                    onTap(g.marker.id)
                 }
                 return true
             }

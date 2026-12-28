@@ -44,6 +44,17 @@ class PhotonGeocoderTest {
     }
 
     @Test
+    fun `commune d'une position arrondie`() = runTest {
+        server.enqueue(MockResponse().setBody("""{"features":[{"properties":{"name":"Deux Rivières"},"geometry":{"coordinates":[3.7,47.67]}}]}"""))
+        assertEquals("Deux Rivières", geocoder.town(LatLon(47.66123, 3.70987)))
+        val url = server.takeRequest().requestUrl!!
+        assertEquals("/reverse", url.encodedPath)
+        assertEquals("47.66" to "3.71", url.queryParameter("lat") to url.queryParameter("lon"))
+        server.enqueue(MockResponse().setBody("""{"features":[]}"""))
+        assertNull(geocoder.town(LatLon(0.0, 0.0)))
+    }
+
+    @Test
     fun `sans orientation, ni lat ni lon`() = runTest {
         server.enqueue(MockResponse().setBody("""{"features":[]}"""))
         geocoder.search("rivoli")

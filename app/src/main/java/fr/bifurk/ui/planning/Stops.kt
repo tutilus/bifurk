@@ -11,14 +11,14 @@ enum class StopRole { START, STEP, END }
 data class Stop(val id: Long, val place: Place? = null)
 
 /** Départ, étapes et arrivée, dans l'ordre. Toujours au moins deux points ; immuable. */
-data class Stops(val items: List<Stop> = listOf(Stop(0), Stop(1)), private val nextId: Long = 2) {
+data class Stops(val items: List<Stop> = listOf(Stop(0), Stop(1)), private val nextId: Long = 2, val max: Int = MAX) {
     init {
         require(items.size >= 2) { "il faut au moins un départ et une arrivée" }
     }
 
     val start get() = items.first()
     val end get() = items.last()
-    val canAdd get() = items.size < MAX
+    val canAdd get() = items.size < max
 
     operator fun get(id: Long): Stop? = items.find { it.id == id }
 
@@ -74,17 +74,20 @@ data class Stops(val items: List<Stop> = listOf(Stop(0), Stop(1)), private val n
     }
 
     private fun insert(index: Int, place: Place?) =
-        Stops(items.toMutableList().apply { add(index, Stop(nextId, place)) }, nextId + 1)
+        Stops(items.toMutableList().apply { add(index, Stop(nextId, place)) }, nextId + 1, max)
 
     companion object {
-        /** Points dans l'ordre, `null` pour un point à choisir ; complété à deux, limité à [MAX]. */
-        fun of(places: List<Place?>): Stops {
-            val all = (places + List((2 - places.size).coerceAtLeast(0)) { null }).take(MAX)
-            return Stops(all.mapIndexed { i, place -> Stop(i.toLong(), place) }, all.size.toLong())
+        /** Points dans l'ordre, `null` pour un point à choisir ; complété à deux. On n'en ajoute plus au-delà de [max]. */
+        fun of(places: List<Place?>, max: Int = MAX): Stops {
+            val all = (places + List((2 - places.size).coerceAtLeast(0)) { null })
+            return Stops(all.mapIndexed { i, place -> Stop(i.toLong(), place) }, all.size.toLong(), max)
         }
 
         /** Départ et arrivée compris. */
         const val MAX = 10
+
+        /** Pour un voyage entier : ses étapes se partagent les points. */
+        const val MAX_JOURNEY = 30
 
         /** Distance approchée, en degrés de latitude : suffit pour comparer des détours. */
         private fun distance(a: LatLon, b: LatLon) =

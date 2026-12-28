@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.bifurk.analysis.TrackPath
+import fr.bifurk.data.trips.withPlaces
 import fr.bifurk.ui.map.BifurkMap
 import fr.bifurk.ui.map.MapMarker
 import fr.bifurk.ui.map.MapPoi
@@ -50,23 +51,39 @@ import fr.bifurk.model.Place
 import fr.bifurk.ui.map.MarkerKind
 import fr.bifurk.ui.theme.BifurkTheme
 
-/** Écran principal : la carte, avec la saisie des points et la comparaison par-dessus. */
+/**
+ * Écran principal : la carte, avec la saisie des points et la comparaison par-dessus.
+ *
+ * @param onContinue le trajet affiché devient la première étape d'un nouveau voyage ;
+ * @param bottomBar les onglets sont sous l'écran, au-dessus des barres du système ;
+ * @param journeyId voyage dont le trajet affiché est une étape, enregistrée ou nouvelle ; `null` s'il est ouvert seul.
+ */
 @Composable
 fun PlanningScreen(
     tilesAllowed: Boolean,
     onOpenSettings: () -> Unit,
-    onOpenTrips: () -> Unit,
+    onContinue: (List<Place>) -> Unit,
     modifier: Modifier = Modifier,
+    journeyId: Long? = null,
+    bottomBar: Boolean = false,
+    onBackToJourney: () -> Unit = {},
     viewModel: PlanningViewModel = hiltViewModel(),
     poiViewModel: PoiViewModel = hiltViewModel(),
+    journeysViewModel: JourneysViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val poi by poiViewModel.state.collectAsStateWithLifecycle()
+    val journeys by journeysViewModel.journeys.collectAsStateWithLifecycle()
+    val journey = journeys.find { it.id == journeyId }
+    // En premier : les panneaux et la recherche se referment avant de revenir au voyage.
+    BackHandler(enabled = journeyId != null, onBack = onBackToJourney)
     val density = LocalDensity.current
     val colors = BifurkTheme.colors
     val safe = WindowInsets.safeDrawing.asPaddingValues()
+    val safeBottom = if (bottomBar) 0.dp else safe.calculateBottomPadding()
     // Hauteurs mesurées depuis les bords de la carte, barres système et marges comprises.
     var panelBottom by remember { mutableStateOf(0.dp) }
+    var bannerHeight by remember { mutableStateOf(0.dp) }
     var sheetHeight by remember { mutableStateOf(0.dp) }
     var foldedSheetHeight by remember { mutableStateOf(160.dp) }
 
@@ -83,6 +100,7 @@ fun PlanningScreen(
     // Conservé pendant que le sélecteur de fichiers d'Android est à l'écran.
     var exporting by rememberSaveable { mutableStateOf(false) }
     val idle = state.editing == null && state.picking == null
+    val stageHeight = if (journey != null && idle) bannerHeight else 0.dp
     val sheetShown = idle && state.route != RouteState.Idle
 
     BackHandler(enabled = idle && complete && open != OpenPanel.NONE) { open = OpenPanel.NONE }
@@ -135,7 +153,7 @@ fun PlanningScreen(
         state.readyRoutes.filter { it.first != state.selectedVariant }.map { (variant, r) -> OtherRoute(variant.id, r.track.positions()) }
     }
     // Le détail laisse toujours une bonne partie de la carte visible ; au-delà, il défile.
-    val maxSheetHeight = (LocalConfiguration.current.screenHeightDp * 0.6f).dp
+    val maxSheetHeight = (LocalConfiguration.current.screenHeightDp * if (bottomBar) 0.5f else 0.6f).dp
 
     val exported = state.selectedRoute
     val exportName = state.exportName
@@ -144,6 +162,7 @@ fun PlanningScreen(
             name = exportName,
             pointCount = exported.track.points.size,
             pois = poi.pois.map { it.poi },
+            hasStays = state.stops.items.any { it.place?.stay?.private == true },
             export = state.export,
             onSave = viewModel::saveGpx,
             onShare = viewModel::shareGpx,
@@ -173,13 +192,14 @@ fun PlanningScreen(
             selectedPoi = selectedPoi?.let(poi.pois::indexOf),
             onPoiTap = { if (idle) poiViewModel.select(it) },
             poiToggle = if (idle && track != null) PoiToggle(poi.shown, poiViewModel::toggle) else null,
-            topInset = if (idle && open == OpenPanel.STOPS) panelBottom else safe.calculateTopPadding(),
-            bottomInset = if (sheetShown) sheetHeight else safe.calculateBottomPadding(),
+            topInset = if (idle && open == OpenPanel.STOPS) panelBottom else safe.calculateTopPadding() + stageHeight,
+            bottomInset = if (sheetShown) sheetHeight else safeBottom,
             // Cadrage sur l'écran, panneaux réduits : ouvrir un panneau ne rétrécit pas le trajet.
             framePadding = PaddingValues(
-                start = 40.dp,
+                // La colonne d'icônes ne cache pas le départ.
+                start = 84.dp,
                 end = 40.dp,
-                top = safe.calculateTopPadding() + 32.dp,
+                top = safe.calculateTopPadding() + stageHeight + 32.dp,
                 bottom = foldedSheetHeight + 32.dp,
             ),
             onCenterChange = viewModel::onMapMoved,
@@ -193,13 +213,41 @@ fun PlanningScreen(
             },
             onRoutePull = if (state.picking == null && state.stops.canAdd && !state.locked) viewModel::pullRoute else null,
             markerAfter = viewModel::stopAfter,
-            onMarkerMoved = viewModel::moveMarker,
+            onMarkerMoved = { id, position, _ -> viewModel.moveMarker(id, position) },
             markersMovable = !state.locked,
             modifier = Modifier.fillMaxSize(),
         )
         val panelModifier = Modifier
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
             .padding(horizontal = 12.dp, vertical = 8.dp)
+            .padding(top = stageHeight)
+        if (journey != null && idle) {
+            StageBanner(
+                journey = journey,
+                trip = state.openedTrip,
+                canSave = state.stops.waypoints() != null && state.changed && !state.computing,
+                onSave = {
+                    if (state.openedTrip != null) {
+                        val before = state.openedTrip
+                        viewModel.updateTrip()
+                        if (before != null) {
+                            // Un nom proposé par Bifurk suit les nouveaux points, un nom choisi reste.
+                            before.withPlaces(state.savedPlaces).name.takeIf { it != before.name }?.let { viewModel.renameTrip(before.id, it) }
+                            journeysViewModel.joinNeighbours(journey, before, state.savedPlaces)
+                        }
+                    } else {
+                        viewModel.saveTrip(state.suggestedName) { journeysViewModel.assign(it, journey.id) }
+                    }
+                    onBackToJourney()
+                },
+                onBack = onBackToJourney,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                    .onSizeChanged { bannerHeight = with(density) { it.height.toDp() } }
+                    .padding(start = 12.dp, top = 8.dp, end = 12.dp),
+            )
+        }
         if (state.picking != null) Reticle(Modifier.align(Alignment.Center))
         if (idle) {
             PoiNotice(
@@ -207,7 +255,7 @@ fun PlanningScreen(
                 onRetry = poiViewModel::retry,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(start = 12.dp, end = 12.dp, bottom = (if (sheetShown) sheetHeight else safe.calculateBottomPadding()) + 44.dp),
+                    .padding(start = 12.dp, end = 12.dp, bottom = (if (sheetShown) sheetHeight else safeBottom) + 44.dp),
             )
         }
         if (selectedPoi != null) {
@@ -248,6 +296,9 @@ fun PlanningScreen(
                 onOpenSettings = onOpenSettings,
                 onRetry = viewModel::retryRoute,
                 onExport = { exporting = true },
+                actions = if (journey != null) null else ({
+                    TripActions(state, viewModel::keepTrip, viewModel::updateTrip) { onContinue(state.savedPlaces) }
+                }),
                 onRecalculate = if (state.locked) ({ recalculating = true }) else null,
                 onShowImported = if (state.imported != null && !state.locked) viewModel::showImported else null,
                 modifier = Modifier
@@ -294,7 +345,7 @@ fun PlanningScreen(
                 bike = state.bike,
                 onBike = viewModel::selectBike,
                 onOpenSettings = onOpenSettings,
-                onOpenTrips = onOpenTrips,
+                onNew = { viewModel.newTrip() },
                 onExpand = { open = OpenPanel.STOPS },
                 modifier = panelModifier,
             )
@@ -309,7 +360,7 @@ fun PlanningScreen(
                 onMove = { from, to -> change { viewModel.moveStop(from, to) } },
                 onReverse = { change(viewModel::reverse) },
                 onOpenSettings = onOpenSettings,
-                onOpenTrips = onOpenTrips,
+                onNew = { viewModel.newTrip() },
                 onCollapse = { open = OpenPanel.NONE },
                 modifier = panelModifier.onGloballyPositioned { panelBottom = with(density) { it.boundsInParent().bottom.toDp() } },
             )

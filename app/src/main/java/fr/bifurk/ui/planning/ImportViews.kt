@@ -45,13 +45,6 @@ fun ImportHost(incoming: String?, onTaken: () -> Unit, viewModel: PlanningViewMo
             },
             confirmButton = { TextButton(onClick = viewModel::closeImport) { Text("Annuler", style = BifurkType.label) } },
         )
-        is ImportState.Confirm -> ConfirmDialog(
-            "Abandonner le trajet en cours ?",
-            "Il n'est pas enregistré. Le tracé importé va le remplacer.",
-            "Abandonner",
-            { viewModel.confirmImport(s) },
-            viewModel::closeImport,
-        )
         is ImportState.Message -> AlertDialog(
             onDismissRequest = viewModel::closeImport,
             title = { Text(s.title, style = BifurkType.title) },

@@ -6,6 +6,7 @@ import fr.bifurk.model.Trip
 import fr.bifurk.model.TripSummary
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.time.ZoneOffset
 
 class PanelsTest {
     @Test
@@ -28,10 +29,19 @@ class PanelsTest {
         fun trip(summary: TripSummary?) = Trip(1, "A", emptyList(), "VAE", summary)
         fun text(vararg trips: Trip) = describe(Journey(1, "Loire", false, trips.toList())).replace('\u00A0', ' ')
         val day = trip(TripSummary("SAFE", 60_000, 14_400, 500))
-        assertEquals("Aucun trajet", text())
-        assertEquals("1 trajet · pas encore calculé", text(trip(null)))
-        assertEquals("2 trajets · 8 h 00 · 120 km · D+ 1000 m", text(day, day))
-        assertEquals("2 trajets · 4 h 00 · 60,0 km · D+ 500 m · sans compter 1 non calculé", text(day, trip(null)))
+        assertEquals("Aucune étape", text())
+        assertEquals("1 étape · pas encore calculée", text(trip(null)))
+        assertEquals("2 étapes · 8 h 00 · 120 km · D+ 1000 m", text(day, day))
+        assertEquals("2 étapes · 4 h 00 · 60,0 km · D+ 500 m · sans compter 1 non calculée", text(day, trip(null)))
+    }
+
+    @Test
+    fun `historique par ancienneté`() {
+        val day = 24 * 3_600_000L
+        val now = 100 * day + day / 2
+        fun trip(id: Long, at: Long) = Trip(id, "T$id", emptyList(), "VAE", null, updatedAt = at)
+        val groups = byAge(listOf(trip(1, now - 30 * day), trip(2, now), trip(3, now - day), trip(4, now - 1000)), now, ZoneOffset.UTC)
+        assertEquals(listOf("Aujourd'hui" to listOf(2L, 4L), "Ces derniers jours" to listOf(3L), "Plus ancien" to listOf(1L)), groups.map { (l, t) -> l to t.map { it.id } })
     }
 
     @Test

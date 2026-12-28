@@ -12,6 +12,12 @@ interface Geocoder {
      */
     suspend fun search(query: String, near: LatLon? = null, limit: Int = DEFAULT_LIMIT): List<Place>
 
+    /**
+     * Commune où se trouve [position], ou la plus proche ; `null` s'il n'y en a pas. Demande l'accord « nom des arrêts ».
+     * @throws IOException comme [search].
+     */
+    suspend fun town(position: LatLon): String? = null
+
     companion object {
         const val DEFAULT_LIMIT = 6
     }

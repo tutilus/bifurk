@@ -19,13 +19,19 @@ enum class GpxFormat {
 
 /**
  * @property stops ajoute un `<wpt>` par point du trajet (départ, étapes, arrivée) ;
+ * @property stays y compris logement et bivouac, qui disent où dort l'utilisateur ;
  * @property maxPoints simplifie le tracé au-delà de ce nombre de points ; `null` pour tout garder.
  */
 data class GpxOptions(
     val format: GpxFormat = GpxFormat.TRACK,
     val stops: Boolean = true,
     val maxPoints: Int? = null,
+    val stays: Boolean = false,
 )
+
+/** Retire d'un nom de fichier ou de tracé les lieux où dort l'utilisateur. */
+fun hideStays(name: String, places: List<Place>): String =
+    places.filter { it.stay?.private == true && it.title.isNotEmpty() }.fold(name) { n, place -> n.replace(place.title, "Arrêt") }
 
 /** Produit un fichier GPX 1.1, sans dépendance à Android. */
 object GpxWriter {
@@ -57,6 +63,7 @@ object GpxWriter {
             append("    <time>${time.truncatedTo(ChronoUnit.SECONDS)}</time>\n  </metadata>\n")
             // Ordre imposé par le schéma : wpt, puis rte, puis trk.
             if (options.stops) places.forEachIndexed { i, place ->
+                if (place.stay?.private == true && !options.stays) return@forEachIndexed
                 // Une coche dans Bryton Active : l'étape se distingue du départ, de l'arrivée et des points d'intérêt.
                 waypoint(place.position, place.title, place.detail, "Checkpoint".takeIf { i in 1 until places.lastIndex })
             }
