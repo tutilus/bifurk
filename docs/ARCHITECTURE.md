@@ -129,9 +129,9 @@ message prêt à afficher : clé refusée, serveur injoignable, trajet hors de l
 ### Accès au serveur
 
 Le serveur n'est **pas public** : il ne répond qu'à qui connaît son adresse **et** sa clé.
-- **Serveur** : BRouter n'expose aucun port. Traefik termine le HTTPS, ne relie que `/brouter`, limite le débit puis
-  vérifie la clé (authentification HTTP Basic, utilisateur `bifurk`). La clé est commune à tous les utilisateurs : cela
-  suffit pour le routage, où rien n'est stocké. Publication et installation : [`server/README.md`](../server/README.md).
+- **Serveur** : BRouter n'expose aucun port. Un proxy termine le HTTPS, ne relie que `/brouter` et vérifie la clé
+  (authentification HTTP Basic, utilisateur `bifurk`). La clé est commune à tous les utilisateurs : cela suffit pour le
+  routage, où rien n'est stocké. Exemple complet dans `server/deploy/`, installation : [`server/README.md`](../server/README.md).
 - **Application** : ni adresse ni clé par défaut, elles se saisissent dans les réglages. Sur l'émulateur, l'adresse locale
   est proposée si aucun serveur n'est réglé. La clé part dans un en-tête, jamais dans l'URL. HTTPS est obligatoire, sauf
   pour le serveur de développement (`10.0.2.2`, `127.0.0.1`, `localhost`).

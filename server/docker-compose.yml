@@ -1,4 +1,4 @@
-# Développement local ; compose.override.yml ajoute le port. Le VPS utilise des quadlets Podman, voir README.md.
+# Développement local ; compose.override.yml ajoute le port. Pour un serveur accessible depuis internet : deploy/.
 services:
   brouter:
     build:

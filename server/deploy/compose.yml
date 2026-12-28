@@ -1,0 +1,50 @@
+# Serveur Bifurk accessible depuis internet : BRouter, derrière Caddy pour le HTTPS et la clé.
+# Réglages dans .env (voir .env.example) ; mode d'emploi dans ../README.md.
+name: bifurk
+
+services:
+  brouter:
+    build:
+      context: ../..
+      dockerfile: server/Dockerfile
+    image: ${BIFURK_IMAGE:-bifurk-brouter}
+    restart: unless-stopped
+    read_only: true
+    tmpfs: /tmp
+    cap_drop: [ALL]
+    environment:
+      JAVA_OPTS: "-Xmx1G -Xms256M -DmaxRunningTime=60 -DuseRFCMimeType=false"
+      MAXTHREADS: "4"
+    volumes:
+      - segments:/segments4:ro
+    # Le journal de BRouter contient les coordonnées des trajets : il reste court.
+    logging: &logs
+      driver: json-file
+      options: { max-size: 1m, max-file: "1" }
+
+  # Aucun port de BRouter n'est ouvert : tout passe par ici.
+  caddy:
+    image: docker.io/library/caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      BIFURK_DOMAIN: ${BIFURK_DOMAIN:?à définir dans .env}
+      BIFURK_KEY_HASH: ${BIFURK_KEY_HASH:?à définir dans .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    depends_on: [brouter]
+    logging: *logs
+
+  # Ne tourne pas en continu : « docker compose run --rm segments » télécharge ou met à jour les données.
+  segments:
+    image: ${BIFURK_IMAGE:-bifurk-brouter}
+    profiles: [outils]
+    entrypoint: [/opt/bifurk/update-segments.sh]
+    command: [tiles-france.txt]
+    volumes:
+      - segments:/segments4
+
+volumes:
+  segments:
+  caddy:
