@@ -137,9 +137,16 @@ class PlanningViewModelTest {
         override suspend fun replace(id: Long, places: List<Place>, bikeId: String, summary: TripSummary?, track: RoutedTrack?) =
             change(id) { it.copy(places = places, bikeId = bikeId, summary = summary, imported = track != null) }
         override suspend fun setSummary(id: Long, summary: TripSummary) = change(id) { it.copy(summary = summary) }
+        override suspend fun setNote(id: Long, note: String) = change(id) { it.copy(note = note) }
         override suspend fun rename(id: Long, name: String) = change(id) { it.copy(name = name) }
         override suspend fun delete(id: Long) {
             trips.value = trips.value.filter { it.id != id }
+        }
+        override suspend fun record(trip: Trip, track: RoutedTrack?) =
+            create(trip.name, trip.places, trip.bikeId, trip.summary, track).also { id -> change(id) { it.copy(pinned = false) } }
+        override suspend fun setPinned(id: Long, pinned: Boolean) = change(id) { it.copy(pinned = pinned) }
+        override suspend fun clearHistory() {
+            trips.value = trips.value.filter { it.pinned }
         }
     }
     private val trips = FakeTrips()
@@ -689,6 +696,77 @@ class PlanningViewModelTest {
     }
 
     @Test
+    fun `un trajet affiché suit sa version enregistrée, sauf s'il est modifié`() = scope.runTest {
+        val vm = viewModel()
+        val id = trips.create("Étape", listOf(gare, cloud), "V", TripSummary("B", 1, 2, 3))
+        advanceUntilIdle()
+        vm.openTrip(trips.trips.value.single())
+        advanceUntilIdle()
+        val moved = Place("Quai", "", LatLon(48.9, 2.3))
+        trips.replace(id, listOf(gare, moved), "V", TripSummary("B", 4, 5, 6))
+        advanceUntilIdle()
+        assertEquals(listOf(gare, moved), vm.state.value.savedPlaces)
+        assertEquals(false to breve, vm.state.value.unsaved to vm.state.value.selectedVariant)
+        assertTrue(!vm.state.value.changed)
+        vm.selectVariant(sure)
+        assertTrue("une autre variante s'enregistre aussi", vm.state.value.changed && !vm.state.value.unsaved)
+        vm.moveMarker(vm.last, cloud.position)
+        advanceUntilIdle()
+        val mine = vm.state.value.savedPlaces
+        trips.replace(id, listOf(cloud, moved), "V", null)
+        advanceUntilIdle()
+        assertEquals("les changements en cours restent", mine, vm.state.value.savedPlaces)
+    }
+
+    @Test
+    fun `un trajet remplacé passe dans l'historique, d'où on peut le conserver`() = scope.runTest {
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.newTrip()
+        advanceUntilIdle()
+        assertTrue("un trajet vide n'y va pas", trips.trips.value.isEmpty())
+        vm.choose(gare, cloud)
+        advanceUntilIdle()
+        vm.newTrip()
+        advanceUntilIdle()
+        val recorded = trips.trips.value.single()
+        assertEquals(false to "Gare de Lyon – Saint-Cloud", recorded.pinned to recorded.name)
+        vm.openTrip(recorded)
+        advanceUntilIdle()
+        vm.newTrip()
+        advanceUntilIdle()
+        assertEquals("rouvert sans changement, il n'y est qu'une fois", 1, trips.trips.value.size)
+        vm.openTrip(recorded)
+        advanceUntilIdle()
+        vm.keepTrip()
+        advanceUntilIdle()
+        assertTrue(trips.trips.value.single().pinned)
+        vm.reverse()
+        advanceUntilIdle()
+        vm.shareGpx(GpxOptions())
+        advanceUntilIdle()
+        assertEquals("exporté : gardé aussi", 2, trips.trips.value.size)
+        assertTrue(!vm.state.value.unsaved)
+        vm.clearHistory()
+        advanceUntilIdle()
+        assertEquals(1, trips.trips.value.size)
+    }
+
+    @Test
+    fun `nouvelle étape depuis l'arrivée de la précédente`() = scope.runTest {
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.newTrip(cloud)
+        vm.edit(vm.last); vm.select(gare)
+        advanceUntilIdle()
+        var saved: Long? = null
+        vm.saveTrip(vm.state.value.suggestedName) { saved = it }
+        advanceUntilIdle()
+        assertEquals(trips.trips.value.single().id, saved)
+        assertEquals(listOf(cloud, gare), trips.trips.value.single().places)
+    }
+
+    @Test
     fun `enregistré avant la fin du calcul, un trajet reçoit ses chiffres ensuite`() = scope.runTest {
         val gate = CompletableDeferred<Unit>()
         val ok = engine.answer
@@ -772,10 +850,9 @@ class PlanningViewModelTest {
         advanceUntilIdle()
         assertEquals(s.stops, vm.state.value.stops)
         assertTrue(engine.requests.isEmpty())
-        // Remplacer un import non enregistré se confirme ; la fenêtre se ferme avant de confirmer.
-        val ready = vm.import(square(name = null)) as ImportState.Confirm
+        // Le premier import passe dans l'historique, sans rien demander.
+        assertEquals(ImportState.Idle, vm.import(square(name = null)))
         vm.closeImport()
-        vm.confirmImport(ready)
         assertEquals("Balade", vm.state.value.suggestedName)
     }
 
@@ -837,9 +914,6 @@ class PlanningViewModelTest {
         vm.closeImport()
         vm.importGpx("content://absent")
         assertTrue(vm.state.first { it.importing != ImportState.Reading }.importing is ImportState.Message)
-        assertTrue(vm.import(square()) is ImportState.Confirm)
-        vm.closeImport()
-        advanceUntilIdle()
         assertEquals(listOf(gare, cloud), vm.state.value.stops.items.map { it.place })
         assertNull(vm.state.value.imported)
     }

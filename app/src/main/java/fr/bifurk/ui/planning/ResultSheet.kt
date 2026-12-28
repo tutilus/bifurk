@@ -70,6 +70,7 @@ internal fun tripTitles(names: List<String>): List<String> = listOf(
  * échecs communs s'affichent dans les deux cas.
  *
  * @param places noms des points du trajet, dans l'ordre ;
+ * @param actions ce que l'on peut faire du trajet, au-dessus de son détail ;
  * @param onRecalculate présent quand seul un tracé importé est affiché ; [onShowImported], quand on peut y revenir.
  */
 @Composable
@@ -95,6 +96,7 @@ internal fun ResultSheet(
     onExport: () -> Unit,
     onRecalculate: (() -> Unit)?,
     onShowImported: (() -> Unit)?,
+    actions: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     if (route == RouteState.Idle) return
@@ -147,6 +149,7 @@ internal fun ResultSheet(
                         item == null -> Unit
                         expanded -> {
                             if (route.items.size > 1) VariantTabs(route.items, item.variant, onSelect)
+                            actions?.invoke()
                             Detail(item, coloring, onColoring, sections, water, noCampsiteKm, pois, onListPois, cursorM, onCursor, onExport, onRecalculate)
                             FailureActions(route, onRetry, onOpenSettings)
                         }

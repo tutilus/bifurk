@@ -94,12 +94,35 @@ standard ne suffit pas.
 « Ma position » demande l'autorisation de localisation d'Android. La position n'est envoyée qu'à votre
 serveur de routage, comme point du trajet.
 
-## Mes trajets
+## Trajets et voyages
 
-- Icône marque-page de la saisie : enregistrer le trajet en cours, ouvrir, renommer ou supprimer
-  un trajet enregistré.
-- **Voyages** : « Nouveau voyage », puis « Mettre dans un voyage… » dans le menu ⋮ d'un trajet. Un trajet appartient à un
-  seul voyage ; « Avancer » et « Reculer » changent son ordre. Le voyage affiche la durée, la distance et la montée totales.
+Trois onglets, en bas de l'écran : **Carte**, **Trajets** et **Voyages**.
+
+- **Trajets** : un trajet y arrive seul quand vous l'exportez ou passez à un autre. L'historique garde les 50 derniers, sur ce
+  téléphone ; le menu ⋮ de l'onglet l'efface. L'épingle conserve un trajet aussi longtemps que vous le voulez.
+- Sur la carte, ouvrez le détail du trajet pour le conserver, le mettre à jour ou « Continuer en voyage » : il devient la
+  première étape d'un nouveau voyage. « Nouveau trajet » (la croix de la saisie) vide la carte.
+- **Voyages** : « Créer un voyage » le fait en trois temps.
+  1. Les points : départ, arrivée et, si vous voulez, des lieux de passage (30 points au plus).
+  2. Le chemin : comparez les variantes, puis tirez le tracé (appui long) pour passer ailleurs.
+  3. Les étapes : choisissez les kilomètres par jour. Une étape les dépasse de 25 % au plus, et s'arrête de préférence à un lieu de
+     passage tout proche. Glissez un arrêt pour le déplacer ; le cadenas le fixe. « Créer sans découper » saute ce temps.
+- La page d'un voyage montre ses étapes numérotées et leurs chiffres. « Annuler » défait le dernier changement.
+  - Toucher une étape sur la carte l'ouvre comme un trajet habituel ; « Enregistrer » garde les changements, raccorde les étapes
+    voisines et revient au voyage. Dans la liste, un appui la met en avant.
+  - Glisser un arrêt le long du tracé coupe ailleurs ; à l'écart, il y fait passer le parcours. Le toucher permet de le fixer ou de
+    réunir les deux étapes.
+  - Appui long sur le tracé : couper l'étape à cet endroit, ou glisser pour passer ailleurs.
+  - Menu ⋮ : « Redécouper… » garde les arrêts fixes et les lieux de passage ; « Prolonger… » ajoute une étape, nouvelle ou déjà
+    enregistrée. Une étape importée d'un fichier ne se coupe pas, et empêche de redécouper.
+- **Où dormir** : touchez un arrêt, sur la page du voyage ou pendant le découpage. Vous choisissez un camping parmi les plus proches
+  (15 km au plus), l'adresse d'un lieu réservé, ou un bivouac sur la carte. Le parcours y passe et l'arrêt devient fixe. Bifurk ne
+  sait pas si un bivouac est permis. Les logements et les bivouacs ne sont ajoutés aux GPX que si vous le demandez ; le tracé, lui,
+  y mène toujours.
+- **Noms** : une étape et un arrêt se renomment. Avec votre accord, les arrêts prennent le nom de leur commune : leur position,
+  arrondie à 1 km, est alors envoyée à Photon.
+- « Mettre dans un voyage… », dans le menu ⋮ d'un trajet, l'ajoute à un voyage existant. Un trajet appartient à un seul voyage.
+- « Remarque… », dans le menu ⋮ d'un voyage ou d'un trajet : un texte libre, gardé sur le téléphone et absent des fichiers GPX.
 - « Exporter en GPX », dans le menu ⋮ d'un voyage : un fichier par trajet, numérotés dans l'ordre (« Loire 01 – Tonnerre –
   Cravant.gpx »), à enregistrer dans un dossier ou à partager ensemble. Les trajets jamais calculés le sont à ce moment-là.
 - Un voyage terminé s'archive. En le supprimant, vous choisissez de garder ou non ses trajets.
@@ -151,7 +174,7 @@ Données et publication : [`poi/`](poi/README.md).
 
 ## Importer un GPX
 
-- « Importer un fichier GPX » dans « Mes trajets », ou depuis une autre application : ouvrir ou partager le fichier avec Bifurk.
+- « Importer un fichier GPX » dans le menu ⋮ de l'onglet « Trajets », ou depuis une autre application : ouvrir ou partager le fichier avec Bifurk.
 - Le tracé s'affiche tel quel, sans calcul ni réseau, avec sa distance, son profil altimétrique et les points d'intérêt
   autour. Un GPX ne contient pas les types de voie : ni cyclabilité, ni part sécurisée. Il s'enregistre comme un trajet.
 - « Recalculer avec Bifurk », dans le détail, garde jusqu'à dix points du tracé et calcule les variantes entre eux. Le tracé

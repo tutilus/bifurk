@@ -7,6 +7,10 @@ data class Journey(
     /** Terminé : rangé à part, avec ses trajets. */
     val archived: Boolean,
     val trips: List<Trip>,
+    /** Remarque libre de l'utilisateur ; vide s'il n'y en a pas. */
+    val note: String = "",
+    /** Distance voulue par jour, au dernier découpage. */
+    val kmPerDay: Int? = null,
 ) {
     val totals: JourneyTotals
         get() {

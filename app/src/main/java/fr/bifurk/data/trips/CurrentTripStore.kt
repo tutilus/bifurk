@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import fr.bifurk.model.LatLon
 import fr.bifurk.model.Place
+import fr.bifurk.model.Stay
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -32,7 +33,7 @@ class DataStoreCurrentTrip @Inject constructor(
     private val json: Json,
 ) : CurrentTripStore {
     @Serializable
-    private data class SavedPlace(val title: String, val detail: String, val lat: Double, val lon: Double)
+    private data class SavedPlace(val title: String, val detail: String, val lat: Double, val lon: Double, val stay: String? = null)
 
     @Serializable
     private data class SavedTrip(val places: List<SavedPlace?>, val tripId: Long? = null, val variantId: String? = null)
@@ -41,7 +42,7 @@ class DataStoreCurrentTrip @Inject constructor(
     override suspend fun load(): CurrentTrip? = try {
         dataStore.data.first()[KEY]?.let { text ->
             val saved = json.decodeFromString<SavedTrip>(text)
-            CurrentTrip(saved.places.map { p -> p?.let { Place(it.title, it.detail, LatLon(it.lat, it.lon)) } }, saved.tripId, saved.variantId)
+            CurrentTrip(saved.places.map { p -> p?.let { Place(it.title, it.detail, LatLon(it.lat, it.lon), Stay.entries.find { s -> s.name == it.stay }) } }, saved.tripId, saved.variantId)
         }
     } catch (_: IllegalArgumentException) {
         null
@@ -50,7 +51,7 @@ class DataStoreCurrentTrip @Inject constructor(
     }
 
     override suspend fun save(trip: CurrentTrip) {
-        val places = trip.places.map { p -> p?.let { SavedPlace(it.title, it.detail, it.position.lat, it.position.lon) } }
+        val places = trip.places.map { p -> p?.let { SavedPlace(it.title, it.detail, it.position.lat, it.position.lon, it.stay?.name) } }
         val text = json.encodeToString(SavedTrip(places, trip.tripId, trip.variantId))
         try {
             dataStore.edit { it[KEY] = text }

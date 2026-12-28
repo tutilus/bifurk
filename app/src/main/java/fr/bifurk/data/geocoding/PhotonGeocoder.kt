@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -22,24 +23,39 @@ class PhotonGeocoder(
     baseUrl: String,
 ) : Geocoder {
     private val endpoint = baseUrl.trimEnd('/').plus("/api").toHttpUrl()
+    private val reverse = baseUrl.trimEnd('/').plus("/reverse").toHttpUrl()
 
     // Tout l'échange, lecture du corps comprise, se fait hors du fil principal.
     override suspend fun search(query: String, near: LatLon?, limit: Int): List<Place> =
         withContext(Dispatchers.IO) { fetch(query, near, limit) }
+
+    override suspend fun town(position: LatLon): String? = withContext(Dispatchers.IO) {
+        val url = reverse.newBuilder()
+            .addQueryParameter("lang", "fr")
+            .addQueryParameter("limit", "1")
+            .addQueryParameter("layer", "city")
+            .addQueryParameter("radius", "10")
+            .addPosition(position)
+            .build()
+        places(url).firstOrNull()?.title
+    }
+
+    /** Deux décimales, soit environ 1 km : assez pour situer, sans donner l'endroit exact. */
+    private fun HttpUrl.Builder.addPosition(p: LatLon) = this
+        .addQueryParameter("lat", "%.2f".format(Locale.ROOT, p.lat))
+        .addQueryParameter("lon", "%.2f".format(Locale.ROOT, p.lon))
 
     private suspend fun fetch(query: String, near: LatLon?, limit: Int): List<Place> {
         val url = endpoint.newBuilder()
             .addQueryParameter("q", query.trim())
             .addQueryParameter("limit", limit.toString())
             .addQueryParameter("lang", "fr")
-            .apply {
-                // Deux décimales, soit environ 1 km : assez pour trier les résultats, sans donner l'endroit exact.
-                if (near != null) {
-                    addQueryParameter("lat", "%.2f".format(Locale.ROOT, near.lat))
-                    addQueryParameter("lon", "%.2f".format(Locale.ROOT, near.lon))
-                }
-            }
+            .apply { if (near != null) addPosition(near) }
             .build()
+        return places(url)
+    }
+
+    private suspend fun places(url: HttpUrl): List<Place> {
         client.newCall(Request.Builder().url(url).get().build()).await().use { response ->
             if (!response.isSuccessful) throw GeocodingException("Photon a répondu ${response.code}")
             val body = response.body?.string() ?: throw GeocodingException("Réponse vide")

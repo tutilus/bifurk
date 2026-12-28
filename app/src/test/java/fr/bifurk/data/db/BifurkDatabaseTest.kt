@@ -6,10 +6,14 @@ import androidx.room.Room
 import fr.bifurk.data.routing.RoomRouteCache
 import fr.bifurk.data.trips.RoomJourneyStore
 import fr.bifurk.data.trips.RoomTripStore
+import fr.bifurk.data.trips.TripStore
 import fr.bifurk.model.LatLon
 import fr.bifurk.model.Place
 import fr.bifurk.model.RoutedTrack
+import fr.bifurk.model.Stay
+import fr.bifurk.model.StopKind
 import fr.bifurk.model.TrackPoint
+import fr.bifurk.model.Trip
 import fr.bifurk.model.TripSummary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -121,6 +125,60 @@ class BifurkDatabaseTest {
     }
 
     @Test
+    fun `les remarques restent quand les points changent`() = runTest {
+        val id = store.create("A", places, "VAE", null)
+        val loire = journeys.create("Loire")
+        journeys.assign(id, loire)
+        store.setNote(id, "Eau rare")
+        journeys.setNote(loire, "En mai")
+        store.replace(id, places.take(2), "VILLE", null)
+        val found = journeys.journeys.first().single()
+        assertEquals("En mai" to "Eau rare", found.note to found.trips.single().note)
+    }
+
+    @Test
+    fun `remplacer les étapes garde celles qui restent, crée et supprime les autres`() = runTest {
+        fun stage(id: Long, name: String) = Trip(id, name, places.take(2), "VAE", TripSummary("SAFE", 1, 2, 3), arrival = StopKind.AUTO)
+        val loire = journeys.create("Loire", listOf(stage(0, "A"), stage(0, "B")), 45)
+        val before = journeys.journeys.first().single()
+        assertEquals(45 to listOf("A", "B"), before.kmPerDay to before.trips.map { it.name })
+        assertEquals(StopKind.AUTO, before.trips.first().arrival)
+        val uids = db.trips().all().first().associate { it.trip.id to it.trip.uid }
+        val (a, b) = before.trips
+        journeys.replaceStages(loire, listOf(b.copy(name = "B2", places = places, note = "n"), stage(0, "C")))
+        val after = journeys.journeys.first().single()
+        assertEquals(listOf("B2", "C"), after.trips.map { it.name })
+        assertEquals(places, after.trips[0].places)
+        assertEquals("distance inchangée", 45, after.kmPerDay)
+        assertEquals(uids[b.id], db.trips().all().first().single { it.trip.id == b.id }.trip.uid)
+        assertTrue(store.trips.first().none { it.id == a.id })
+        journeys.replaceStages(loire, before.trips)
+        assertEquals("annuler recrée l'étape supprimée", before.trips.map { it.copy(updatedAt = 0) }, journeys.journeys.first().single().trips.map { it.copy(updatedAt = 0) })
+        journeys.setArrival(a.id, StopKind.FIXED)
+        assertEquals(StopKind.FIXED, journeys.journeys.first().single().trips.first().arrival)
+    }
+
+    @Test
+    fun `historique limité, sans doublon, à part des trajets conservés`() = runTest {
+        fun trip(i: Int) = Trip(0, "T$i", listOf(places[0], places[1].copy(position = LatLon(48.0, 2.0 + i / 100.0), stay = Stay.BIVOUAC)), "VAE", null)
+        val kept = store.create("Gardé", places, "VAE", null)
+        val first = store.record(trip(0))
+        assertEquals("le même trajet", first, store.record(trip(0)))
+        assertEquals("déjà conservé", kept, store.record(Trip(0, "x", places, "VAE", null)))
+        assertEquals(Stay.BIVOUAC, store.trips.first().single { it.id == first }.places[1].stay)
+        val loire = journeys.create("Loire")
+        val staged = store.record(trip(1))
+        journeys.assign(staged, loire)
+        (2..TripStore.HISTORY + 5).forEach { store.record(trip(it)) }
+        val all = store.trips.first()
+        assertEquals(TripStore.HISTORY, all.count { !it.pinned })
+        assertTrue(all.none { it.id == first })
+        assertTrue("une étape de voyage reste", all.single { it.id == staged }.pinned)
+        store.clearHistory()
+        assertEquals(setOf(kept, staged), store.trips.first().map { it.id }.toSet())
+    }
+
+    @Test
     fun `supprimer un voyage garde ou non ses trajets`() = runTest {
         val (a, b, c) = listOf("A", "B", "C").map { store.create(it, places, "VAE", null) }
         val kept = journeys.create("Gardé")
@@ -164,10 +222,12 @@ class BifurkDatabaseTest {
             assertEquals(TripSummary("SAFE", 8300, 1560, null), found.first().summary)
             val uids = migrated.trips().all().first().map { it.trip.uid }
             assertEquals(2, uids.toSet().size)
+            assertTrue("déjà enregistrés, donc conservés", found.all { it.pinned })
             uids.forEach { assertEquals(it, UUID.fromString(it).toString()) }
             val moved = RoomJourneyStore(migrated.journeys(), trips)
             moved.assign(1, moved.create("Loire"))
             assertEquals(listOf("Trajet 1"), moved.journeys.first().single().trips.map { it.name })
+            assertEquals("", moved.journeys.first().single().let { it.note + it.trips.single().note })
         } finally {
             migrated.close()
         }

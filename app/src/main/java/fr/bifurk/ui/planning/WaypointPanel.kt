@@ -79,7 +79,7 @@ fun WaypointPanel(
     onMove: (Int, Int) -> Unit,
     onReverse: () -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenTrips: () -> Unit,
+    onNew: () -> Unit,
     onCollapse: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -98,7 +98,7 @@ fun WaypointPanel(
             PanelIcon(BifurkIcons.Add, "Ajouter une étape", onAddStep, enabled = stops.waypoints() != null && stops.canAdd)
             PanelIcon(BifurkIcons.Swap, "Inverser le trajet", onReverse, enabled = stops.items.any { it.place != null })
             if (bike != null) BikePicker(bikes, bike, onBike)
-            PanelIcon(BifurkIcons.Bookmark, "Mes trajets", onOpenTrips)
+            PanelIcon(BifurkIcons.Clear, "Nouveau trajet", onNew, enabled = stops.items.any { it.place != null })
             PanelIcon(BifurkIcons.Settings, "Réglages", onOpenSettings)
         }
     }
@@ -112,7 +112,7 @@ fun WaypointRail(
     bike: BikeType?,
     onBike: (BikeType) -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenTrips: () -> Unit,
+    onNew: () -> Unit,
     onExpand: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -146,7 +146,7 @@ fun WaypointRail(
             }
         }
         if (bike != null) BikePicker(bikes, bike, onBike)
-        PanelIcon(BifurkIcons.Bookmark, "Mes trajets", onOpenTrips)
+        PanelIcon(BifurkIcons.Clear, "Nouveau trajet", onNew, enabled = stops.items.any { it.place != null })
         PanelIcon(BifurkIcons.Settings, "Réglages", onOpenSettings)
     }
 }
@@ -169,7 +169,7 @@ private fun PanelIcon(
 }
 
 @Composable
-private fun StopList(
+internal fun StopList(
     stops: Stops,
     onEdit: (Long) -> Unit,
     onRemove: (Long) -> Unit,

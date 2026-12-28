@@ -13,10 +13,13 @@ import fr.bifurk.data.routing.TrackCodec
 import fr.bifurk.model.LatLon
 import fr.bifurk.model.Place
 import fr.bifurk.model.RoutedTrack
+import fr.bifurk.model.Stay
+import fr.bifurk.model.StopKind
 import fr.bifurk.model.Trip
 import fr.bifurk.model.TripSummary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.util.UUID
@@ -35,7 +38,21 @@ interface TripStore {
     suspend fun track(id: Long): RoutedTrack?
     suspend fun setSummary(id: Long, summary: TripSummary)
     suspend fun rename(id: Long, name: String)
+    suspend fun setNote(id: Long, note: String)
     suspend fun delete(id: Long)
+
+    /**
+     * Garde [trip] dans l'historique, qui ne retient que les [HISTORY] plus récents. Le même trajet n'y est qu'une fois.
+     *
+     * @param track tracé importé. @return l'identifiant du trajet, nouveau ou déjà connu.
+     */
+    suspend fun record(trip: Trip, track: RoutedTrack? = null): Long
+    suspend fun setPinned(id: Long, pinned: Boolean)
+    suspend fun clearHistory()
+
+    companion object {
+        const val HISTORY = 50
+    }
 }
 
 class RoomTripStore @Inject constructor(private val dao: TripDao) : TripStore {
@@ -58,24 +75,50 @@ class RoomTripStore @Inject constructor(private val dao: TripDao) : TripStore {
 
     override suspend fun rename(id: Long, name: String) = dao.rename(id, name)
 
+    override suspend fun setNote(id: Long, note: String) = dao.setNote(id, note)
+
     override suspend fun delete(id: Long) = dao.delete(id)
+
+    override suspend fun record(trip: Trip, track: RoutedTrack?): Long {
+        val now = System.currentTimeMillis()
+        val same = trips.first().find { it.journeyId == null && it.places == trip.places && it.bikeId == trip.bikeId && it.imported == (track != null) }
+        if (same != null) {
+            dao.setUpdated(same.id, now)
+            trip.summary?.let { setSummary(same.id, it) }
+            return same.id
+        }
+        val row = TripEntity(0, trip.name, trip.bikeId, now, now, trip.summary?.toColumns(), UUID.randomUUID().toString(), pinned = false)
+        return dao.create(row, trip.places.toEntities(), track.encoded()).also { dao.trimHistory(TripStore.HISTORY) }
+    }
+
+    override suspend fun setPinned(id: Long, pinned: Boolean) {
+        dao.setPinned(id, pinned)
+        if (!pinned) dao.trimHistory(TripStore.HISTORY)
+    }
+
+    override suspend fun clearHistory() = dao.trimHistory(0)
 
     private fun TripWithWaypoints.toTrip() = Trip(
         id = trip.id,
         name = trip.name,
-        places = waypoints.sortedBy { it.position }.map { Place(it.title, it.detail, LatLon(it.lat, it.lon)) },
+        places = waypoints.sortedBy { it.position }.map { Place(it.title, it.detail, LatLon(it.lat, it.lon), Stay.entries.find { s -> s.name == it.stay }) },
         bikeId = trip.bikeId,
         summary = trip.summary?.run { TripSummary(variantId, distanceM, durationS, ascentM) },
         journeyId = trip.journeyId,
         journeyRank = trip.journeyRank,
         imported = trip.imported,
+        note = trip.note,
+        arrival = StopKind.entries.find { it.name == trip.arrival } ?: StopKind.FIXED,
+        pinned = trip.pinned,
+        updatedAt = trip.updatedAt,
     )
 
-    private fun TripSummary.toColumns() = SummaryColumns(variantId, distanceM, durationS, ascentM)
-
-    private fun List<Place>.toEntities() =
-        mapIndexed { i, p -> WaypointEntity(0, i, p.title, p.detail, p.position.lat, p.position.lon) }
 }
+
+internal fun TripSummary.toColumns() = SummaryColumns(variantId, distanceM, durationS, ascentM)
+
+internal fun List<Place>.toEntities() =
+    mapIndexed { i, p -> WaypointEntity(0, i, p.title, p.detail, p.position.lat, p.position.lon, p.stay?.name) }
 
 @Module
 @InstallIn(SingletonComponent::class)

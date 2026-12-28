@@ -31,6 +31,11 @@ data class TripEntity(
     @ColumnInfo("journey_rank") val journeyRank: Int = 0,
     /** Son tracé vient d'un fichier : voir [TripTrackEntity]. */
     val imported: Boolean = false,
+    val note: String = "",
+    /** Nom d'un `StopKind`. */
+    val arrival: String = "FIXED",
+    /** Faux : trajet de l'historique. */
+    val pinned: Boolean = true,
 )
 
 /** Chiffres de la variante choisie, tous absents tant qu'aucun calcul n'a abouti. */
@@ -54,6 +59,8 @@ data class WaypointEntity(
     val detail: String,
     val lat: Double,
     val lon: Double,
+    /** Nom d'un `Stay`. */
+    val stay: String? = null,
 )
 
 /** Tracé importé, compressé (`TrackCodec`). Table à part : la liste des trajets n'a pas à le lire. */
@@ -105,6 +112,22 @@ abstract class TripDao {
 
     @Query("UPDATE trip SET name = :name WHERE id = :id")
     abstract suspend fun rename(id: Long, name: String)
+
+    @Query("UPDATE trip SET note = :note WHERE id = :id")
+    abstract suspend fun setNote(id: Long, note: String)
+
+    @Query("UPDATE trip SET pinned = :pinned WHERE id = :id")
+    abstract suspend fun setPinned(id: Long, pinned: Boolean)
+
+    @Query("UPDATE trip SET updated_at = :now WHERE id = :id")
+    abstract suspend fun setUpdated(id: Long, now: Long)
+
+    /** Retire de l'historique tout ce qui dépasse les [keep] trajets les plus récents. */
+    @Query(
+        "DELETE FROM trip WHERE pinned = 0 AND journey_id IS NULL AND id NOT IN " +
+            "(SELECT id FROM trip WHERE pinned = 0 AND journey_id IS NULL ORDER BY updated_at DESC, id DESC LIMIT :keep)",
+    )
+    abstract suspend fun trimHistory(keep: Int)
 
     @Query("DELETE FROM trip WHERE id = :id")
     abstract suspend fun delete(id: Long)

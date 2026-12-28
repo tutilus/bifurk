@@ -92,6 +92,9 @@ private fun ConsentSection(state: SettingsUiState, onChange: (fr.bifurk.data.set
         ConsentRow("Recherche d'adresse", "Texte saisi et centre de la carte, à 1 km près, envoyés au service Photon.", consents.geocoding) {
             onChange(consents.copy(geocoding = it))
         }
+        ConsentRow("Nom des arrêts", "Position des arrêts de vos voyages, à 1 km près, envoyée au service Photon pour retrouver leur commune.", consents.stopNames) {
+            onChange(consents.copy(stopNames = it))
+        }
         ConsentRow("Calcul d'itinéraire en ligne", "Points du trajet envoyés à votre serveur de routage.", consents.routing) {
             onChange(consents.copy(routing = it))
         }

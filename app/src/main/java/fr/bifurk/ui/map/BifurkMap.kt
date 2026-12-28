@@ -95,6 +95,7 @@ private fun LatLng.toLatLon() = LatLon(latitude, longitude)
  * @param markers départ et arrivée ; la caméra se cadre dessus quand ils changent ;
  * @param route tracé calculé, par portions de couleur (vide s'il n'y en a pas) ; la caméra se cadre sur l'ensemble des tracés ;
  * @param otherRoutes variantes non sélectionnées, en gris ; [onRouteTap] reçoit l'identifiant de celle touchée ;
+ * @param links traits pointillés, entre deux trajets qui ne se suivent pas ;
  * @param cursor repère du profil altimétrique, ramené dans la partie visible s'il en sort ;
  * @param onSelectedRouteTap appui sur le tracé sélectionné ;
  * @param onEmptyTap appui ailleurs que sur un tracé ;
@@ -109,7 +110,9 @@ private fun LatLng.toLatLon() = LatLon(latitude, longitude)
  * @param onRoutePull point tiré du tracé sélectionné par un appui long puis un glissement (endroit saisi, endroit
  *   déposé) ; si `null`, l'appui long sur le tracé est celui de la carte ;
  * @param markerAfter marqueur qui suit un endroit du tracé sélectionné, pour relier le point tiré à ses voisins ;
- * @param onMarkerMoved marqueur déposé ailleurs, après un glisser-déposer, si [markersMovable].
+ * @param onMarkerMoved marqueur déposé ailleurs, après un glisser-déposer, si [markersMovable], avec l'écart (m) que
+ *   représente à ce zoom l'imprécision d'un doigt ; [onMarkerTap] : marqueur déplaçable touché sans bouger ;
+ * @param markersRevision à changer pour remettre un marqueur déposé à sa place dans [markers], restés les mêmes.
  */
 @Composable
 fun BifurkMap(
@@ -119,6 +122,7 @@ fun BifurkMap(
     route: List<RouteLine> = emptyList(),
     otherRoutes: List<OtherRoute> = emptyList(),
     onRouteTap: (String) -> Unit = {},
+    links: List<List<LatLon>> = emptyList(),
     cursor: LatLon? = null,
     onSelectedRouteTap: (LatLon) -> Unit = {},
     onEmptyTap: () -> Unit = {},
@@ -134,8 +138,10 @@ fun BifurkMap(
     onLongPress: (LatLon) -> Unit = {},
     onRoutePull: ((LatLon, LatLon) -> Unit)? = null,
     markerAfter: (LatLon) -> Long? = { null },
-    onMarkerMoved: (Long, LatLon) -> Unit = { _, _ -> },
+    onMarkerMoved: (Long, LatLon, Double) -> Unit = { _, _, _ -> },
+    onMarkerTap: (Long) -> Unit = {},
     markersMovable: Boolean = true,
+    markersRevision: Int = 0,
     initialCenter: LatLng = LatLng(48.8566, 2.3522),
     initialZoom: Double = 11.0,
 ) {
@@ -149,6 +155,8 @@ fun BifurkMap(
     val currentMarkerAfter by rememberUpdatedState(markerAfter)
     val currentMarkersMovable by rememberUpdatedState(markersMovable)
     val currentOnMarkerMoved by rememberUpdatedState(onMarkerMoved)
+    val currentOnMarkerTap by rememberUpdatedState(onMarkerTap)
+    val currentLinks by rememberUpdatedState(links)
     val currentMarkers by rememberUpdatedState(markers)
     val currentOnRouteTap by rememberUpdatedState(onRouteTap)
     val currentOnSelectedRouteTap by rememberUpdatedState(onSelectedRouteTap)
@@ -201,9 +209,10 @@ fun BifurkMap(
                     markerAfter = { currentMarkerAfter(it) },
                     onPreview = { shown, links ->
                         style?.showMarkers(shown)
-                        style?.showLinks(links)
+                        style?.showAllLinks(currentLinks + listOf(links))
                     },
-                    onDrop = { id, position -> currentOnMarkerMoved(id, position) },
+                    onDrop = { id, position -> currentOnMarkerMoved(id, position, metersPerDp * 12) },
+                    onTap = { currentOnMarkerTap(it) },
                     onPull = { from, to -> currentOnRoutePull?.invoke(from, to) },
                 )
                 setOnTouchListener(drag)
@@ -247,7 +256,7 @@ fun BifurkMap(
         }
     }
 
-    LaunchedEffect(style, markers) {
+    LaunchedEffect(style, markers, markersRevision) {
         style?.showMarkers(markers)
     }
     LaunchedEffect(style, otherRoutes) {
@@ -255,6 +264,9 @@ fun BifurkMap(
     }
     LaunchedEffect(style, route) {
         style?.showRoute(route)
+    }
+    LaunchedEffect(style, links) {
+        style?.showAllLinks(links)
     }
 
     fun reveal(position: LatLon) {

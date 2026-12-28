@@ -25,14 +25,22 @@ import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
 import kotlin.math.hypot
 
-enum class MarkerKind { START, STEP, END }
+/** [STAGE] : numéro posé au milieu d'un tracé, qui le désigne en entier au lieu d'un point du trajet. */
+enum class MarkerKind { START, STEP, END, STAGE }
 
-/** @property number numéro affiché sur une étape ([MarkerKind.STEP]), de 1 à [MAX_STEP_NUMBER] ; 0 : sans numéro. */
-data class MapMarker(val id: Long, val position: LatLon, val kind: MarkerKind, val number: Int = 0) {
-    internal val image get() = if (kind == MarkerKind.STEP) "marker-step-$number" else "marker-${kind.name.lowercase()}"
+/**
+ * @property number numéro affiché sur [MarkerKind.STEP] et [MarkerKind.STAGE], de 1 à [MAX_STEP_NUMBER] ; 0 : sans numéro ;
+ * @property movable se déplace par glisser-déposer.
+ */
+data class MapMarker(val id: Long, val position: LatLon, val kind: MarkerKind, val number: Int = 0, val movable: Boolean = kind != MarkerKind.STAGE) {
+    internal val image
+        get() = when (kind) {
+            MarkerKind.START, MarkerKind.END -> "marker-${kind.name.lowercase()}"
+            MarkerKind.STEP, MarkerKind.STAGE -> "marker-${kind.name.lowercase()}-${if (number <= MAX_STEP_NUMBER) number else 0}"
+        }
 }
 
-internal const val MAX_STEP_NUMBER = 8
+internal const val MAX_STEP_NUMBER = 30
 
 /** Portion de tracé d'une seule couleur. */
 data class RouteLine(val points: List<LatLon>, val color: Color)
@@ -114,9 +122,9 @@ internal fun Style.showCursor(position: LatLon?) {
     getSourceAs<GeoJsonSource>(CURSOR)?.setGeoJson(FeatureCollection.fromFeatures(features))
 }
 
-/** Trait pointillé entre le point déplacé et ses voisins ; liste vide pour l'effacer. */
-internal fun Style.showLinks(points: List<LatLon>) {
-    val features = if (points.size >= 2) listOf(Feature.fromGeometry(points.toLineString())) else emptyList()
+/** Traits pointillés indépendants. */
+internal fun Style.showAllLinks(links: List<List<LatLon>>) {
+    val features = links.filter { it.size >= 2 }.map { Feature.fromGeometry(it.toLineString()) }
     getSourceAs<GeoJsonSource>(LINKS)?.setGeoJson(FeatureCollection.fromFeatures(features))
 }
 
@@ -155,7 +163,7 @@ private fun List<LatLon>.toLineString() = LineString.fromLngLats(map { Point.fro
 internal fun Style.installMarkers(colors: BifurkColors, density: Float) {
     val origin = LatLon(0.0, 0.0)
     val markers = listOf(MapMarker(0, origin, MarkerKind.START), MapMarker(0, origin, MarkerKind.END)) +
-        (0..MAX_STEP_NUMBER).map { MapMarker(0, origin, MarkerKind.STEP, it) }
+        listOf(MarkerKind.STEP, MarkerKind.STAGE).flatMap { kind -> (0..MAX_STEP_NUMBER).map { MapMarker(0, origin, kind, it) } }
     markers.forEach { addImage(it.image, markerBitmap(colors, density, it)) }
     addSource(GeoJsonSource(SOURCE))
     addLayer(
@@ -177,14 +185,16 @@ internal fun Style.showMarkers(markers: List<MapMarker>) {
 }
 
 /** Le point précédent, celui déplacé ([id]) et le suivant ; les marqueurs sont dans l'ordre du trajet. */
-internal fun linksOf(markers: List<MapMarker>, id: Long): List<LatLon> {
+internal fun linksOf(all: List<MapMarker>, id: Long): List<LatLon> {
+    val markers = all.filter { it.kind != MarkerKind.STAGE }
     val i = markers.indexOfFirst { it.id == id }
     if (i < 0) return emptyList()
     return markers.subList((i - 1).coerceAtLeast(0), (i + 2).coerceAtMost(markers.size)).map { it.position }
 }
 
-/** Marqueur dont le centre est à moins de [radius] pixels du point ([x], [y]) de l'écran. */
+/** Marqueur déplaçable dont le centre est à moins de [radius] pixels du point ([x], [y]) de l'écran. */
 internal fun MapLibreMap.markerAt(markers: List<MapMarker>, x: Float, y: Float, radius: Float): MapMarker? = markers
+    .filter { it.movable }
     .map { it to projection.toScreenLocation(LatLng(it.position.lat, it.position.lon)) }
     .map { (m, p) -> m to hypot(p.x - x, p.y - y) }
     .filter { it.second <= radius }
@@ -192,28 +202,30 @@ internal fun MapLibreMap.markerAt(markers: List<MapMarker>, x: Float, y: Float, 
 
 /**
  * Marqueurs de la charte, entourés d'un liseré `route-casing` de 3 dp : disque `sapin` (départ),
- * disque `ink` numéroté (étape), carré arrondi `brique` (arrivée).
+ * disque `ink` (étape), carré arrondi `brique` (arrivée). Le numéro d'un tracé entier est un carré clair bordé d'`ink`.
  */
 private fun markerBitmap(colors: BifurkColors, density: Float, marker: MapMarker): Bitmap {
     val size = (26 * density).toInt()
     val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    val casing = 3 * density
+    val stage = marker.kind == MarkerKind.STAGE
+    val casing = (if (stage) 2 else 3) * density
     fun draw(inset: Float, color: Int, radius: Float) {
         paint.color = color
         val rect = RectF(inset, inset, size - inset, size - inset)
-        if (marker.kind == MarkerKind.END) canvas.drawRoundRect(rect, radius, radius, paint) else canvas.drawOval(rect, paint)
+        if (marker.kind == MarkerKind.END || stage) canvas.drawRoundRect(rect, radius, radius, paint) else canvas.drawOval(rect, paint)
     }
     val fill = when (marker.kind) {
         MarkerKind.START -> colors.sapin
         MarkerKind.STEP -> colors.ink
         MarkerKind.END -> colors.brique
+        MarkerKind.STAGE -> colors.surfaceRaised
     }
-    draw(0f, colors.routeCasing.toArgb(), 8 * density)
+    draw(0f, (if (stage) colors.ink else colors.routeCasing).toArgb(), 8 * density)
     draw(casing, fill.toArgb(), 6 * density)
-    if (marker.kind == MarkerKind.STEP && marker.number > 0) {
-        paint.color = colors.surfaceRaised.toArgb()
+    if (marker.number > 0) {
+        paint.color = (if (stage) colors.ink else colors.surfaceRaised).toArgb()
         paint.textSize = 13 * density
         paint.typeface = Typeface.DEFAULT_BOLD
         paint.textAlign = Paint.Align.CENTER
