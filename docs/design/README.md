@@ -66,13 +66,14 @@ Marqueurs de carte : départ = disque `sapin` avec liseré `route-casing` ; éta
 
 ## Logo
 
-Le signe est une bifurcation : un chemin qui part d'un anneau de départ et une voie qui s'en détache
-(fichiers dans [`logo/`](logo/), icône Android dans `res/drawable/ic_launcher_*.xml`).
+Le signe est un vélo dont le cadre est une bifurcation : un chemin part du moyeu arrière et rejoint la
+fourche, qui se sépare vers la roue avant et vers le guidon (fichiers dans [`logo/`](logo/), icône
+Android dans `res/drawable/ic_launcher_*.xml`).
 
-- Chemin et anneau en `sapin` (`ink` en thème sombre), voie en `ocre` : les deux se distinguent par la
-  luminosité, pas seulement par la teinte. La voie passe sous le chemin, qui reste continu.
-- Icône d'application : aplat `sapin` (#2D6A4F), chemin blanc, voie ocre (#D29A3C), couleurs fixes ;
-  version monochrome pour les icônes à thème (Android 13+).
+- Roues et selle en `sapin` (`ink` en thème sombre), cadre, fourche et guidon en `ocre` : les deux se
+  distinguent par la luminosité, pas seulement par la teinte. Le cadre passe devant les roues.
+- Icône d'application : aplat `sapin` (#2D6A4F), roues et selle blanches, cadre ocre (#D29A3C), couleurs
+  fixes ; version monochrome pour les icônes à thème (Android 13+).
 - Avec le nom : « Bifurk » en Atkinson Hyperlegible Next 700, couleur `ink`, à droite du signe.
-- Taille minimale 20 px. Pas de disque plein au pied du chemin (effet thermomètre), pas de voie verte ou
-  bleue (elle se confondrait avec le chemin).
+- Taille minimale 20 px. Toujours les deux roues : une roue seule avec la fourche évoque un fauteuil
+  roulant. Pas de trait vertical posé sur un anneau (lecture phallique de l'ancien signe).
