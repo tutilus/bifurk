@@ -1,7 +1,7 @@
 <h1 align="center">Bifurk</h1>
 
 <p align="center">
-  <img src="docs/design/logo/bifurk-icon.svg" alt="Logo de Bifurk : un chemin qui bifurque" width="128">
+  <img src="docs/design/logo/bifurk-icon.svg" alt="Logo de Bifurk : un vélo dont le cadre bifurque" width="128">
 </p>
 
 <p align="center">
