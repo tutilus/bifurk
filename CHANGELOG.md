@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/tutilus/bifurk/compare/v0.5.0...v0.6.0) (2027-01-01)
+
+
+### Nouveautés
+
+* **logo:** remplace le signe par un vélo dont le cadre bifurque ([31f21f8](https://github.com/tutilus/bifurk/commit/31f21f835c1b9f7bca50f154674970debe42afab))
+
 ## [0.5.0](https://github.com/tutilus/bifurk/compare/v0.4.0...v0.5.0) (2026-12-28)
 
 
